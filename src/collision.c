@@ -21,6 +21,7 @@
 #include "sharur_tablet.h"
 #include "wings_tablet.h"
 #include "lightning_tablet.h"
+#include "ninurta_statue.h"
 #include "destiny_tablet.h"
 #include "bars.h"              /* The Pit's dropping portcullis           */
 #include "cleaver.h"           /* the Cleaver Corridor's slamming blades  */
@@ -980,6 +981,11 @@ void apply_collision_reception(void) {
        its back stands 150 off Destinys Cabin's inner north wall. Gated
        inside. */
     destiny_tablet_collide(&cam_x, cam_y, &cam_z, DT_COLLIDE_RADIUS);
+    /* The Ninurta Statue (src/ninurta_statue.h): the prop's 75 - its cut-out
+       stands 100 inside the pedestal's sides - and before the walls, as the
+       gatehouse's north wall is 150 behind the pedestal. Gated to Heavens
+       Gate inside. */
+    ninurta_statue_collide(&cam_x, cam_y, &cam_z, NS_COLLIDE_RADIUS);
     for (pass = 0; pass < 2; pass++)
         for (i = 0; i < r->wall_count; i++)
             collide_wall_frontonly_y(&r->walls[i], &cam_x, &cam_z,

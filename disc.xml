@@ -2122,6 +2122,17 @@
             <file name="LTNGTBLT.SMD" type="data" source="C:\Users\virtu\Documents\ps1game\build\models\props\lightning_tablet.smd"/>
             <file name="LTNGPZL.TIM"  type="data" source="C:\Users\virtu\Documents\ps1game\textures\underworld\lightning tablet puzzle.tim"/>
             <file name="LTNGNNRT.TIM" type="data" source="C:\Users\virtu\Documents\ps1game\textures\underworld\lightning tablet ninurta.tim"/>
+        <!-- THE NINURTA STATUE (src/ninurta_statue.h), on Heavens Gate's lawn
+             west of the gate: a brick pedestal (the room's heavens bricks)
+             and a cut-out of Ninurta that turns to the camera, exported IN
+             PLACE. Two textures, both 8bpp 128x128: NNSTTOP x896 y256 CLUT
+             672,490 (the Chamber's tablet bottom-left page and palette) and
+             NNSTBOT x448 y128 CLUT 672,499 (the Column's block, Voff 128 -
+             drawn with the room's texture window off). Heavens Gate draws
+             none of those tenants, and their rooms re-upload their own. -->
+            <file name="NNRTSTAT.SMD" type="data" source="C:\Users\virtu\Documents\ps1game\build\models\props\ninurta_statue.smd"/>
+            <file name="NNSTTOP.TIM"  type="data" source="C:\Users\virtu\Documents\ps1game\textures\underworld\ninurta statue top.tim"/>
+            <file name="NNSTBOT.TIM"  type="data" source="C:\Users\virtu\Documents\ps1game\textures\underworld\ninurta statue bottom.tim"/>
         <!-- THE DESTINY TABLET (src/destiny_tablet.h), inside Destinys Cabin
              against its north wall: a 1200 x 100 x 700 slab exported IN
              PLACE, the Lightning Tablet's size. One texture, 8bpp 128x128 on

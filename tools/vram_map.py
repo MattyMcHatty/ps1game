@@ -1230,6 +1230,26 @@ KNOWN_STREAM_PAIRS = [
     # Catacombs room; the Underworld is left only through the title.
     ("mansion.tim",        "column.tim"),
     ("lumberer_a.tim",     "column.tim"),
+    #   ninurta statue bottom.tim / ninurta statue top.tim -> HEAVENS GATE's
+    # Ninurta Statue (src/ninurta_statue.c), both 8bpp 128x128. The bottom on
+    # the Column's block (x448 y128, Voff 128 - drawn with the window off),
+    # CLUT (672,499); the top on the Chamber tablet bottom-left's page and
+    # CLUT (x896 y256, CLUT 672,490). Heavens Gate draws none of the tenants
+    # below, and every one is re-uploaded on entry by its own room (or, for
+    # mansion/lumberer_a, as column.tim's own pairs above say).
+    ("mansion.tim",                         "ninurta statue bottom.tim"),
+    ("lumberer_a.tim",                      "ninurta statue bottom.tim"),
+    ("column.tim",                          "ninurta statue bottom.tim"),
+    ("cobblestones.tim",                    "ninurta statue bottom.tim"),
+    ("destiny door frame top left.tim",     "ninurta statue bottom.tim"),
+    ("mud.tim",                             "ninurta statue bottom.tim"),
+    ("ninurta tablet top left.tim",         "ninurta statue bottom.tim"),
+    ("oil_container.tim",                   "ninurta statue top.tim"),
+    ("stn_gls.tim",                         "ninurta statue top.tim"),
+    ("destinys door frame bottom left.tim", "ninurta statue top.tim"),
+    ("ninurta tablet bottom left.tim",      "ninurta statue top.tim"),
+    ("cuneiform _symbols.tim",              "ninurta statue top.tim"),
+    ("grdn_gte.tim",                        "ninurta statue top.tim"),
     #   sharur tablet.tim / sharur tablet cracked.tim -> SHARUR'S TRIAL's
     # tablet prop (src/sharur_tablet.c), both 4bpp 128x128, CLUTs (976,502)
     # and (992,502) of their own. Two page STARTS tools/VRAM_MAP_UNDERWORLD.txt

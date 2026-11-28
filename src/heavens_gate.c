@@ -29,6 +29,7 @@
 #include "particles.h"
 #include "btn_glyph.h"
 #include "door.h"
+#include "ninurta_statue.h"     /* the statue on the lawn, west of the gate  */
 
 /* Heavens Gate - see heavens_gate.h. The room half is src/lightnings_edge.c's
    (itself the Lava Maze's, A Woman Scorned's and Hell Hath No Fury's): cull
@@ -201,6 +202,9 @@ void heavens_gate_load_assets(void) {
     TIM_SLOT(4, HVNGTR);
     TIM_SLOT(5, GRNHDR12);
     TIM_SLOT(6, CTCMBDR);
+
+    /* The Ninurta Statue's two (src/ninurta_statue.h), drawn here alone. */
+    ninurta_statue_load_assets();
 }
 
 /* Pure LoadImage, inside main's STATE_LOADING (which DrawSyncs first). */
@@ -211,6 +215,7 @@ void heavens_gate_upload_textures(void) {
         texmgr_upload(new_tex_id[i]);
     catacombs_entry_upload_inner_door();
     stables_upload_greenhouse_door();    /* the panel out of here */
+    ninurta_statue_upload_textures();    /* the statue: owned 8bpp, x896 y256 + x448 y128 */
     underworld_sky_upload_textures();
 }
 
@@ -265,6 +270,8 @@ void heavens_gate_load_geometry(void) {
        same file (src/room_data.h). No block, no room. */
     if (hg_smd && !room_data_bind(hg_smd->n_prims)) hg_smd = NULL;
     hg_build_cull_keys();
+    /* The Ninurta Statue: into the arena's tail, after the bind. */
+    ninurta_statue_load_geometry();
     /* The sky: kept across Chapter 4's rooms (a no-op when already held). */
     underworld_sky_load();
 }
@@ -589,9 +596,10 @@ void heavens_gate_draw(RenderContext *ctx) {
         draw_hg_smd(ctx);
     }
 
-    /* >>> LEVEL 8 IS THE DOOR SIGNS <<< - no props, no enemies - and any
-       pickup a later seed puts down. */
+    /* >>> LEVEL 8 IS THE DOOR SIGNS <<< and the room's one prop, the Ninurta
+       Statue - no enemies - and any pickup a later seed puts down. */
     if (exp != DBG_EXP_NO_ENTITIES) {
+        ninurta_statue_draw(ctx);
         item_pickups_draw(ctx);
         hg_door_text(ctx, HG_NW_X, HG_NW_Z, HG_NW_TEXT_X, HG_NW_TEXT_Y,
                      HG_NW_TEXT_Z, HG_NW_TEXT_YAW);

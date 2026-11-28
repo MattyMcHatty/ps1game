@@ -15,7 +15,9 @@
    wall, a brick GATEHOUSE: two gate leaves facing north onto the lawn, and
    behind them a flight of stairs rising south to y=-1000. The gate is shut
    and the proxy boxes the gatehouse in, so the stairs are scenery for now.
-   One flat floor zone. No lava, no props, no enemies.
+   One flat floor zone. No lava, no enemies. One prop: the NINURTA STATUE on
+   the lawn west of the gate (src/ninurta_statue.h), a brick pedestal whose
+   cut-out of Ninurta turns to face the camera.
 
    TWO DOORS:
      - NORTH-WEST: a greenhouse door, on the diagonal, distorted (it flares

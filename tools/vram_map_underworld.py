@@ -151,6 +151,11 @@ BANK = {
     "ninurta tablet top right.tim":     "Chamber: tablet, top right (owned 8bpp; the frame's page) x512 y0",
     "ninurta tablet bottom left.tim":   "Chamber: tablet, bottom left (owned 8bpp; the frame's page) x896 y256",
     "ninurta tablet bottom right.tim":  "Chamber: tablet, bottom right (owned 8bpp; the frame's page) x704 y0",
+    # The NINURTA STATUE (src/ninurta_statue.h), Heavens Gate's prop: its top
+    # on the Chamber tablet bottom-left's page and CLUT, its bottom on the
+    # Column's sprite block (Voff 128, drawn with the room's window off).
+    "ninurta statue top.tim":           "Heavens Gate: the statue, top (owned 8bpp; the Chamber tablet's page) x896 y256",
+    "ninurta statue bottom.tim":        "Heavens Gate: the statue, bottom (owned 8bpp; the Column's block, Voff 128) x448 y128",
     "marble.tim":                       "Chamber: walls, corridor floor (owned 8bpp; lava's page) x320 y256",
     "night sky.tim":                    "Chamber: floor, dais, the dome (owned 4bpp as supplied; volcanic's page) x384 y256",
     # THE LIGHTNING TABLET (src/lightning_tablet.h): Lightnings Edge's slab,
