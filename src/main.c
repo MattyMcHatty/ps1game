@@ -138,8 +138,10 @@
 #include "heavens_gate.h"     /* ...and the one behind the Lava Maze's SE door   */
 #include "the_tube.h"         /* ...and the spinning one behind its east door    */
 #include "destinys_cabin.h"   /* ...and the cabin behind the Tube's north door   */
+#include "stairway_to_heaven.h" /* ...and the stairs behind Heavens Gate's gate */
 #include "lightning_tablet.h" /* ...and the tablet standing against its north wall */
 #include "destiny_tablet.h"   /* ...and the tablet inside Destinys Cabin */
+#include "ninurta_statue.h"   /* ...and Heavens Gate's statue puzzle */
 #include "destiny_plinths.h"  /* ...and the two west plinths: Sharur, the Tablet */
 #include "sharur.h"           /* Sharur's reset                                  */
 #include "lava.h"             /* ...whose lava burns, as every Chapter 4 floor's */
@@ -254,6 +256,22 @@ static int lm_from_aws     = 0;
 static int lm_from_hg      = 0;
 /* ...and Heavens Gate's EAST door (from The Tube's south door), likewise. */
 static int hg_from_tube    = 0;
+/* ...and Heavens Gate's GOLD GATE (from Stairway to Heaven's head of the
+   stairs), likewise. Stairway has one way in, so it needs no latch of its
+   own. */
+static int hg_from_stairway = 0;
+/* THE GOLD GATE'S TWO STAGES (the user's, Nov 2026), in opposite orders:
+     UP   (Heavens Gate -> Stairway): the gate, its leaves opening TOWARDS
+          the camera (DOOR_PANEL_HEAVEN_TOWARD), then the heaven stairs'
+          climb to white. heaven_stairs_dir = STAIR_UP, read once when the
+          door transition finishes, which then hands over to the stairs
+          (src/stair_anim.h) instead of STATE_LOADING. -1: none.
+     DOWN (Stairway -> Heavens Gate): the heaven stairs' descent to red,
+          then the gate, its leaves opening AWAY (DOOR_PANEL_HEAVEN).
+          heaven_gate_next = 1, read once when the stairs finish, which then
+          hand over to the gate instead of STATE_LOADING. */
+static int heaven_stairs_dir = -1;
+static int heaven_gate_next  = 0;
 /* ...and The Tube's NORTH door (from Destinys Cabin's west gate), likewise.
    The Cabin has one gate, so it needs no latch of its own. */
 static int tube_from_dc    = 0;
@@ -385,6 +403,9 @@ void reset_game(RenderContext *ctx) {
     lm_from_aws      = 0;
     lm_from_hg       = 0;     /* ...and the Lava Maze's south-east door      */
     hg_from_tube     = 0;     /* ...and Heavens Gate's east door             */
+    hg_from_stairway = 0;     /* ...and its gold gate                        */
+    heaven_stairs_dir = -1;   /* ...and the gold gate's second stages        */
+    heaven_gate_next  = 0;
     tube_from_dc     = 0;     /* ...and The Tube's north door                */
     sharur_arrival   = 0;     /* ...and Sharur's Trial's, and Lava U's       */
     lava_u_from_sw   = 0;
@@ -558,6 +579,7 @@ static void load_area_geometry(GameState area) {
         case STATE_HEAVENS_GATE:     heavens_gate_load_geometry(); break;
         case STATE_THE_TUBE:         the_tube_load_geometry(); break;
         case STATE_DESTINYS_CABIN:   destinys_cabin_load_geometry(); break;
+        case STATE_STAIRWAY_TO_HEAVEN: stairway_to_heaven_load_geometry(); break;
         default: break;   /* title, menu, transitions: no room to build */
     }
 }
@@ -938,6 +960,15 @@ static void update_current_area(GameState area) {
         update_ahrimans();
         player_status_update();
         destiny_tablet_update(1);
+        update_particles();
+        return;
+    }
+    /* ...and the NINURTA STATUE's (src/ninurta_statue.h): the camera over
+       the statue, the four squares and the inventory picker, and the
+       finished statue held in shot. Nothing else lives in Heavens Gate. */
+    if (area == STATE_HEAVENS_GATE && ninurta_statue_examining()) {
+        player_status_update();
+        ninurta_statue_update(1);
         update_particles();
         return;
     }
@@ -3908,11 +3939,27 @@ static void update_current_area(GameState area) {
            THE EAST DOOR, to The Tube's south door: a CATACOMB inner door on
            this side, so the catacomb transition (its art is this room's own
            x832 y0; SFX_CTCMBDR is in SND_BANK_UNDERWORLD). The far side is a
-           wooden door - the way back plays the wood panel. */
+           wooden door - the way back plays the wood panel.
+
+           ONE PROP: the NINURTA STATUE on the lawn (src/ninurta_statue.h),
+           collided from apply_collision_reception: the four tablets'
+           carvings go back into it. Complete, it unlocks THE GOLD GATE, to
+           STAIRWAY TO HEAVEN. The statue is ~1400 from the gate's press
+           point, so one Circle cannot do both. */
         apply_collision_reception();
         apply_height();
         item_pickups_update();
-        if (heavens_gate_nw_door_triggered(lock)) {
+        ninurta_statue_update(lock);
+        if (heavens_gate_gate_triggered(lock)) {
+            /* THE GOLD GATE, to Stairway to Heaven: DOOR_PANEL_HEAVEN, the
+               double gate in this room's own two leaves (both rooms upload
+               them; SFX_GATE is in SND_BANK_UNDERWORLD). */
+            pending_area      = STATE_STAIRWAY_TO_HEAVEN;
+            heaven_stairs_dir = STAIR_UP;    /* ...then the climb, to white */
+            door_anim_start(DOOR_PANEL_HEAVEN_TOWARD);  /* leaves towards us */
+            game_state        = STATE_DOOR_ANIM;
+            cdaudio_stop();
+        } else if (heavens_gate_nw_door_triggered(lock)) {
             lm_from_hg   = 1;
             pending_area = STATE_LAVA_MAZE;
             door_anim_start(DOOR_PANEL_GREENHOUSE);
@@ -3995,6 +4042,34 @@ static void update_current_area(GameState area) {
             pending_area = STATE_THE_TUBE;
             door_anim_start(DOOR_PANEL_GATE);
             game_state   = STATE_DOOR_ANIM;
+            cdaudio_stop();
+        }
+    } else if (area == STATE_STAIRWAY_TO_HEAVEN) {
+        /* STAIRWAY TO HEAVEN - Chapter 4's fourteenth room, behind Heavens
+           Gate's gold gate (src/stairway_to_heaven.c): the shared wall
+           routine and ONE floor zone, the lawn at the head of the stairs
+           (the stairs are walled off: scenery). No lava, no props, no
+           enemies.
+
+           THE WAY DOWN, at the head of the stairs, back to Heavens Gate:
+           the heaven stairs descending to red, THEN DOOR_PANEL_HEAVEN, its
+           leaves opening away (the user's, Nov 2026). The latch tells Heavens Gate which
+           arrival this is.
+
+           THE ANZU GATE, in the lawn's south fence: "COMING SOON". The two
+           are 2400 apart, so one Circle cannot do both. */
+        apply_collision_reception();
+        apply_height();
+        item_pickups_update();
+        if (stairway_to_heaven_anzu_triggered(lock)) {
+            show_pickup_msg_raw("COMING SOON");
+        } else if (stairway_to_heaven_gate_triggered(lock)) {
+            /* The descent to red FIRST, then the gate (its leaves away). */
+            hg_from_stairway  = 1;
+            pending_area      = STATE_HEAVENS_GATE;
+            heaven_gate_next  = 1;
+            stair_anim_start_heaven(STAIR_DOWN);
+            game_state        = STATE_STAIR_ANIM;
             cdaudio_stop();
         }
     } else if (area == STATE_ROOM_OF_TORSOS) {
@@ -4591,6 +4666,8 @@ static void draw_current_area(RenderContext *ctx, GameState area) {
         the_tube_draw(ctx);
     else if (area == STATE_DESTINYS_CABIN)
         destinys_cabin_draw(ctx);
+    else if (area == STATE_STAIRWAY_TO_HEAVEN)
+        stairway_to_heaven_draw(ctx);
     else if (area == STATE_REAR_GATE)
         rear_gate_draw(ctx);
     else if (area == STATE_WEST_CORRIDOR)
@@ -5165,6 +5242,8 @@ int main(int argc, const char **argv) {
                                      registrations, the rest TIM_SLOTs. */
     the_tube_load_assets();       /* ...and The Tube: TIM_SLOTs only. */
     destinys_cabin_load_assets(); /* ...and Destinys Cabin: TIM_SLOTs only. */
+    stairway_to_heaven_load_assets(); /* ...and Stairway to Heaven: four
+                                     registrations + TIM_SLOTs. */
     lightning_tablet_load_assets(); /* ...and its tablet: ONE deferred
                                      registration. Its mesh is ROOM-SCOPED,
                                      read into the room arena's tail on
@@ -6327,6 +6406,12 @@ int main(int argc, const char **argv) {
                    the Stables' wood, the lawn, the garden gate and the sky's
                    hell bg through narrow uploaders (src/destinys_cabin.c). */
                 destinys_cabin_upload_textures();
+            } else if (pending_area == STATE_STAIRWAY_TO_HEAVEN) {
+                /* STAIRWAY TO HEAVEN. Owns four (the anzu gate's halves and
+                   copies of rocks and bars); Heavens Gate's bricks, stairs
+                   and gate leaves, grss and the sky's hell bg through narrow
+                   uploaders (src/stairway_to_heaven.c). */
+                stairway_to_heaven_upload_textures();
             } else if (pending_area == STATE_TOMB) {
                 /* THE TOMB. The two pages the two branches above stamp, plus a
                    THIRD - the loculus - through a third narrow uploader added
@@ -7406,13 +7491,16 @@ int main(int argc, const char **argv) {
                    the chapter's block below. */
                 lightnings_edge_init();
             } else if (pending_area == STATE_HEAVENS_GATE) {
-                /* TWO ARRIVALS: through the north-west door from the Lava
+                /* THREE ARRIVALS: through the north-west door from the Lava
                    Maze - the init's spawn, and where a debug jump lands -
-                   and through the east door from The Tube. NO MUSIC LINE:
-                   the chapter's block below. */
+                   through the east door from The Tube, and back through the
+                   gold gate from Stairway to Heaven. NO MUSIC LINE: the
+                   chapter's block below. */
                 heavens_gate_init();
-                if (hg_from_tube) heavens_gate_spawn_e();
-                hg_from_tube = 0;
+                if (hg_from_tube)          heavens_gate_spawn_e();
+                else if (hg_from_stairway) heavens_gate_spawn_gate();
+                hg_from_tube     = 0;
+                hg_from_stairway = 0;
             } else if (pending_area == STATE_THE_TUBE) {
                 /* TWO ARRIVALS: through the south door from Heavens Gate -
                    the init's spawn, and where a debug jump lands - and
@@ -7426,6 +7514,11 @@ int main(int argc, const char **argv) {
                    init's spawn, and where a debug jump lands. NO MUSIC
                    LINE: the chapter's block below. */
                 destinys_cabin_init();
+            } else if (pending_area == STATE_STAIRWAY_TO_HEAVEN) {
+                /* ONE ARRIVAL, through the gold gate from Heavens Gate - the
+                   init's spawn, and where a debug jump lands. NO MUSIC
+                   LINE: the chapter's block below. */
+                stairway_to_heaven_init();
             } else if (pending_area == STATE_ASAG_ARENA) {
                 asag_arena_init();   /* one arrival — the drop — so its spawn is
                                         not a default but the only one. Nothing
@@ -7813,16 +7906,36 @@ int main(int argc, const char **argv) {
                it finishes we hand off to STATE_LOADING, which switches areas. */
             door_anim_update();
             door_anim_draw(&ctx);
-            if (door_anim_finished())
-                game_state = STATE_LOADING;
+            if (door_anim_finished()) {
+                if (heaven_stairs_dir >= 0) {
+                    /* THE GOLD GATE'S SECOND STAGE: the heaven stairs, which
+                       hand over to STATE_LOADING themselves. Its texture is
+                       still the room's being left - nothing has loaded. */
+                    stair_anim_start_heaven(heaven_stairs_dir);
+                    heaven_stairs_dir = -1;
+                    game_state = STATE_STAIR_ANIM;
+                } else {
+                    game_state = STATE_LOADING;
+                }
+            }
         } else if (game_state == STATE_STAIR_ANIM) {
             /* Stair-climb transition (conservatory <-> 2F hall): shows the
                upstairs texture and lurches up/down three times with footstep
                sounds, then fades to black and hands off to STATE_LOADING. */
             stair_anim_update();
             stair_anim_draw(&ctx);
-            if (stair_anim_finished())
-                game_state = STATE_LOADING;
+            if (stair_anim_finished()) {
+                if (heaven_gate_next) {
+                    /* THE WAY DOWN'S SECOND STAGE: the gold gate, leaves away,
+                       which hands over to STATE_LOADING itself. Its leaves
+                       are still the room's being left - nothing has loaded. */
+                    heaven_gate_next = 0;
+                    door_anim_start(DOOR_PANEL_HEAVEN);
+                    game_state = STATE_DOOR_ANIM;
+                } else {
+                    game_state = STATE_LOADING;
+                }
+            }
         } else if (game_state == STATE_CATACOMB_WALK) {
             /* The walk into the Catacombs — the Chapter 2 -> 3 transition, and
                the third that is not a door. The camera paces between the two
@@ -7915,7 +8028,8 @@ int main(int argc, const char **argv) {
                    game_state == STATE_LIGHTNINGS_EDGE ||
                    game_state == STATE_HEAVENS_GATE ||
                    game_state == STATE_THE_TUBE ||
-                   game_state == STATE_DESTINYS_CABIN) {
+                   game_state == STATE_DESTINYS_CABIN ||
+                   game_state == STATE_STAIRWAY_TO_HEAVEN) {
             if (game_over) {
                 draw_lose_screen(&ctx);
             } else if (trial_end_active()) {
@@ -8011,7 +8125,10 @@ int main(int argc, const char **argv) {
                                 clear of it). Its solve scene is a cutscene,
                                 below. */
                              (area == STATE_DESTINYS_CABIN &&
-                              destiny_tablet_examining() && !destiny_tablet_scene());
+                              destiny_tablet_examining() && !destiny_tablet_scene()) ||
+                             /* The Ninurta Statue's squares and picker: the
+                                stove's board, so the stove's list. */
+                             (area == STATE_HEAVENS_GATE && ninurta_statue_examining());
                 int cutscene = (area == STATE_GARDEN_COURTYARD && rabisu_boss_cutscene()) ||
                                /* Asag's opening: the faint, the pan, the boils
                                   and the two lines of speech. In the CUTSCENE

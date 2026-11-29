@@ -95,6 +95,16 @@ void door_draw_string_3d_yaw(RenderContext *ctx, const char *str,
                              uint8_t r, uint8_t g, uint8_t b,
                              int fade_factor, int32_t yaw, int pixel);
 
+/* The same, with the first occurrence of `word` drawn in (wr,wg,wb) instead
+   of (r,g,b) - e.g. "Press (O) to descend to Hell" with "Hell" in red. The
+   fade applies to both colours; a button code keeps its own colour. */
+void door_draw_string_3d_yaw_word(RenderContext *ctx, const char *str,
+                                  const char *word,
+                                  int32_t wx, int32_t wy, int32_t wz,
+                                  uint8_t r, uint8_t g, uint8_t b,
+                                  uint8_t wr, uint8_t wg, uint8_t wb,
+                                  int fade_factor, int32_t yaw, int pixel);
+
 /* Camera-facing (billboard) variant of the pixel-font text, centred on
    (wx,wy,wz) — the call above at yaw = cam_rot. Caller must have the camera
    view matrix loaded in the GTE. */

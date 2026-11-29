@@ -294,6 +294,7 @@ static const char *const level_names[] = {
     "HEAVENS GATE",
     "THE TUBE",
     "DESTINY CABIN",
+    "STAIRWAY HVN",
 };
 #define LEVEL_SELECT_COUNT ((int)(sizeof(level_names) / sizeof(level_names[0])))
 
@@ -376,6 +377,7 @@ static const GameState level_states[LEVEL_SELECT_COUNT] = {
     STATE_LOADING,        /* HEAVENS GATE */
     STATE_LOADING,        /* THE TUBE */
     STATE_LOADING,        /* DESTINYS CABIN */
+    STATE_LOADING,        /* STAIRWAY TO HEAVEN */
 };
 
 /* For STATE_LOADING entries, the area STATE_LOADING should switch to. */
@@ -456,6 +458,7 @@ static const GameState level_pending[LEVEL_SELECT_COUNT] = {
     STATE_HEAVENS_GATE,
     STATE_THE_TUBE,
     STATE_DESTINYS_CABIN,
+    STATE_STAIRWAY_TO_HEAVEN,
 };
 
 /* ---- Collapsible groups, used by both columns -----------------------------
@@ -522,6 +525,7 @@ static const DebugOpt debug_opt_order[] = {
     /* CH4 - UNDERWORLD */
     DBG_SHARUR_TABLET_SOLVED, DBG_WINGS_TABLET_SOLVED,
     DBG_LIGHTNING_TABLET_SOLVED, DBG_DESTINY_TABLET_SOLVED,
+    DBG_NINURTA_STATUE_SOLVED,
     DBG_ADAPA_DEAD, DBG_HADAD_DEAD, DBG_GULA_DEAD,
     DBG_DESTINY_DOOR,
     DBG_HAS_DESTINY_TABLET,

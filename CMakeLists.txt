@@ -123,6 +123,7 @@ add_executable(horror_game
     src/heavens_gate.c
     src/ninurta_statue.c
     src/the_tube.c
+    src/stairway_to_heaven.c
     src/destinys_cabin.c
     src/destiny_plinths.c
     src/sharur.c

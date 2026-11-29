@@ -46,6 +46,7 @@ const char *const debug_opt_names[DEBUG_OPT_COUNT] = {
     "HAS DESTINY TAB",
     "LIGHTNING SOLVED",
     "CABIN SOLVED",
+    "STATUE SOLVED",
 };
 
 static int grants_pending = 0;
@@ -463,5 +464,28 @@ void debug_opts_apply_grants(void) {
         game_flag_set(FLAG_DESTINY_TABLET_BROKEN);
         game_flag_set(FLAG_FAKE_TABLET_TAKEN);
         player_items |= (1 << ITEM_FAKE_TABLET_OF_DESTINIES);
+    }
+
+    /* The Ninurta Statue: every tablet solved and its carving collected
+       (BROKEN + TAKEN, so no tablet room lays one out again), then all four
+       put back into the statue - its four bits, and the carvings SPENT, as
+       the statue spends them. Last, so it wins over the tablet options'
+       grants above. */
+    if (debug_opts[DBG_NINURTA_STATUE_SOLVED]) {
+        game_flag_set(FLAG_SHARUR_TABLET_BROKEN);
+        game_flag_set(FLAG_NINURTAS_ARM_TAKEN);
+        game_flag_set(FLAG_WINGS_TABLET_BROKEN);
+        game_flag_set(FLAG_NINURTAS_WINGS_TAKEN);
+        game_flag_set(FLAG_LIGHTNING_TABLET_BROKEN);
+        game_flag_set(FLAG_LIGHTNING_BOLT_TAKEN);
+        game_flag_set(FLAG_DESTINY_TABLET_BROKEN);
+        game_flag_set(FLAG_FAKE_TABLET_TAKEN);
+        game_flag_set(FLAG_STATUE_WINGS);
+        game_flag_set(FLAG_STATUE_ARM);
+        game_flag_set(FLAG_STATUE_BOLT);
+        game_flag_set(FLAG_STATUE_TABLET);
+        player_items &= ~((1 << ITEM_NINURTAS_ARM) | (1 << ITEM_NINURTAS_WINGS) |
+                          (1 << ITEM_LIGHTNING_BOLT) |
+                          (1 << ITEM_FAKE_TABLET_OF_DESTINIES));
     }
 }

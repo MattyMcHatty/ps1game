@@ -62,6 +62,7 @@ TEXMGR REGISTRATIONS  (bytes READ at a door - since Nov 2026 texmgr streams
   heros_plinth.c           5         92160
   kitchen_dining.c         6         61440
   garden_stairs.c          4         57344
+  stairway_to_heaven.c     4         57344
   delivery_area.c          5         51200
   heavens_gate.c           5         51200
   catacombs_entry.c        4         40960
@@ -73,6 +74,7 @@ TEXMGR REGISTRATIONS  (bytes READ at a door - since Nov 2026 texmgr streams
   lightning_tablet.c       2         36864
   lumberer.c               2         36864
   nessie.c                 2         36864
+  ninurta_statue.c         2         36864
   spider.c                 2         36864
   trick_drawers.c          2         36864
   stables.c                4         34816
@@ -131,8 +133,8 @@ TEXMGR REGISTRATIONS  (bytes READ at a door - since Nov 2026 texmgr streams
   lms_creep.c              1          6144
   maggot.c                 1          6144
   creep.c                  1          4096
-  TOTAL                    133     1622016
-  TEXMGR_MAX               144               <- src/texmgr.c; 11 spare, checked at build time
+  TOTAL                    139     1716224
+  TEXMGR_MAX               144               <- src/texmgr.c; 5 spare, checked at build time
 
 DEFERRED REGISTRATIONS  (registered at startup, NOT read until a chapter door)
   none
@@ -200,20 +202,20 @@ ROOM-SCOPED LOADS  (read on entry, freed again - NOT permanent)
   so FREE AT REST must stay comfortably above the largest of them.
 
 THE HEAP
-  _end (heap start)   0x80175CA4
+  _end (heap start)   0x8017AF94
   heap top            0x801FFFF8   <- InitHeap; the STACK starts at 0x801FFF00
-  heap size             417948 bytes (408 KB)
+  heap size             396716 bytes (387 KB)
   stack floor         0x801DBD40   <- MEASURED $sp; main()'s RenderContext
   stack reserve         148152 bytes (145 KB)  <- NOT usable heap
 
-  texmgr peak held       36864 bytes (36 KB)   8.8%   <- ATTIC_EXIT (largest PINNED set)
+  texmgr peak held       36864 bytes (36 KB)   9.3%   <- ATTIC_EXIT (largest PINNED set)
   (streamed, not held: largest room set 260096 bytes, CHAMBER_OF_DESTINY; one TIM at a
    time, so the door's transient is the largest TIM, 18432 bytes)
-  kept buffers           19500 bytes (19 KB)   4.7%
-  chapter-scoped         18816 bytes (18 KB)   4.5%
-  PERMANENT TOTAL        75180 bytes (73 KB)  18.0%
-  FREE AT REST          342768 bytes (335 KB)  82.0%   <- STACK ALREADY SUBTRACTED
-                                  (was 490920 before the stack was counted;
+  kept buffers           19500 bytes (19 KB)   4.9%
+  chapter-scoped         18816 bytes (18 KB)   4.7%
+  PERMANENT TOTAL        75180 bytes (73 KB)  19.0%
+  FREE AT REST          321536 bytes (314 KB)  81.0%   <- STACK ALREADY SUBTRACTED
+                                  (was 469688 before the stack was counted;
                                    THAT figure is what the old cliff was measured in)
 
   >>> THIS IS A RESTING TOTAL AND IT DOES NOT MODEL A TRANSITION'S PEAK.
@@ -272,7 +274,7 @@ THE HEAP
   hand: permanent, plus everything live at that one instant.
   MEASURED at the tightest door in the game (Asag's arena, where the
   boss model is read): about 101 KB contiguous under the stack, 93 KB
-  once read_file's margin comes off - against the 334 KB printed above.
+  once read_file's margin comes off - against the 314 KB printed above.
   The difference is other transients and holes too small to reuse.
   Treat anything under 128 KB free at rest as already in trouble.
 

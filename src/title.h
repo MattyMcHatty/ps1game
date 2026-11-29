@@ -376,6 +376,10 @@ typedef enum {
                                 - Chapter 4's thirteenth room. See
                                 src/destinys_cabin.h. Appended, not
                                 inserted. */
+    STATE_STAIRWAY_TO_HEAVEN, /* STAIRWAY TO HEAVEN, behind Heavens Gate's
+                                gold gate - Chapter 4's fourteenth room. See
+                                src/stairway_to_heaven.h. Appended, not
+                                inserted. */
 } GameState;
 
 /* Is `a` one of the five Dead Ends? See the note on STATE_DEAD_END_BENJ. */

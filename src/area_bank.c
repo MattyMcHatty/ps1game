@@ -261,6 +261,11 @@ TexBank area_bank_of(GameState area) {
     /* DESTINYS CABIN owns nothing either: the lava, the volcanic rock, the
        Stables' wood, the lawn and the garden gate through narrow uploaders. */
     case STATE_DESTINYS_CABIN:
+    /* STAIRWAY TO HEAVEN owns four (the anzu gate's halves, and copies of
+       rocks and bars moved off pages it also needs); Heavens Gate's bricks,
+       stairs and gate leaves and the Conservatory's grss come through narrow
+       uploaders. */
+    case STATE_STAIRWAY_TO_HEAVEN:
         return TEXBANK_UNDERWORLD;
 
     default:
@@ -331,7 +336,8 @@ int area_is_underworld(GameState area) {
            area == STATE_LIGHTNINGS_EDGE ||
            area == STATE_HEAVENS_GATE ||
            area == STATE_THE_TUBE ||
-           area == STATE_DESTINYS_CABIN;
+           area == STATE_DESTINYS_CABIN ||
+           area == STATE_STAIRWAY_TO_HEAVEN;
 }
 
 /* ---- The prop models -------------------------------------------------------

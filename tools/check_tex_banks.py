@@ -298,6 +298,10 @@ AREAS = {
                   # nothing; borrows the lava, volcanic, the stable wood,
                   # grss and the garden gate.
                   "destinys_cabin_upload_textures",
+                  # STAIRWAY TO HEAVEN, behind Heavens Gate's gold gate: owns
+                  # four (the anzu gate halves, the rocks and bars copies);
+                  # borrows grss and Heavens Gate's bricks, stairs and leaves.
+                  "stairway_to_heaven_upload_textures",
                   # ...and NESSIE (src/nessie.c), which main.c uploads on entry
                   # to the rooms nessie_room_has_sheet() names - Sharur's Trial
                   # today. Underworld rooms only.

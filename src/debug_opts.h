@@ -249,6 +249,13 @@ typedef enum {
        two flags and its item bit. "CABIN SOLVED", not "DESTINY ...": the
        Chamber's DESTINY DOOR and HAS DESTINY TAB already use the word. */
     DBG_DESTINY_TABLET_SOLVED,
+    /* THE NINURTA STATUE SOLVED (src/ninurta_statue.h): all four tablets
+       solved and shattered (each one's BROKEN and TAKEN flags, as their own
+       options set them) AND all four carvings already put back into the
+       statue - so the four items are NOT in the inventory (the statue spent
+       them), the statue stands whole and the gold gate is unlocked. Wins over
+       the four tablet options' item grants. */
+    DBG_NINURTA_STATUE_SOLVED,
     DEBUG_OPT_COUNT
 } DebugOpt;
 

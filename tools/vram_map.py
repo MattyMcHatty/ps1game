@@ -1577,6 +1577,48 @@ KNOWN_STREAM_PAIRS = [
     ("prpl_wlppr.tim"                              , "greenhouse door_128.tim"),
     ("stove.tim"                                   , "greenhouse door_128.tim"),
     ("volcanic.tim"                                , "greenhouse door_128.tim"),
+    #   STAIRWAY TO HEAVEN (src/stairway_to_heaven.c), Nov 2026: four owned, each
+    # on a Voff-0 page start in the Underworld bank whose every other tenant is
+    # re-uploaded by its own room on entry, and which Stairway draws none of.
+    # The two 8bpp anzu halves take their page's 8bpp tenant's 256-word CLUT
+    # too (the greenhouse/hedge trick, ADDING_A_ROOM.txt 3c); the rocks and
+    # bars copies are their originals' bytes moved off pages this room also
+    # needs (rocks' own x512 y0 is heavens stairs'), on a page tenant's CLUT.
+    #     anzu gate top.tim     x896 y256  CLUT (672,490) - the statue top's
+    #     anzu gate bottom.tim  x320 y256  CLUT (256,490) - marble's
+    #     rocks_stw.tim         x832 y0    CLUT (672,498) - the inner door's
+    #     bars_stw.tim          x384 y256  CLUT (928,502) - volcanic's
+    ("destinys door frame bottom left.tim"          , "anzu gate top.tim"),
+    ("ninurta statue top.tim"                       , "anzu gate top.tim"),
+    ("ninurta tablet bottom left.tim"               , "anzu gate top.tim"),
+    ("oil_container.tim"                            , "anzu gate top.tim"),
+    ("stn_gls.tim"                                  , "anzu gate top.tim"),
+    ("chain_128.tim"                                , "anzu gate bottom.tim"),
+    ("dbl_dr_rg.tim"                                , "anzu gate bottom.tim"),
+    ("frnt_dr.tim"                                  , "anzu gate bottom.tim"),
+    ("greenhouse door.tim"                          , "anzu gate bottom.tim"),
+    ("lava.tim"                                     , "anzu gate bottom.tim"),
+    ("marble.tim"                                   , "anzu gate bottom.tim"),
+    ("red_crpt.tim"                                 , "anzu gate bottom.tim"),
+    ("anzu_tab.tim"                                 , "rocks_stw.tim"),
+    ("catacomb inner door.tim"                      , "rocks_stw.tim"),
+    ("con_tile.tim"                                 , "rocks_stw.tim"),
+    ("double_door.tim"                              , "rocks_stw.tim"),
+    ("drain.tim"                                    , "rocks_stw.tim"),
+    ("opn_drwr.tim"                                 , "rocks_stw.tim"),
+    ("plinth.tim"                                   , "rocks_stw.tim"),
+    ("stables wood.tim"                             , "rocks_stw.tim"),
+    ("xt_dr_cg.tim"                                 , "rocks_stw.tim"),
+    ("greenhouse door_128.tim"                      , "bars_stw.tim"),
+    ("night sky.tim"                                , "bars_stw.tim"),
+    ("pipe_gh.tim"                                  , "bars_stw.tim"),
+    ("prpl_wlppr.tim"                               , "bars_stw.tim"),
+    ("stove.tim"                                    , "bars_stw.tim"),
+    ("volcanic.tim"                                 , "bars_stw.tim"),
+    # ...and the CLUT-only overlaps their borrowed palettes bring with them.
+    ("clsd_drwr.tim"                                , "anzu gate bottom.tim"),
+    ("cuneiform _symbols.tim"                       , "anzu gate top.tim"),
+    ("grdn_gte.tim"                                 , "anzu gate top.tim"),
 ]
 
 # VRAM the hardware or the SDK owns, which no TIM may be placed in. Checked, not

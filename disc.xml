@@ -2212,6 +2212,23 @@
             <file name="HVNGTL.TIM"   type="data" source="C:\Users\virtu\Documents\ps1game\textures\underworld\heavens gate left.tim"/>
             <file name="HVNGTR.TIM"   type="data" source="C:\Users\virtu\Documents\ps1game\textures\underworld\heavens gate right.tim"/>
             <file name="GRNHDR12.TIM" type="data" source="C:\Users\virtu\Documents\ps1game\textures\underworld\greenhouse door_128.tim"/>
+        <!-- STAIRWAY TO HEAVEN (src/stairway_to_heaven.h), behind Heavens
+             Gate's gold gate: the gatehouse stairs and the fenced lawn above
+             them, up to the anzu gate. Owns four, on page starts this room
+             never draws whose own rooms re-upload them: the anzu gate's two
+             halves, 8bpp on their pages' own 256-word CLUTs - ANZUGTT x896
+             y256 CLUT (672,490), the statue top's; ANZUGTB x320 y256 CLUT
+             (256,490), marble's - and byte copies of rocks and bars moved
+             off pages it also needs (rocks' own x512 y0 is heavens stairs'):
+             ROCKSSTW x832 y0 on the inner door's CLUT (672,498), BARSSTW
+             x384 y256 on volcanic's (928,502). Borrows Heavens Gate's
+             bricks, stairs and both gate leaves (the leaves for
+             DOOR_PANEL_HEAVEN, the way back) and the Conservatory's grss. -->
+            <file name="STWYHVN.SMD"  type="data" source="C:\Users\virtu\Documents\ps1game\build\rooms\underworld\stairway_to_heaven.smd"/>
+            <file name="ANZUGTT.TIM"  type="data" source="C:\Users\virtu\Documents\ps1game\textures\underworld\anzu gate top.tim"/>
+            <file name="ANZUGTB.TIM"  type="data" source="C:\Users\virtu\Documents\ps1game\textures\underworld\anzu gate bottom.tim"/>
+            <file name="ROCKSSTW.TIM" type="data" source="C:\Users\virtu\Documents\ps1game\textures\underworld\rocks_stw.tim"/>
+            <file name="BARSSTW.TIM"  type="data" source="C:\Users\virtu\Documents\ps1game\textures\underworld\bars_stw.tim"/>
         <!-- THE TUBE (src/the_tube.h), behind Heavens Gate's east door: a
              rock cylinder that spins about its long axis. One SMD, two
              exports merged by tools/merge_smx.py (the tube first, then its

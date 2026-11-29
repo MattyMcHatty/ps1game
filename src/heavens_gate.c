@@ -61,7 +61,30 @@ static void *hg_buff = NULL;
    z=2254/2346 facing north onto the lawn, and the stairs behind them rising
    SOUTH from y=0 at z=2200 to y=-1000 at z=0. The proxy boxes the whole of
    it in (walls 1, 3, 10, 23, 26, 28 and 30, every normal facing out of it),
-   so the gate is SHUT and the stairs are scenery: nothing here opens it yet. */
+   so the gate is SHUT and the stairs are scenery: nothing here opens it yet.
+
+   UNLOCKED by the Ninurta Statue (src/ninurta_statue.h): once all four
+   carvings are in it, the gate offers "Press O to enter", and leads to
+   STAIRWAY TO HEAVEN (src/stairway_to_heaven.h), the stairs behind it, by
+   DOOR_PANEL_HEAVEN - the double gate in this room's two leaf textures,
+   both ways round. Measured off the mesh: the leaves' front face is z=2346,
+   x[1746,3454], y[-1073,-30]. So:
+     - the PRESS point is the middle of the gatehouse's proxy front, where
+       the player can reach: (2600,2400);
+     - THE SIGN is 11 off the face (z=2357) at y=-250, on a free yaw facing
+       the way the reader faces - 2048, south;
+     - THE SPAWN, for the arrival back through it, is 250 out from the proxy
+       front ((2600,2650)), clear of the 195 push radius, facing north (0),
+       away from the gate. The statue is 1100 west of it. */
+#define HG_GATE_X         2600
+#define HG_GATE_Z         2400
+#define HG_GATE_TEXT_X    2600
+#define HG_GATE_TEXT_Z    2357
+#define HG_GATE_TEXT_Y   (HG_FLOOR_Y - 250)
+#define HG_GATE_TEXT_YAW  2048
+#define HG_GATE_SPAWN_X   2600
+#define HG_GATE_SPAWN_Z   2650
+#define HG_GATE_SPAWN_ROT    0
 
 /* ---- THE NORTH-WEST DOOR, to the Lava Maze ---------------------------------
    The greenhouse door_128 polys stand on the diagonal x - z = -4200, their
@@ -118,8 +141,9 @@ static void *hg_buff = NULL;
 
 /* Circle edge-detect. Seeded "held" by the arm so a press carried in through
    the transition cannot fire on the arrival frame. */
-static int nw_circle_prev = 1;
-static int e_circle_prev  = 1;
+static int nw_circle_prev   = 1;
+static int e_circle_prev    = 1;
+static int gate_circle_prev = 1;
 
 /* ---- THE FLOOR -------------------------------------------------------------
    One storey: the proxy has one floor plane, y=0, wider than the walls, so
@@ -219,6 +243,17 @@ void heavens_gate_upload_textures(void) {
     underworld_sky_upload_textures();
 }
 
+/* NARROW, for Stairway to Heaven (src/stairway_to_heaven.c): the gatehouse's
+   bricks and stairs, which it draws, and the two gate leaves, which it does
+   not draw but DOOR_PANEL_HEAVEN does on the way back out of it. Slots 1-4,
+   new_tex_id[0..3] - never the greenhouse door copy, whose page (x384 y256)
+   Stairway gives to its bars. */
+void heavens_gate_upload_stairway_art(void) {
+    int i;
+    for (i = 0; i < 4; i++)
+        texmgr_upload(new_tex_id[i]);
+}
+
 /* ---- The cull key, and its RADIUS ------------------------------------------
    hg_build_cull_keys() verbatim (src/lightnings_edge.c, itself the Lava Maze's;
    tools/DIAGNOSING_FRAME_RATE.txt STEP 3I for why the radius). Built on the
@@ -278,8 +313,9 @@ void heavens_gate_load_geometry(void) {
 
 /* ---- The north-west door ---------------------------------------------------*/
 void heavens_gate_doors_arm(void) {
-    nw_circle_prev = interact_tapped();
-    e_circle_prev  = nw_circle_prev;
+    nw_circle_prev   = interact_tapped();
+    e_circle_prev    = nw_circle_prev;
+    gate_circle_prev = nw_circle_prev;
 }
 
 /* A fresh Circle within reach of a door and facing it. The edge state is
@@ -305,9 +341,24 @@ int heavens_gate_e_door_triggered(int lock) {
     return hg_door_triggered(lock, HG_E_X, HG_E_Z, &e_circle_prev);
 }
 
-/* A door's floating sign, faded in from HG_TEXT_RADIUS to HG_FADE_NEAR. */
+/* The gold gate, once the statue is complete. The edge state is kept current
+   while it is still locked, so the Circle that finished the statue cannot
+   carry over. */
+int heavens_gate_gate_triggered(int lock) {
+    if (!ninurta_statue_complete()) {
+        gate_circle_prev = interact_tapped();
+        return 0;
+    }
+    return hg_door_triggered(lock, HG_GATE_X, HG_GATE_Z, &gate_circle_prev);
+}
+
+/* A door's floating sign, faded in from HG_TEXT_RADIUS to HG_FADE_NEAR.
+   `word`, when given, is drawn in its own colour (the gold gate's white
+   "Heaven"). */
 static void hg_door_text(RenderContext *ctx, int32_t x, int32_t z,
-                         int32_t tx, int32_t ty, int32_t tz, int yaw) {
+                         int32_t tx, int32_t ty, int32_t tz, int yaw,
+                         const char *str, const char *word,
+                         uint8_t wr, uint8_t wg, uint8_t wb) {
     int32_t dx = cam_x - x;
     int32_t dz = cam_z - z;
     int32_t xz = (dx < 0 ? -dx : dx) + (dz < 0 ? -dz : dz);
@@ -320,9 +371,13 @@ static void hg_door_text(RenderContext *ctx, int32_t x, int32_t z,
         if (prog > range) prog = range;
         fade = 256 - ((prog * 256) / range);
     }
-    door_draw_string_3d_yaw(ctx, "Press " BTN_CIRCLE " to enter",
-                            tx, ty, tz, 50, 255, 50, fade, yaw,
-                            DOOR_PIXEL_SIZE);
+    if (word)
+        door_draw_string_3d_yaw_word(ctx, str, word, tx, ty, tz,
+                                     50, 255, 50, wr, wg, wb, fade, yaw,
+                                     DOOR_PIXEL_SIZE);
+    else
+        door_draw_string_3d_yaw(ctx, str, tx, ty, tz, 50, 255, 50, fade, yaw,
+                                DOOR_PIXEL_SIZE);
 }
 
 void heavens_gate_spawn_nw(void) {
@@ -342,6 +397,17 @@ void heavens_gate_spawn_e(void) {
     cam_vy    = 0;
     cam_z     = HG_E_SPAWN_Z;
     cam_rot   = HG_E_SPAWN_ROT;
+    cam_pitch = 0;
+    camera_look_cancel();
+    heavens_gate_doors_arm();
+}
+
+void heavens_gate_spawn_gate(void) {
+    cam_x     = HG_GATE_SPAWN_X;
+    cam_y     = HG_EYE_Y;
+    cam_vy    = 0;
+    cam_z     = HG_GATE_SPAWN_Z;
+    cam_rot   = HG_GATE_SPAWN_ROT;
     cam_pitch = 0;
     camera_look_cancel();
     heavens_gate_doors_arm();
@@ -367,6 +433,10 @@ void heavens_gate_init(void) {
     oil_dispensers_clear();
     bars_clear();
     reset_particles();
+
+    /* THE NINURTA STATUE (src/ninurta_statue.h): no shot, empty squares.
+       Its four placed parts are read live off their flags. */
+    ninurta_statue_arm();
 }
 
 /* ---- The mesh --------------------------------------------------------------
@@ -602,8 +672,19 @@ void heavens_gate_draw(RenderContext *ctx) {
         ninurta_statue_draw(ctx);
         item_pickups_draw(ctx);
         hg_door_text(ctx, HG_NW_X, HG_NW_Z, HG_NW_TEXT_X, HG_NW_TEXT_Y,
-                     HG_NW_TEXT_Z, HG_NW_TEXT_YAW);
+                     HG_NW_TEXT_Z, HG_NW_TEXT_YAW,
+                     "Press " BTN_CIRCLE " to enter", NULL, 0, 0, 0);
         hg_door_text(ctx, HG_E_X, HG_E_Z, HG_E_TEXT_X, HG_E_TEXT_Y,
-                     HG_E_TEXT_Z, HG_E_TEXT_YAW);
+                     HG_E_TEXT_Z, HG_E_TEXT_YAW,
+                     "Press " BTN_CIRCLE " to enter", NULL, 0, 0, 0);
+        if (ninurta_statue_complete())
+            hg_door_text(ctx, HG_GATE_X, HG_GATE_Z, HG_GATE_TEXT_X, HG_GATE_TEXT_Y,
+                         HG_GATE_TEXT_Z, HG_GATE_TEXT_YAW,
+                         "Press " BTN_CIRCLE " to ascend to Heaven", "Heaven",
+                         255, 255, 255);
     }
+
+    /* The statue's squares and picker, over the puzzle's shot. Screen space
+       and outside the entity gate: it is the puzzle. */
+    ninurta_statue_draw_overlay(ctx);
 }

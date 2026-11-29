@@ -1,0 +1,72 @@
+HEAVEN STAIRS - CHECKLIST (Nov 2026)
+====================================
+Follow-up to tools/STAIRWAY_TO_HEAVEN_CHECKLIST.txt: the new collision proxy,
+the lawn spawn, coloured gate prompts, and the second transition stage.
+[x] = done, [ ] = to do.
+
+THE BRIEF (29 Nov 2026)
+  - Overwrite Stairway to Heaven's collision with the new export
+    ("Stairway To Heaven mesh.smx", 15 polys: the lawn only, a wall across
+    the head of the stairs at z=0 - the stairs are no longer walkable).
+  - Move the start up onto the grass, in front of the stairs.
+  - Stairway's gate prompt: "Press (O) to descend to Hell", "Hell" RED.
+  - Heavens Gate's gold gate prompt: "Press (O) to ascend to Heaven",
+    "Heaven" WHITE.
+  - A SECOND STAGE after the gate transition: the heavens stairs texture on
+    a 35 degree slope away from the player; the camera climbs it in the
+    mansion stair transition's eased lurches with the step sounds, and
+    FADES TO WHITE at the top.
+  - The opposite on the way down: descending, FADES TO RED at the bottom.
+
+STEPS
+  [x] 1. Collision: smx_to_collision.py on the new export -> src/, the
+         hand edits re-applied (multi_level, shoot_over_mask). 15 prims ->
+         12 walls + 3 floors, all accounted for.
+  [x] 2. Stairway floor zones: the ramp dropped, the lawn alone
+  [x] 3. Spawn on the lawn at the head of the stairs ((2600,-250), facing
+         south across the lawn); the descend trigger + sign moved to the
+         head of the stairs (press (2600,0)) - the stair foot is now
+         unreachable behind wall 1
+  [x] 4. door.c: door_draw_string_3d_yaw_word (one word in its own colour)
+  [x] 5. Both prompts' new wording and colours (Hell 255,30,30; Heaven
+         255,255,255; the rest the usual 50,255,50)
+  [x] 6. stair_anim.c: the heaven mode (stair_anim_start_heaven) - 35
+         degree textured slope, five eased lurches + alternating step
+         sounds, fade to white up / red down
+  [x] 7. main.c: heaven_stairs_dir, set by both gold gate triggers; the
+         door transition hands over to STATE_STAIR_ANIM instead of
+         STATE_LOADING when it is set
+  [x] 8. Build + disc clean; heap_budget 311 KB free at rest (was 314);
+         an integer port of heaven_draw (scratchpad) - at most 128
+         POLY_GT4 a frame (6.6 KB of the 64 KB packet buffer), no holes
+         in the slope in either direction, no visible quad dropped by the
+         GPU's coordinate bound
+
+JUDGEMENT CALLS (not in the brief - tell the user)
+  - The way down moved to the head of the stairs, with the spawn: the new
+    proxy walls the stairs off, so their foot can no longer be reached.
+  - Camera pitch: climbing looks 5 degrees up (the stairs rise to fill the
+    screen); descending looks 35 degrees down (they fall away under a dark
+    void). Looking ALONG the slope made both directions the same picture.
+  - Five lurches of 48 frames, 192 units each; the colour fade runs over
+    the last two and holds 0.5 s. 5.5 s, the mansion stair's length.
+  - Hell's red is 255,30,30 (pure 255,0,0 is hard to read on the PS1's
+    dark backgrounds); the fade itself is pure red.
+  - The far stairs fade into black, like the door transitions' backdrop.
+
+ROUND 2 (29 Nov 2026, the user's adjustments)
+  [x] 9.  Stairs narrower (768 wide, was 2048) so both edges show
+  [x] 10. ONE copy of the texture stretched over the whole flight (768
+          across, 3840 up the slope) - no repeat, no seam
+  [x] 11. The way down reordered: stairs (to red) FIRST, then the gate
+          (main.c heaven_gate_next; the STATE_STAIR_ANIM branch hands over
+          to STATE_DOOR_ANIM)
+  [x] 12. Two gates: DOOR_PANEL_HEAVEN_TOWARD (request id 12 -> HEAVEN +
+          heaven_toward) on the way UP, the leaves swinging towards the
+          camera and out past the screen's sides; DOOR_PANEL_HEAVEN (away)
+          on the way DOWN
+  [x] 13. Build + disc clean; simulation: at most 78 quads a frame, no holes
+
+NOT YET DONE
+  - Not played in an emulator: the transition, the signs and the spawn.
+  - On the way down the red fade cuts to black for the gate's fade-in.

@@ -423,11 +423,48 @@
 #define DST_V_TOP             0
 #define DST_V_BOT           127
 
-#define DOOR_PANEL_COUNT 10
+/* ==========================================================================
+   DOOR_PANEL_HEAVEN - the gold gate. Destiny's geometry, the shared clock x2.
+   ==========================================================================
+       frame   0   fading up from black, both leaves shut
+       frame 120   fully up; held shut
+       frame 180   both leaves begin to swing inwards (SFX_GATE)
+       frame 420   wide open - and the camera starts to move through
+       frame 480   fade to black begins, the dolly still going
+       frame 600   black; STATE_LOADING takes over (10 s)
+   The dolly window is the hold open plus the fade, so it begins on the frame
+   the leaves stop ("both sides open inwards slowly BEFORE the camera moves
+   through") and lands on the fade-out like every other variant's.
+
+   THE GEOMETRY: two SQUARE leaves (the gate's own, 855 x 854 in Heavens
+   Gate), 112 a side, so 224 x 112 overall; the final 1.4x dolly takes the
+   hinges to 157 from centre, inside the 320-wide screen. Each leaf is the
+   whole of its own 4bpp 128x128 texture (U 0..127, V 0..127, Voff 0). */
+#define HVN_FADE_IN_FRAMES   (FADE_IN_FRAMES     * 2)   /* 120 */
+#define HVN_HOLD_CLOSED      (HOLD_CLOSED_FRAMES * 2)   /*  60 */
+#define HVN_SWING_FRAMES     (SWING_FRAMES       * 2)   /* 240 */
+#define HVN_HOLD_OPEN        (HOLD_OPEN_FRAMES   * 2)   /*  60 */
+#define HVN_FADE_FRAMES      (FADE_FRAMES        * 2)   /* 120 */
+#define HVN_SWING_START      (HVN_FADE_IN_FRAMES + HVN_HOLD_CLOSED)
+#define HVN_FADE_START       (HVN_SWING_START + HVN_SWING_FRAMES + HVN_HOLD_OPEN)
+#define HVN_TOTAL_FRAMES     (HVN_FADE_START + HVN_FADE_FRAMES)
+#define HVN_ZOOM_FRAMES      (HVN_HOLD_OPEN + HVN_FADE_FRAMES)   /* 180 */
+#define HVN_PANEL_W         112
+#define HVN_HALF_H           56
+#define HVN_U_LO              0
+#define HVN_U_HI            127
+#define HVN_V_TOP             0
+#define HVN_V_BOT           127
+
+/* 12: DOOR_PANEL_GAOL_UW (10) is a request id that door_anim_start turns into
+   DOOR_PANEL_GAOL, so its slot in the tables below is never used. */
+#define DOOR_PANEL_COUNT 12
 
 static int32_t  anim_timer  = 0;
 static int      anim_active = 0;
 static int      anim_variant = DOOR_PANEL_OUTER;   /* which door texture to draw */
+static int      heaven_toward = 0;  /* the gold gate's leaves open TOWARDS the
+                                       camera (DOOR_PANEL_HEAVEN_TOWARD) */
 
 /* One tpage/clut pair per variant (indexed by DOOR_PANEL_*). For the single-leaf
  * doors and the double doors drawn from two halves of one image this is the
@@ -606,6 +643,13 @@ void door_anim_load_assets(void) {
        art at x768 y0, uploaded on entry to both rooms the transition joins. */
     panel_tpage[DOOR_PANEL_DESTINY] = TIM_TPAGE_DSTNYDR;
     panel_clut [DOOR_PANEL_DESTINY] = TIM_CLUT_DSTNYDR;
+    /* The gold gate: HEADER ONLY, on the same argument, and a texture per
+       leaf as the exit door has. Heavens Gate's own art at x576 y0 / x704 y0,
+       uploaded on entry to both rooms the transition joins. */
+    panel_tpage  [DOOR_PANEL_HEAVEN] = TIM_TPAGE_HVNGTL;
+    panel_clut   [DOOR_PANEL_HEAVEN] = TIM_CLUT_HVNGTL;
+    panel_r_tpage[DOOR_PANEL_HEAVEN] = TIM_TPAGE_HVNGTR;
+    panel_r_clut [DOOR_PANEL_HEAVEN] = TIM_CLUT_HVNGTR;
     /* The outer door is the default/fallback; require at least it to draw. */
     if (ok) tex_loaded = 1;
 }
@@ -642,6 +686,10 @@ void door_anim_start(int variant) {
        y0), because in Chapter 4 the original's page is the sky's. The pair is
        re-picked on EVERY start so neither home can leak into the other's
        transition. */
+    /* THE GOLD GATE THE WAY UP: DOOR_PANEL_HEAVEN, its leaves swinging towards
+       the camera instead of away. Re-picked on every start, like the gaol's. */
+    heaven_toward = (variant == DOOR_PANEL_HEAVEN_TOWARD);
+    if (heaven_toward) variant = DOOR_PANEL_HEAVEN;
     int gaol_uw = (variant == DOOR_PANEL_GAOL_UW);
     if (gaol_uw) variant = DOOR_PANEL_GAOL;
     panel_tpage[DOOR_PANEL_GAOL] = gaol_uw ? TIM_TPAGE_GAOLDRUW : TIM_TPAGE_GAOLDOOR;
@@ -702,25 +750,34 @@ static int is_cat(void)              { return anim_variant == DOOR_PANEL_CATACOM
    two more accessors - the fade-OUT length and the dolly window, the two the
    other clocks all share. */
 static int is_destiny(void)          { return anim_variant == DOOR_PANEL_DESTINY; }
-static int32_t swing_start(void)     { return is_destiny() ? DST_SWING_START :
+/* SIX: the gold gate, the shared clock x2 with its own dolly window. */
+static int is_heaven(void)           { return anim_variant == DOOR_PANEL_HEAVEN; }
+static int32_t swing_start(void)     { return is_heaven()  ? HVN_SWING_START :
+                                              is_destiny() ? DST_SWING_START :
                                               is_cat()  ? CAT_SWING_START   :
                                               is_gate() ? GATE_SWING_START  : SWING_START;  }
-static int32_t swing_frames(void)    { return is_destiny() ? DST_SWING_FRAMES :
+static int32_t swing_frames(void)    { return is_heaven()  ? HVN_SWING_FRAMES :
+                                              is_destiny() ? DST_SWING_FRAMES :
                                               is_cat()  ? CAT_SWING_FRAMES  :
                                               is_gate() ? GATE_SWING_FRAMES : SWING_FRAMES; }
-static int32_t fade_in_frames(void)  { return is_destiny() ? DST_FADE_IN_FRAMES :
+static int32_t fade_in_frames(void)  { return is_heaven()  ? HVN_FADE_IN_FRAMES :
+                                              is_destiny() ? DST_FADE_IN_FRAMES :
                                               is_cat()  ? CAT_FADE_IN_FRAMES
                                                         : FADE_IN_FRAMES;                   }
-static int32_t fade_start(void)      { return is_destiny() ? DST_FADE_START :
+static int32_t fade_start(void)      { return is_heaven()  ? HVN_FADE_START :
+                                              is_destiny() ? DST_FADE_START :
                                               is_fall() ? FALL_FADE_START   :
                                               is_cat()  ? CAT_FADE_START    :
                                               is_gate() ? GATE_FADE_START   : FADE_START;   }
-static int32_t total_frames(void)    { return is_destiny() ? DST_TOTAL_FRAMES :
+static int32_t total_frames(void)    { return is_heaven()  ? HVN_TOTAL_FRAMES :
+                                              is_destiny() ? DST_TOTAL_FRAMES :
                                               is_fall() ? FALL_TOTAL_FRAMES :
                                               is_cat()  ? CAT_TOTAL_FRAMES  :
                                               is_gate() ? GATE_TOTAL_FRAMES : TOTAL_FRAMES; }
-static int32_t fade_frames(void)     { return is_destiny() ? DST_FADE_FRAMES : FADE_FRAMES; }
-static int32_t zoom_frames(void)     { return is_destiny() ? DST_ZOOM_FRAMES : ZOOM_FRAMES; }
+static int32_t fade_frames(void)     { return is_heaven()  ? HVN_FADE_FRAMES :
+                                              is_destiny() ? DST_FADE_FRAMES : FADE_FRAMES; }
+static int32_t zoom_frames(void)     { return is_heaven()  ? HVN_ZOOM_FRAMES :
+                                              is_destiny() ? DST_ZOOM_FRAMES : ZOOM_FRAMES; }
 
 void door_anim_update(void) {
     if (!anim_active) return;
@@ -735,6 +792,12 @@ void door_anim_update(void) {
        end on DST_TOTAL_FRAMES, the frame door_anim_finished hands over to
        STATE_LOADING, so it rings out before the room loads. All three are
        SND_BANK_PLINTH, the bank of both rooms this door joins. */
+    /* THE GOLD GATE: SFX_GATE as the leaves begin to move, and nothing on
+       the shared fade-in frame (it is still coming up out of black then). */
+    if (is_heaven()) {
+        if (anim_timer == HVN_SWING_START) sound_play(SFX_GATE);
+        return;
+    }
     if (is_destiny()) {
         if      (anim_timer == DST_SFX1_FRAME) sound_play(SFX_DESTINY1);
         else if (anim_timer == DST_SFX2_FRAME) sound_play(SFX_DESTINY2);
@@ -1120,6 +1183,55 @@ void door_anim_draw(RenderContext *ctx) {
                        free_x, DOOR_CENTER_Y + free_hh,  hinge_x, dbot,
                        DST_R_U_SEAM, DST_V_TOP,  DST_R_U_OUTER, DST_V_TOP,
                        DST_R_U_SEAM, DST_V_BOT,  DST_R_U_OUTER, DST_V_BOT,
+                       intensity, zoom);
+        }
+        return;
+    }
+
+    /* The gold gate: Destiny's motion - both leaves away about their outer
+     * hinges - on its own square leaves, each leaf its own whole texture (the
+     * right one through emit_panel_tex, as the exit door's). */
+    if (anim_variant == DOOR_PANEL_HEAVEN) {
+        int32_t swing  = swing_angle();
+        int32_t cos_t  = icos(swing);
+        int32_t sin_t  = isin(swing);
+        /* Away: the free edges recede (z > 0). TOWARDS (the way up): they
+           come at the camera (z < 0, at most 112 of PERSP_D's 220, so the
+           divide stays positive), and the free edge's whole offset from the
+           centre is put through the perspective, so it swings OUT past the
+           hinge and off the side of the screen rather than folding onto it. */
+        int32_t z      = (heaven_toward ? -HVN_PANEL_W : HVN_PANEL_W) * sin_t / 4096;
+        int32_t persp  = PERSP_D * 256 / (PERSP_D + z);
+        int32_t free_hh = HVN_HALF_H * persp / 256;
+        int32_t xoff    = heaven_toward
+                        ? HVN_PANEL_W - (HVN_PANEL_W - HVN_PANEL_W * cos_t / 4096) * persp / 256
+                        : (HVN_PANEL_W * cos_t / 4096) * persp / 256;
+        int32_t htop    = DOOR_CENTER_Y - HVN_HALF_H;
+        int32_t hbot    = DOOR_CENTER_Y + HVN_HALF_H;
+
+        /* Left leaf: hinge on the left (U 0), free (seam, U 127) edge
+           swinging right. */
+        {
+            int32_t hinge_x = DOOR_CENTER_X - HVN_PANEL_W;
+            int32_t free_x  = hinge_x + xoff;
+            emit_panel(ctx, buf_end,
+                       hinge_x, htop,  free_x, DOOR_CENTER_Y - free_hh,
+                       hinge_x, hbot,  free_x, DOOR_CENTER_Y + free_hh,
+                       HVN_U_LO, HVN_V_TOP,  HVN_U_HI, HVN_V_TOP,
+                       HVN_U_LO, HVN_V_BOT,  HVN_U_HI, HVN_V_BOT,
+                       intensity, zoom);
+        }
+        /* Right leaf: hinge on the right (U 127), free (seam, U 0) edge
+           swinging left. Its own texture. */
+        {
+            int32_t hinge_x = DOOR_CENTER_X + HVN_PANEL_W;
+            int32_t free_x  = hinge_x - xoff;
+            emit_panel_tex(ctx, buf_end,
+                       panel_r_tpage[anim_variant], panel_r_clut[anim_variant],
+                       free_x, DOOR_CENTER_Y - free_hh,  hinge_x, htop,
+                       free_x, DOOR_CENTER_Y + free_hh,  hinge_x, hbot,
+                       HVN_U_LO, HVN_V_TOP,  HVN_U_HI, HVN_V_TOP,
+                       HVN_U_LO, HVN_V_BOT,  HVN_U_HI, HVN_V_BOT,
                        intensity, zoom);
         }
         return;

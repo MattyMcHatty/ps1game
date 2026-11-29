@@ -2,6 +2,7 @@
 #include <stddef.h>
 #include <psxgpu.h>
 #include <psxgte.h>
+#include <psxpad.h>
 #include <inline_c.h>
 #include <smd/smd.h>
 #include "render.h"
@@ -9,6 +10,11 @@
 #include "collision.h"      /* GROUND_FLOOR_Y */
 #include "texmgr.h"
 #include "title.h"          /* current_area gate */
+#include "player.h"         /* the FLAG_STATUE_* bits, items, the log line */
+#include "menu.h"           /* the picker's cells and item icons */
+#include "sound.h"
+#include "btn_glyph.h"
+#include "door.h"           /* the sign */
 #include "underworld.h"     /* the chapter's fog */
 #include "underworld_sky.h" /* UW_SKY_OT         */
 #include "room_arena.h"     /* the mesh rides in the room's arena */
@@ -40,6 +46,75 @@ static int ns_tex_bot = -1;   /* \TEXUNDW\NNSTBOT.TIM - x448 y128, Voff 128 */
 static uint8_t ns_kind[NS_MAX_PRIMS];
 static uint8_t ns_turns[NS_MAX_VERTS];
 static SVECTOR ns_rot[NS_MAX_VERTS];
+
+extern volatile uint8_t pad_buff[2][34];
+extern volatile size_t  pad_buff_len[2];
+
+/* ---- THE FIVE PARTS ----------------------------------------------------------
+   Which part of Ninurta each prim is, BY PRIM INDEX: the SMX's poly order,
+   which smxlink keeps in the SMD (checked 48/48 against the export of Nov
+   2026). Read off the user's five UV maps (misc/ninurta body/thunder/sharur/
+   tablet/wings.png) by each poly's place on the figure. Prims 0-7 are the
+   pedestal, drawn always (BODY).
+
+   >>> A RE-EXPORT THAT CHANGES THE POLY COUNT OR ORDER BREAKS THIS TABLE. <<<
+   A mesh of any other size than NS_EXPORT_PRIMS is drawn whole (every part
+   shown) rather than with the wrong polys missing; re-derive the table with
+   the polys' positions (tools/NINURTA_STATUE_CHECKLIST.txt, DESIGN). */
+enum { NS_PART_BODY = 0, NS_PART_WINGS, NS_PART_ARM, NS_PART_BOLT, NS_PART_TABLET,
+       NS_PARTS };
+#define NS_EXPORT_PRIMS 48
+#define B NS_PART_BODY
+#define W NS_PART_WINGS
+#define A NS_PART_ARM
+#define L NS_PART_BOLT
+#define T NS_PART_TABLET
+static const uint8_t NS_PART_OF[NS_EXPORT_PRIMS] = {
+    B, B, B, B, B, B, B, B,     /*  0- 7 the pedestal                       */
+    B, L, L, T, W, B, W, A,     /*  8-15                                    */
+    B, W, W, B, W, W, B, W,     /* 16-23                                    */
+    W, B, W, W, W, W, B, W,     /* 24-31                                    */
+    T, W, A, A, T, L, W, W,     /* 32-39                                    */
+    W, A, L, L, A, W, T, W,     /* 40-47                                    */
+};
+#undef B
+#undef W
+#undef A
+#undef L
+#undef T
+
+/* ---- THE FOUR SQUARES ---------------------------------------------------------
+   Square s is part s + 1. Screen order: the top square, then the middle row
+   left to right. */
+#define NS_SQUARES 4
+enum { NS_SQ_TOP = 0, NS_SQ_LEFT, NS_SQ_MID, NS_SQ_RIGHT };
+static const struct {
+    uint8_t item;    /* ItemType bit, consumed when placed right */
+    uint8_t slot;    /* MENU_SLOT_* the picker deals in          */
+    uint8_t flag;    /* GameFlag set when placed right           */
+} NS_SQ[NS_SQUARES] = {
+    { ITEM_NINURTAS_WINGS,           MENU_SLOT_NINURTAS_WINGS,           FLAG_STATUE_WINGS  },
+    { ITEM_NINURTAS_ARM,             MENU_SLOT_NINURTAS_ARM,             FLAG_STATUE_ARM    },
+    { ITEM_LIGHTNING_BOLT,           MENU_SLOT_LIGHTNING_BOLT,           FLAG_STATUE_BOLT   },
+    { ITEM_FAKE_TABLET_OF_DESTINIES, MENU_SLOT_FAKE_TABLET_OF_DESTINIES, FLAG_STATUE_TABLET },
+};
+_Static_assert(NS_SQUARES == NS_PARTS - 1, "one square per part but the body");
+
+static int ns_sq_done(int s) { return game_flag((GameFlag)NS_SQ[s].flag); }
+
+int ninurta_statue_complete(void) {
+    int s;
+    for (s = 0; s < NS_SQUARES; s++) if (!ns_sq_done(s)) return 0;
+    return 1;
+}
+
+/* Is prim `pi` drawn this frame? */
+static int ns_prim_shown(int pi) {
+    int part;
+    if (!ns_smd || ns_smd->n_prims != NS_EXPORT_PRIMS) return 1;
+    part = NS_PART_OF[pi];
+    return part == NS_PART_BODY || ns_sq_done(part - 1);
+}
 
 /* The pedestal's box (collision), the whole prop's height, and the pivot:
    the middle of the cut-out's footprint (1400, 2650 as authored). WORLD
@@ -358,7 +433,7 @@ static void ns_draw_cutout(RenderContext *ctx) {
         SMD_PRI_TYPE *pt = (SMD_PRI_TYPE *)p;
         uint8_t stride = pt->len;
         uint8_t kind   = ns_kind[pi];
-        if (!kind || pt->type < 2) { p += stride; continue; }
+        if (!kind || pt->type < 2 || !ns_prim_shown(pi)) { p += stride; continue; }
 
         uint16_t *vi = (uint16_t *)(p + 4);
         DVECTOR sv[4];
@@ -399,6 +474,266 @@ static void ns_draw_cutout(RenderContext *ctx) {
     }
 }
 
+/* ---- The puzzle ------------------------------------------------------------- */
+
+/* THE SIGN AND THE REACH. The pedestal stands free on three sides (the
+   gatehouse wall is 150 behind it), so the statue is worked from any side:
+   the reach is measured to the pedestal's box, and the sign stands between
+   the statue and the eye, turned to face it - the cut-out's own trick. */
+#define NS_REACH          400
+#define NS_TEXT_RADIUS   1500
+#define NS_FADE_NEAR     1000
+#define NS_SIGN_UP        200     /* over the floor                          */
+#define NS_SIGN_OUT       160     /* towards the eye: past the pedestal's 100 */
+
+/* THE SHOT: in front of the statue (the lawn side, +Z - the side the cut-out
+   was authored to be seen from), looking south and DOWN 30 degrees onto the
+   middle of the figure from 850 away - 736 out and 425 up. The figure's 700
+   (floor to head) is ~180 of the screen's 240 lines at that range. */
+#define NS_SHOT_ROT      2048
+#define NS_SHOT_PITCH     341     /* 30 degrees of 4096; + tilts the view down */
+#define NS_SHOT_OUT       736
+#define NS_SHOT_UP        425
+#define NS_INTRO_FRAMES    30
+#define NS_DONE_FRAMES     90     /* the finished statue held in shot        */
+
+typedef enum { NS_IDLE = 0, NS_INTRO, NS_BOARD, NS_PICKER, NS_DONE } NsState;
+
+static NsState  ns_state = NS_IDLE;
+static int32_t  ns_t     = 0;
+static int      ns_cur   = NS_SQ_MID;       /* the board cursor: a square    */
+static int      ns_pick  = 0;               /* the picker cursor: a cell     */
+/* A WRONG item sitting in square s (a MENU_SLOT_*), or -1. A copy: it never
+   left the inventory, so leaving the board only has to forget it. A square
+   placed RIGHT reads its flag instead. */
+static int      ns_wrong[NS_SQUARES];
+static int      ns_circle_prev = 1;
+static uint16_t ns_btn_prev    = 0xFFFF;
+
+static int32_t ns_save_x, ns_save_y, ns_save_z, ns_save_rot, ns_save_pitch, ns_save_vy;
+static int32_t ns_src_x, ns_src_y, ns_src_z, ns_src_rot, ns_src_pitch, ns_rot_delta;
+
+int ninurta_statue_examining(void) { return ns_state != NS_IDLE; }
+
+static void ns_wrong_clear(void) {
+    int s;
+    for (s = 0; s < NS_SQUARES; s++) ns_wrong[s] = -1;
+}
+
+void ninurta_statue_arm(void) {
+    if (ns_state != NS_IDLE) camera_release_player();
+    ns_state       = NS_IDLE;
+    ns_t           = 0;
+    ns_cur         = NS_SQ_MID;
+    ns_circle_prev = interact_tapped();
+    ns_wrong_clear();
+}
+
+static int32_t ns_clamp(int32_t v, int32_t lo, int32_t hi) {
+    return v < lo ? lo : (v > hi ? hi : v);
+}
+
+/* Manhattan distance from the eye to the pedestal's box. */
+static int32_t ns_reach_dist(void) {
+    int32_t qx = ns_clamp(cam_x, ns_min_x, ns_max_x);
+    int32_t qz = ns_clamp(cam_z, ns_min_z, ns_max_z);
+    return ns_abs(cam_x - qx) + ns_abs(cam_z - qz);
+}
+
+static int32_t ns_ease(int32_t t, int32_t len) {
+    int32_t lin, inv;
+    /* THE ENDS BEFORE THE DIVIDE (memory: clamp before divide). */
+    if (t <= 0)   return 0;
+    if (t >= len) return 256;
+    lin = (t << 8) / len;
+    inv = 256 - lin;
+    return 256 - ((inv * inv) >> 8);
+}
+
+static int32_t ns_shot_x(void) { return ns_cx; }
+static int32_t ns_shot_y(void) { return (ns_min_y + ns_max_y) / 2 - NS_SHOT_UP; }
+static int32_t ns_shot_z(void) { return ns_cz + NS_SHOT_OUT; }
+
+static void ns_start(void) {
+    int32_t d;
+    ns_save_x = cam_x; ns_save_y = cam_y; ns_save_z = cam_z;
+    ns_save_rot = cam_rot; ns_save_pitch = cam_pitch; ns_save_vy = cam_vy;
+    /* The player stays at the statue while the camera flies up: pinned, as
+       the stove pins them. */
+    camera_anchor_player(cam_x, cam_y, cam_z);
+
+    ns_src_x = cam_x; ns_src_y = cam_y; ns_src_z = cam_z;
+    ns_src_rot = cam_rot; ns_src_pitch = cam_pitch;
+    d = ((NS_SHOT_ROT - ns_src_rot) % 4096 + 4096) % 4096;
+    if (d > 2048) d -= 4096;
+    ns_rot_delta = d;
+
+    ns_wrong_clear();
+    ns_cur   = NS_SQ_MID;
+    ns_t     = 0;
+    ns_state = NS_INTRO;
+}
+
+/* Back where the player stood, control returned. Every WRONG item goes back
+   to the inventory - which, as they were copies, is only forgetting them. */
+static void ns_exit(void) {
+    cam_x = ns_save_x; cam_y = ns_save_y; cam_z = ns_save_z;
+    cam_rot = ns_save_rot; cam_pitch = ns_save_pitch; cam_vy = ns_save_vy;
+    camera_release_player();
+    ns_state       = NS_IDLE;
+    ns_t           = 0;
+    ns_circle_prev = 1;      /* the held Circle must not re-open it */
+    ns_wrong_clear();
+}
+
+/* Item `slot` is sitting, wrong, in a square other than `s`. */
+static int ns_taken_elsewhere(int slot, int s) {
+    int k;
+    for (k = 0; k < NS_SQUARES; k++)
+        if (k != s && ns_wrong[k] == slot) return 1;
+    return 0;
+}
+
+/* The board: the d-pad between the squares, Circle opens a square's picker,
+   Cross leaves. The top square sits over the middle one. */
+static void ns_board_input(uint16_t pressed) {
+    int next = ns_cur;
+    if (pressed & PAD_CROSS) {
+        sound_play(SFX_BACK);
+        ns_exit();
+        return;
+    }
+    if (pressed & PAD_UP)    { if (ns_cur != NS_SQ_TOP) next = NS_SQ_TOP; }
+    if (pressed & PAD_DOWN)  { if (ns_cur == NS_SQ_TOP) next = NS_SQ_MID; }
+    if (pressed & PAD_LEFT)  { if (ns_cur == NS_SQ_MID) next = NS_SQ_LEFT;
+                               else if (ns_cur == NS_SQ_RIGHT) next = NS_SQ_MID; }
+    if (pressed & PAD_RIGHT) { if (ns_cur == NS_SQ_MID) next = NS_SQ_RIGHT;
+                               else if (ns_cur == NS_SQ_LEFT) next = NS_SQ_MID; }
+    if (next != ns_cur) { ns_cur = next; sound_play(SFX_CURSOR); }
+
+    if (pressed & PAD_CIRCLE) {
+        /* A square placed right is done for good: nothing to open. */
+        if (ns_sq_done(ns_cur)) { sound_play(SFX_BACK); return; }
+        sound_play(SFX_SELECT);
+        /* Synced first, so a grant since the last menu visit is in a cell;
+           opened on the square's wrong item if it has one. */
+        menu_inventory_sync();
+        ns_pick = menu_cell_of_item(ns_wrong[ns_cur]);
+        if (ns_pick < 0) ns_pick = 0;
+        ns_state = NS_PICKER;
+    }
+}
+
+/* The picker: the stove's 4 x 3 grid over the inventory's cells. */
+#define NS_PICK_COLS 4
+#define NS_PICK_ROWS ((MENU_ITEM_CELLS + NS_PICK_COLS - 1) / NS_PICK_COLS)
+
+static void ns_picker_input(uint16_t pressed) {
+    int row = ns_pick / NS_PICK_COLS, col = ns_pick % NS_PICK_COLS, next, it;
+    if (pressed & PAD_UP)    { if (row > 0) row--; }
+    if (pressed & PAD_DOWN)  { if (row < NS_PICK_ROWS - 1) row++; }
+    if (pressed & PAD_LEFT)  { if (col > 0) col--; }
+    if (pressed & PAD_RIGHT) { if (col < NS_PICK_COLS - 1) col++; }
+    next = row * NS_PICK_COLS + col;
+    if (next < MENU_ITEM_CELLS && next != ns_pick) {
+        ns_pick = next;
+        sound_play(SFX_CURSOR);
+    }
+
+    if (pressed & PAD_CROSS) { sound_play(SFX_BACK); ns_state = NS_BOARD; return; }
+
+    it = menu_item_at_cell(ns_pick);
+    if (!(pressed & PAD_CIRCLE) || it < 0 || !menu_item_held(it)) return;
+
+    /* An item sitting wrong in another square MOVES here: the player has one
+       of each, so it can only be in one square at a time. */
+    {
+        int k;
+        for (k = 0; k < NS_SQUARES; k++)
+            if (k != ns_cur && ns_wrong[k] == it) ns_wrong[k] = -1;
+    }
+
+    if (it == NS_SQ[ns_cur].slot) {
+        /* RIGHT: spent at once, the part on the statue this frame, the square
+           locked. The flag and the consumption land together. */
+        player_items &= ~(1 << NS_SQ[ns_cur].item);
+        game_flag_set((GameFlag)NS_SQ[ns_cur].flag);
+        ns_wrong[ns_cur] = -1;
+        menu_inventory_sync();
+        sound_play(SFX_SELECT);
+        if (ninurta_statue_complete()) {
+            ns_state = NS_DONE;
+            ns_t     = 0;
+            return;
+        }
+    } else {
+        /* WRONG: it sits in the square, still in the inventory, until it is
+           swapped or the player leaves. */
+        ns_wrong[ns_cur] = it;
+        sound_play(SFX_SELECT);
+    }
+    ns_state = NS_BOARD;
+}
+
+void ninurta_statue_update(int lock) {
+    uint16_t btn = 0, pressed;
+    if (!ns_live()) return;
+    if (pad_buff_len[0]) { PadResponse *pad = (PadResponse *)pad_buff[0]; btn = ~pad->btn; }
+
+    if (ns_state == NS_IDLE) {
+        int held = interact_tapped();
+        int just = held && !ns_circle_prev;
+        ns_circle_prev = held;
+        if (lock || !just || ninurta_statue_complete()) return;
+        if (ns_reach_dist() >= NS_REACH) return;
+        if (!interact_facing(ns_cx, ns_cz)) return;
+        ns_start();
+        ns_btn_prev = btn;              /* the Circle that opened it is not a press */
+        return;
+    }
+
+    pressed     = btn & ~ns_btn_prev;
+    ns_btn_prev = btn;
+
+    if (ns_state == NS_INTRO) {
+        int32_t e;
+        if (pressed & PAD_CROSS) {      /* Cross during the flight leaves */
+            sound_play(SFX_BACK);
+            ns_exit();
+            return;
+        }
+        ns_t++;
+        e = ns_ease(ns_t, NS_INTRO_FRAMES);
+        cam_x     = ns_src_x     + (((ns_shot_x() - ns_src_x) * e) >> 8);
+        cam_y     = ns_src_y     + (((ns_shot_y() - ns_src_y) * e) >> 8);
+        cam_z     = ns_src_z     + (((ns_shot_z() - ns_src_z) * e) >> 8);
+        cam_rot   = ns_src_rot   + ((ns_rot_delta * e) >> 8);
+        cam_pitch = ns_src_pitch + (((NS_SHOT_PITCH - ns_src_pitch) * e) >> 8);
+        cam_vy    = 0;
+        if (ns_t >= NS_INTRO_FRAMES) {
+            cam_x = ns_shot_x(); cam_y = ns_shot_y(); cam_z = ns_shot_z();
+            cam_rot = NS_SHOT_ROT; cam_pitch = NS_SHOT_PITCH; cam_vy = 0;
+            ns_t     = 0;
+            ns_state = NS_BOARD;
+        }
+        return;
+    }
+
+    if (ns_state == NS_DONE) {          /* the finished statue, no input */
+        if (++ns_t >= NS_DONE_FRAMES) {
+            ns_exit();
+            sound_play(SFX_UNLOCK);
+            show_pickup_msg_raw("You have unlocked the Gate to Heaven");
+        }
+        return;
+    }
+
+    if (ns_state == NS_BOARD) ns_board_input(pressed);
+    else                      ns_picker_input(pressed);
+}
+
+/* ---- Drawing: the world ----------------------------------------------------- */
+
 void ninurta_statue_draw(RenderContext *ctx) {
     if (!ns_live()) return;
     /* Past the fog, plus the figure's half width: nothing of it can show. */
@@ -407,4 +742,198 @@ void ninurta_statue_draw(RenderContext *ctx) {
 
     ns_draw_pedestal(ctx);
     ns_draw_cutout(ctx);
+
+    /* THE SIGN, only while the statue can be worked: not complete, not in
+       the shot. Between the statue and the eye, turned to face it. */
+    if (ns_state == NS_IDLE && !ninurta_statue_complete()) {
+        int32_t xz = ns_reach_dist();
+        int fade = 256;
+        if (xz < NS_TEXT_RADIUS) {
+            int32_t fx = isin(cam_rot), fz = icos(cam_rot);   /* forward */
+            if (xz > NS_FADE_NEAR) {
+                int range = NS_TEXT_RADIUS - NS_FADE_NEAR;
+                int prog  = xz - NS_FADE_NEAR;
+                if (prog > range) prog = range;
+                fade = 256 - ((prog * 256) / range);
+            }
+            door_draw_string_3d_yaw(ctx, "Press " BTN_CIRCLE " to interact",
+                                    ns_cx - ((fx * NS_SIGN_OUT) >> 12),
+                                    ns_max_y - NS_SIGN_UP,
+                                    ns_cz - ((fz * NS_SIGN_OUT) >> 12),
+                                    50, 255, 50, fade, cam_rot, DOOR_PIXEL_SIZE);
+        }
+    }
+}
+
+/* ---- Drawing: the board (screen space, 320 x 240) ------------------------------
+   THE SQUARES, the user's layout: three across the middle of the screen and
+   one over the middle one. See-through (a SUBTRACTIVE dark fill) so the
+   statue reads behind them - the placed parts appear there as they go in.
+   Clear of the log box (bottom right from y=191, which stays up: main.c's
+   `puzzle` list) and of the controls line at 206.
+
+   THE PICKER is the stove's (src/stove_puzzle.c), panel and grid exactly; it
+   replaces the squares while it is up, as it would sit across them.
+
+   OT SLOTS: the puzzles' 12/10/8/7/3/1 (stove_puzzle.c's). */
+#define NS_OT_PANEL    12
+#define NS_OT_LINE     10
+#define NS_OT_TEXWIN    8
+#define NS_OT_ICON      7
+#define NS_OT_CURSOR    3
+#define NS_OT_TEXT      1
+
+#define NS_BOX          56
+#define NS_BOX_GAP      12
+#define NS_BOX_ICON     40
+#define NS_ROW_Y        96                          /* the middle row's top */
+#define NS_ROW_X        ((320 - 3 * NS_BOX - 2 * NS_BOX_GAP) / 2)
+#define NS_TOP_Y        (NS_ROW_Y - NS_BOX_GAP - NS_BOX)
+
+#define NS_PICK_X       24
+#define NS_PICK_Y       30
+#define NS_PICK_W      168
+#define NS_PICK_H      168
+#define NS_PICK_CELL    42
+#define NS_PICK_ICON    30
+#define NS_PICK_PAD      6
+#define NS_PICK_GRID_X  (NS_PICK_X + (NS_PICK_W - NS_PICK_COLS * NS_PICK_CELL) / 2)
+#define NS_PICK_GRID_Y  (NS_PICK_Y + 22)
+#define NS_PICK_NAME_Y  (NS_PICK_Y + NS_PICK_H - 16)
+_Static_assert(NS_PICK_ROWS <= 3, "the picker panel fits three rows");
+
+static void ns_sq_xy(int s, int *x, int *y) {
+    if (s == NS_SQ_TOP) {
+        *x = NS_ROW_X + NS_BOX + NS_BOX_GAP;
+        *y = NS_TOP_Y;
+    } else {
+        *x = NS_ROW_X + (s - NS_SQ_LEFT) * (NS_BOX + NS_BOX_GAP);
+        *y = NS_ROW_Y;
+    }
+}
+
+static void ns_tile(RenderContext *ctx, int ot, int x, int y, int w, int h,
+                    uint8_t r, uint8_t g, uint8_t b, int semi) {
+    uint8_t *buf_end = ctx->buffers[ctx->active_buffer].buffer + BUFFER_LENGTH;
+    TILE *t;
+    if (ctx->next_packet + sizeof(TILE) > buf_end) return;
+    t = (TILE *)ctx->next_packet;
+    setTile(t);
+    setSemiTrans(t, semi);
+    setXY0(t, x, y);
+    setWH(t, w, h);
+    setRGB0(t, r, g, b);
+    addPrim(&ctx->buffers[ctx->active_buffer].ot[ot], t);
+    ctx->next_packet += sizeof(TILE);
+}
+
+static void ns_outline(RenderContext *ctx, int x, int y, int w, int h,
+                       uint8_t r, uint8_t g, uint8_t b, int ot) {
+    ns_tile(ctx, ot, x,         y,         w, 2, r, g, b, 0);
+    ns_tile(ctx, ot, x,         y + h - 2, w, 2, r, g, b, 0);
+    ns_tile(ctx, ot, x,         y,         2, h, r, g, b, 0);
+    ns_tile(ctx, ot, x + w - 2, y,         2, h, r, g, b, 0);
+}
+
+/* The stove's double reticule. */
+static void ns_cursor(RenderContext *ctx, int x, int y, int w, int h) {
+    ns_outline(ctx, x - 4, y - 4, w + 8, h + 8,  80,  80, 200, NS_OT_CURSOR);
+    ns_outline(ctx, x - 2, y - 2, w + 4, h + 4, 180, 180, 255, NS_OT_CURSOR);
+}
+
+/* The blend for the semi-transparent prims in slot `ot`, added AFTER them: an
+   OT node is LIFO, so the GPU sees the mode first (destiny_tablet.c). */
+static void ns_blend(RenderContext *ctx, int ot, int abr) {
+    uint8_t *buf_end = ctx->buffers[ctx->active_buffer].buffer + BUFFER_LENGTH;
+    DR_TPAGE *tp;
+    if (ctx->next_packet + sizeof(DR_TPAGE) > buf_end) return;
+    tp = (DR_TPAGE *)ctx->next_packet;
+    setDrawTPage(tp, 0, 0, getTPage(0, abr, 320, 0));
+    addPrim(&ctx->buffers[ctx->active_buffer].ot[ot], tp);
+    ctx->next_packet += sizeof(DR_TPAGE);
+}
+
+static void ns_draw_squares(RenderContext *ctx) {
+    int s;
+    for (s = 0; s < NS_SQUARES; s++) {
+        int x, y, slot = -1, done = ns_sq_done(s);
+        ns_sq_xy(s, &x, &y);
+        /* The fill subtracts, so the statue shows through it darkened. */
+        ns_tile(ctx, NS_OT_PANEL, x, y, NS_BOX, NS_BOX, 90, 90, 80, 1);
+        if (done)
+            ns_outline(ctx, x, y, NS_BOX, NS_BOX, 220, 180, 70, NS_OT_LINE);  /* gold */
+        else
+            ns_outline(ctx, x, y, NS_BOX, NS_BOX, 120, 110, 140, NS_OT_LINE);
+        if (done)                slot = NS_SQ[s].slot;
+        else if (ns_wrong[s] >= 0) slot = ns_wrong[s];
+        /* A placed item has left the inventory, so no ownership test. */
+        if (slot >= 0)
+            menu_draw_item_icon_any(ctx, slot, x + (NS_BOX - NS_BOX_ICON) / 2,
+                                    y + (NS_BOX - NS_BOX_ICON) / 2,
+                                    NS_BOX_ICON, NS_OT_ICON);
+    }
+    ns_blend(ctx, NS_OT_PANEL, 2);
+    if (ns_state == NS_BOARD) {
+        int x, y;
+        ns_sq_xy(ns_cur, &x, &y);
+        ns_cursor(ctx, x, y, NS_BOX, NS_BOX);
+    }
+}
+
+static void ns_draw_picker(RenderContext *ctx) {
+    int c;
+    const char *label = "Empty";
+    int it;
+    ns_tile(ctx, NS_OT_PANEL, NS_PICK_X, NS_PICK_Y, NS_PICK_W, NS_PICK_H, 15, 12, 20, 0);
+    ns_outline(ctx, NS_PICK_X, NS_PICK_Y, NS_PICK_W, NS_PICK_H, 80, 80, 80, NS_OT_LINE);
+    btn_prompt_draw(ctx, NS_PICK_X + 8, NS_PICK_Y + 6, "ITEMS", NS_OT_TEXT);
+
+    for (c = 0; c < MENU_ITEM_CELLS; c++) {
+        int cx = NS_PICK_GRID_X + (c % NS_PICK_COLS) * NS_PICK_CELL;
+        int cy = NS_PICK_GRID_Y + (c / NS_PICK_COLS) * NS_PICK_CELL;
+        int ci = menu_item_at_cell(c);
+        /* Sitting in another square: red. Choosing it moves it here. */
+        int taken = ci >= 0 && ns_taken_elsewhere(ci, ns_cur);
+        ns_tile(ctx, NS_OT_PANEL, cx, cy, NS_PICK_CELL, NS_PICK_CELL,
+                taken ? 60 : 35, taken ? 25 : 30, taken ? 30 : 45, 0);
+        ns_outline(ctx, cx, cy, NS_PICK_CELL, NS_PICK_CELL,
+                   taken ? 140 : 80, 70, taken ? 70 : 100, NS_OT_LINE);
+        menu_draw_item_icon(ctx, ci, cx + NS_PICK_PAD, cy + NS_PICK_PAD,
+                            NS_PICK_ICON, NS_OT_ICON);
+    }
+    ns_cursor(ctx, NS_PICK_GRID_X + (ns_pick % NS_PICK_COLS) * NS_PICK_CELL,
+              NS_PICK_GRID_Y + (ns_pick / NS_PICK_COLS) * NS_PICK_CELL,
+              NS_PICK_CELL, NS_PICK_CELL);
+
+    it = menu_item_at_cell(ns_pick);
+    if (it >= 0 && menu_item_held(it)) label = menu_item_name(it);
+    btn_prompt_draw(ctx, NS_PICK_X + 8, NS_PICK_NAME_Y, label, NS_OT_TEXT);
+}
+
+void ninurta_statue_draw_overlay(RenderContext *ctx) {
+    if (!ns_live()) return;
+    if (ns_state != NS_BOARD && ns_state != NS_PICKER && ns_state != NS_DONE) return;
+
+    /* The texture window off before any icon: the room's 128 window is still
+       set down here and would wrap the icons' UVs (stove_puzzle.c). */
+    {
+        uint8_t *buf_end = ctx->buffers[ctx->active_buffer].buffer + BUFFER_LENGTH;
+        if (ctx->next_packet + sizeof(DR_TWIN) <= buf_end) {
+            RECT full = { 0, 0, 0, 0 };
+            DR_TWIN *tw = (DR_TWIN *)ctx->next_packet;
+            setTexWindow(tw, &full);
+            addPrim(&ctx->buffers[ctx->active_buffer].ot[NS_OT_TEXWIN], tw);
+            ctx->next_packet += sizeof(DR_TWIN);
+        }
+    }
+
+    if (ns_state == NS_PICKER) ns_draw_picker(ctx);
+    else                       ns_draw_squares(ctx);
+
+    if (ns_state == NS_BOARD)
+        btn_prompt_draw(ctx, 8, 206, BTN_CIRCLE " - Place  " BTN_CROSS " - Exit",
+                        NS_OT_TEXT);
+    else if (ns_state == NS_PICKER)
+        btn_prompt_draw(ctx, 8, 206, BTN_CIRCLE " - Select  " BTN_CROSS " - Back",
+                        NS_OT_TEXT);
 }

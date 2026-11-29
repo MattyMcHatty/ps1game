@@ -600,6 +600,24 @@ typedef enum {
        the_tube_apply_flags() stands it up on every entry while BROKEN is set
        and this is clear. Bit 23 of game_flags2. */
     FLAG_TUBE_S_GOLEM_KILLED,
+    /* THE NINURTA STATUE (src/ninurta_statue.h), on Heavens Gate's lawn: one
+       bit per carving put back into it. Each is set the frame its item is
+       placed in the right square, and the item is consumed in the same
+       frame, so the bit IS the record that the item was spent - nothing
+       re-grants it.
+
+         FLAG_STATUE_WINGS   Ninurta's Wings, in the top square
+         FLAG_STATUE_ARM     Ninurta's Arm, middle left
+         FLAG_STATUE_BOLT    the Lightning Bolt, middle centre
+         FLAG_STATUE_TABLET  the (Fake) Tablet of Destinies, middle right
+
+       All four set = the statue is complete and the gold gate is unlocked
+       (ninurta_statue_complete()). The statue draws each part from its bit
+       on every frame. Bits 24-27 of game_flags2. */
+    FLAG_STATUE_WINGS,
+    FLAG_STATUE_ARM,
+    FLAG_STATUE_BOLT,
+    FLAG_STATUE_TABLET,
     MAX_GAME_FLAGS
 } GameFlag;
 extern int     game_flags;     /* bitmask — GameFlags 0..31                     */

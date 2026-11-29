@@ -1,0 +1,52 @@
+STAIRWAY TO HEAVEN - CHECKLIST (Nov 2026)
+=========================================
+Chapter 4's thirteenth room, behind Heavens Gate's gold gate. Room work
+follows tools/ADDING_A_ROOM.txt (the Chapter 4 rules in STEP 2.5).
+[x] = done, [ ] = to do.
+
+DESIGN (the brief, and the user's answers of 29 Nov 2026)
+  - Meshes: assets/underworld/Stairway To Heaven.smx (visual, 808 polys) and
+    "Stairway To Heaven mesh.smx" (collision proxy, 18 polys). Modelled in
+    Heavens Gate's coordinates: the gatehouse stairs rise SOUTH from y=0 at
+    z=2200 to y=-1000 at z=0 (x 1800..3400), then a lawn at y=-1000 runs to
+    z=-2400, fenced with bars, the ANZU GATE in its south fence (x 2200..3000,
+    y -1000..-2200, plane z=-2400).
+  - Two NEW textures: "anzu gate top", "anzu gate bottom" (128x128, 8bpp).
+  - HEAVENS GATE -> STAIRWAY: the gold gate, live once the Ninurta Statue is
+    complete (was "COMING SOON").
+  - STAIRWAY -> HEAVENS GATE: "Press O to enter" at the foot of the stairs
+    (the back of the gold gate, proxy wall z=2200).
+  - Both ways play a NEW transition, DOOR_PANEL_HEAVEN: a double gate, the
+    two heavens gate textures (left leaf HVNGTL, right leaf HVNGTR), BOTH
+    leaves opening inwards slowly before the camera moves through.
+  - The anzu gate: "Press O to enter" -> "COMING SOON" in the log.
+
+STEPS
+  [x] 1. Runbook read; both exports present; coordinates mined
+  [x] 2. Textures: anzu gate top/bottom TIMs (8bpp); room-owned copies of
+         rocks and bars where their own pages clash; disc.xml; tim_slots;
+         VRAM maps + KNOWN_STREAM_PAIRS; check_tex_banks
+  [x] 3. Meshes: smxlink -> assets/underworld/stairway_to_heaven.smd;
+         smx_to_collision.py -> src/stairway_to_heaven_mesh_collision.c/.h;
+         gen_stairway_to_heaven_tex_map.py
+  [x] 4. Room module src/stairway_to_heaven.c/.h (Heavens Gate's loop):
+         floor zones (stair ramp + lawn), sky, fog, two triggers + signs,
+         spawn at the stair foot
+  [x] 5. Transition DOOR_PANEL_HEAVEN (src/door_anim.c/.h)
+  [x] 6. Heavens Gate: gate -> Stairway, spawn in front of the gate for the
+         way back, the gate leaves' narrow uploader for Stairway
+  [x] 7. Wiring: title.h, world.h/.c, main.c (6 edits), area_bank.c,
+         check_tex_banks.py, cull_arena.c, title.c, save_menu.c,
+         CMakeLists.txt, gen_room_arena
+  [x] 8. Build + disc, heap_budget, check_disc_root, the STEP 8 greps
+
+JUDGEMENT CALLS (not in the brief - tell the user)
+  - The transition runs the shared clock x2 (10 s): 1 s shut, a 4 s swing,
+    and the camera only starts moving once the leaves are fully open.
+  - Its sound is SFX_GATE as the leaves start to move.
+  - The way back plays the same panel the same way round (left leaf
+    HVNGTL), though the player is then behind the gate.
+
+NOT YET DONE
+  - Not played in an emulator: the transition, both arrivals, the stair
+    ramp, the signs' facing and the anzu gate's art are unchecked.

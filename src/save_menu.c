@@ -156,6 +156,7 @@ static const char *area_name(int area) {
         case STATE_HEAVENS_GATE:      return "HEAVENS GATE";
         case STATE_THE_TUBE:          return "THE TUBE";
         case STATE_DESTINYS_CABIN:    return "DESTINYS CABIN";
+        case STATE_STAIRWAY_TO_HEAVEN: return "STAIRWAY TO HEAVEN";
         case STATE_LIBRARY_DESTROYED: return "LIBRARY";
         default:                   return "MANSION";
     }

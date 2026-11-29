@@ -1,0 +1,74 @@
+NINURTA STATUE PUZZLE - CHECKLIST (Nov 2026)
+============================================
+Heavens Gate's Ninurta Statue (src/ninurta_statue.c) becomes Chapter 4's
+gathering puzzle: the four tablets' carvings are put back into the statue,
+and the finished statue unlocks the gold gate.
+[x] = done, [ ] = to do.
+
+DESIGN (from the brief)
+  - The cut-out's 40 polys split into FIVE parts (the user's five UV
+    screenshots, misc/ninurta *.png). Mapped to the mesh's prim indices,
+    which are the SMX's poly order (the SMD keeps it - checked 48/48):
+        BODY     (misc/ninurta body.png)     22 19 8 16 25 30 13
+        BOLT     (misc/ninurta thunder.png)  10 42 43 37 9      - head/chest
+        ARM      (misc/ninurta sharur.png)   41 44 35 15 34     - the mace arm
+        TABLET   (misc/ninurta tablet.png)   46 36 11 32        - the book arm
+        WINGS    (misc/ninurta wings.png)    14 27 40 45 39 38 47 33
+                                             26 23 21 24 17 28 29 18 20 31 12
+    7 + 5 + 5 + 4 + 19 = 40, every cut-out poly in exactly one part.
+    The pedestal (prims 0-7) always draws.
+  - Room entry: only BODY (and the pedestal) visible; each other part shows
+    once its item has been placed.
+  - "Press O to interact" on the statue. Circle flies the camera to a fixed
+    shot above and in front of the statue, looking down at it (the stove's
+    approach).
+  - FOUR squares: three across the middle of the screen, one above the
+    centre one. The answer:
+        top              Ninurta's Wings
+        middle left      Ninurta's Arm
+        middle centre    Lightning Bolt
+        middle right     Tablet of Destinies (the FAKE one)
+  - A square opens the inventory picker (the stove's 12-cell grid).
+      * RIGHT item: consumed from the inventory at once, its part appears on
+        the statue at once, and the square is locked for good.
+      * WRONG item: sits in the square. Leaving the statue returns it to the
+        inventory (it is never taken out of it: the stove's copy rule, so the
+        player's inventory order is untouched). It can be swapped while the
+        board is up.
+  - All four placed: "You have unlocked the Gate to Heaven" in the log.
+  - The gold gate then shows "Press O to enter"; Circle logs "COMING SOON".
+  - Debug option: all four tablets solved AND the statue complete.
+
+JUDGEMENT CALLS (not in the brief - tell the user)
+  - Wrong items are copies (above), shown red in the picker while in a
+    square; choosing one for a different square MOVES it there.
+  - The fourth placement holds the shot ~1.5 s so the finished statue is
+    seen, then returns control and posts the log line (SFX_UNLOCK).
+  - The squares are see-through (subtractive dark fill) so the statue shows
+    behind them.
+  - Once complete, the statue's prompt is gone (nothing left to do there).
+
+STEPS
+  [x] 1. Read references: stove_puzzle.c (camera + picker), destiny_tablet.c
+         (sign, flight, overlay), ninurta_statue.c, heavens_gate.c, main.c
+         hooks, debug_opts.c / title.c
+  [x] 2. Map the five UV screenshots onto prim indices (table above);
+         verify SMD prim order == SMX order
+  [x] 3. Flags: FLAG_STATUE_WINGS / _ARM / _BOLT / _TABLET, bits 24-27 of
+         game_flags2 (src/player.h)
+  [x] 4. Statue part visibility: per-prim part table, drawn from the flags
+  [x] 5. Puzzle in src/ninurta_statue.c: sign, Circle trigger, camera
+         flight, board (4 squares), picker, placement rules, Cross out
+         (wrong items back), completion hold + log line
+  [x] 6. Gate: "Press O to enter" sign + trigger once complete, "COMING
+         SOON" (src/heavens_gate.c, main.c's Heavens Gate block)
+  [x] 7. Wiring: main.c (examine branch, Heavens Gate block, `puzzle` list),
+         heavens_gate.c (arm on entry, overlay draw)
+  [x] 8. Debug: "STATUE SOLVED" in CH4 - UNDERWORLD (debug_opts.h/.c,
+         title.c order table)
+  [x] 9. Docs: ninurta_statue.h / heavens_gate.h headers
+  [x] 10. Build + disc (rebuild commands.txt), heap_budget.py
+
+NOT YET DONE
+  - Not played in an emulator: the shot's framing (NS_SHOT_* in
+    src/ninurta_statue.c) and the squares over it are unchecked.

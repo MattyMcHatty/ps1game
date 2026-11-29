@@ -31,9 +31,33 @@
  *                           polys draw with the room's 128 texture window OFF
  *                           (one bracket round the cut-out's single OT slot).
  *
- * Decoration only: no sign, no flag, no interaction. Gated to
- * STATE_HEAVENS_GATE and to the mesh still being in the room arena inside,
- * so every entry point may be called unconditionally.
+ * THE PUZZLE (tools/NINURTA_STATUE_CHECKLIST.txt). The cut-out is FIVE
+ * parts, told apart by prim index (NS_PART_OF in the .c - the SMX's poly
+ * order, which the SMD keeps; the user's five UV maps, misc/ninurta *.png):
+ *   BODY    the legs, skirt and waist       - always drawn
+ *   WINGS   all four wings                  - FLAG_STATUE_WINGS
+ *   ARM     the mace arm (the image's left) - FLAG_STATUE_ARM
+ *   BOLT    the head and chest              - FLAG_STATUE_BOLT
+ *   TABLET  the book arm (the image's right)- FLAG_STATUE_TABLET
+ * Each of the four is the carving one of the Underworld's tablets leaves.
+ *
+ * In front of the statue, "Press O to interact". Circle flies the camera to a
+ * fixed shot above and in front of it, looking down (the kitchen stove's
+ * approach, src/stove_puzzle.c), and puts up FOUR SQUARES - three across the
+ * middle of the screen and one above the centre one:
+ *        [ WINGS ]
+ *   [ ARM ] [ BOLT ] [ TABLET ]
+ * A square opens the stove's inventory picker. The RIGHT item is consumed at
+ * once, its flag set, its part drawn on the statue that frame, and the square
+ * is locked for good. A WRONG item sits in the square as a copy (still in the
+ * inventory, shown red in the picker) until it is swapped or the player
+ * leaves: Cross out of the board returns every wrong one. The fourth right
+ * item holds the shot a moment, then control returns with "You have unlocked
+ * the Gate to Heaven" - and the gold gate's "Press O to enter"
+ * (src/heavens_gate.c), which for now only logs "COMING SOON".
+ *
+ * Gated to STATE_HEAVENS_GATE and to the mesh still being in the room arena
+ * inside, so every entry point may be called unconditionally.
  * ----------------------------------------------------------------------- */
 
 void ninurta_statue_load_assets(void);     /* startup: two registrations        */
@@ -54,8 +78,24 @@ void ninurta_statue_upload_textures(void); /* room entry: pure LoadImage        
 #define NS_COLLIDE_RADIUS 75
 void ninurta_statue_collide(int32_t *px, int32_t py, int32_t *pz, int32_t radius);
 
-/* World: the pedestal and the turned cut-out. Leaves the view as it found it
-   (it only loads vertices). */
+/* World: the pedestal, the turned cut-out's placed parts and the sign. Leaves
+   the view as it found it (it only loads vertices). */
 void ninurta_statue_draw(RenderContext *ctx);
+
+/* Room entry (heavens_gate_init): no shot, empty squares, a Circle held
+   through the door swallowed. */
+void ninurta_statue_arm(void);
+
+/* Per frame, from Heavens Gate's block AND from the examine branch at the top
+   of update_current_area: the Circle trigger (when idle and not `lock`), the
+   flight, the board, the picker and the finished hold. */
+void ninurta_statue_update(int lock);
+
+int  ninurta_statue_examining(void);  /* 1 while the shot owns camera + input */
+int  ninurta_statue_complete(void);   /* all four FLAG_STATUE_* set           */
+
+/* Screen: the four squares, the picker and the controls over the shot. Drawn
+   whatever the debug experiment: it is the puzzle. */
+void ninurta_statue_draw_overlay(RenderContext *ctx);
 
 #endif

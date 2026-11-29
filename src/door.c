@@ -419,10 +419,14 @@ void door_draw_string_3d(
  * exactly the camera-facing billboard, which is how it is implemented below.
  * The caller must have the camera view matrix loaded in the GTE.
  * ----------------------------------------------------------------------- */
-void door_draw_string_3d_yaw(
+/* The body of both, with an optional HIGHLIGHT: characters [hl_start,
+   hl_start + hl_len) are drawn in (hr,hg,hb) instead of the string colour.
+   hl_len 0 is the plain call. */
+static void draw_string_3d_yaw_hl(
     RenderContext *ctx, const char *str,
     int32_t wx, int32_t wy, int32_t wz,
     uint8_t r, uint8_t g, uint8_t b,
+    int hl_start, int hl_len, uint8_t hr, uint8_t hg, uint8_t hb,
     int fade_factor, int32_t yaw, int pixel
 ) {
     int32_t rx = icos(yaw), rz = -isin(yaw);   /* the plane's reading direction */
@@ -434,6 +438,9 @@ void door_draw_string_3d_yaw(
     r = (uint8_t)((r * fade_factor) >> 8);
     g = (uint8_t)((g * fade_factor) >> 8);
     b = (uint8_t)((b * fade_factor) >> 8);
+    hr = (uint8_t)((hr * fade_factor) >> 8);
+    hg = (uint8_t)((hg * fade_factor) >> 8);
+    hb = (uint8_t)((hb * fade_factor) >> 8);
 
     int len = 0;
     while (str[len]) len++;
@@ -442,8 +449,11 @@ void door_draw_string_3d_yaw(
 
     int ci;
     for (ci = 0; ci < len; ci++) {
-        /* Button control codes: own shape + colour, as in door_draw_string_3d. */
-        uint8_t cr = r, cg = g, cb = b;
+        /* Button control codes: own shape + colour, as in door_draw_string_3d
+           (glyph_slot_for overrides the colour for those alone, so a button
+           inside the highlight keeps its own). */
+        int     in_hl = (ci >= hl_start && ci < hl_start + hl_len);
+        uint8_t cr = in_hl ? hr : r, cg = in_hl ? hg : g, cb = in_hl ? hb : b;
         int slot = glyph_slot_for(str[ci], fade_factor, &cr, &cg, &cb);
         const GlyphRect *gr = glyph_rects[slot];
         int nr = glyph_rect_n[slot];
@@ -494,6 +504,39 @@ void door_draw_string_3d_yaw(
             ctx->next_packet += sizeof(POLY_F4);
         }
     }
+}
+
+void door_draw_string_3d_yaw(
+    RenderContext *ctx, const char *str,
+    int32_t wx, int32_t wy, int32_t wz,
+    uint8_t r, uint8_t g, uint8_t b,
+    int fade_factor, int32_t yaw, int pixel
+) {
+    draw_string_3d_yaw_hl(ctx, str, wx, wy, wz, r, g, b, 0, 0, 0, 0, 0,
+                          fade_factor, yaw, pixel);
+}
+
+/* The free-yaw sign with ONE WORD in its own colour: the first occurrence of
+   `word` in `str` (nothing highlighted if it is absent). Heavens Gate's
+   "...ascend to Heaven" (white) and Stairway to Heaven's "...descend to Hell"
+   (red) are the first. */
+void door_draw_string_3d_yaw_word(
+    RenderContext *ctx, const char *str, const char *word,
+    int32_t wx, int32_t wy, int32_t wz,
+    uint8_t r, uint8_t g, uint8_t b,
+    uint8_t wr, uint8_t wg, uint8_t wb,
+    int fade_factor, int32_t yaw, int pixel
+) {
+    int start = 0, len = 0, i;
+    while (word[len]) len++;
+    for (i = 0; str[i]; i++) {
+        int k = 0;
+        while (k < len && str[i + k] == word[k]) k++;
+        if (k == len) { start = i; break; }
+    }
+    if (!str[i]) len = 0;
+    draw_string_3d_yaw_hl(ctx, str, wx, wy, wz, r, g, b, start, len, wr, wg, wb,
+                          fade_factor, yaw, pixel);
 }
 
 /* Camera-facing (billboard) text: the free-yaw plane above, turned to the

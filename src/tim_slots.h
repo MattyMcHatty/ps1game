@@ -51,6 +51,14 @@
 #define TIM_TPAGE_AHRIMANB 0x000b
 #define TIM_CLUT_AHRIMANB  0x780a
 
+/* anzu gate bottom.tim  8bpp  VRAM ( 320,256)  \TEXUNDW\ANZUGTB.TIM */
+#define TIM_TPAGE_ANZUGTB  0x0095
+#define TIM_CLUT_ANZUGTB   0x7a90
+
+/* anzu gate top.tim  8bpp  VRAM ( 896,256)  \TEXUNDW\ANZUGTT.TIM */
+#define TIM_TPAGE_ANZUGTT  0x009e
+#define TIM_CLUT_ANZUGTT   0x7aaa
+
 /* anzu_tab.tim    4bpp  VRAM ( 832,  0)  \TEX\ANZUTAB.TIM */
 #define TIM_TPAGE_ANZUTAB  0x000d
 #define TIM_CLUT_ANZUTAB   0x78d0
@@ -74,6 +82,10 @@
 /* bars.tim        4bpp  VRAM ( 512,256)  \TEXCTCMB\BARS.TIM */
 #define TIM_TPAGE_BARS     0x0018
 #define TIM_CLUT_BARS      0x7c40
+
+/* bars_stw.tim    4bpp  VRAM ( 384,256)  \TEXUNDW\BARSSTW.TIM */
+#define TIM_TPAGE_BARSSTW  0x0016
+#define TIM_CLUT_BARSSTW   0x7dba
 
 /* baby names.tim  4bpp  VRAM ( 640,  0)  \TEXCTCMB\BBYNAMES.TIM */
 #define TIM_TPAGE_BBYNAMES 0x000a
@@ -539,6 +551,14 @@
 #define TIM_TPAGE_NNRTWNGS 0x001b
 #define TIM_CLUT_NNRTWNGS  0x7dff
 
+/* ninurta statue bottom.tim  8bpp  VRAM ( 448,128)  \TEXUNDW\NNSTBOT.TIM */
+#define TIM_TPAGE_NNSTBOT  0x0087
+#define TIM_CLUT_NNSTBOT   0x7cea
+
+/* ninurta statue top.tim  8bpp  VRAM ( 896,256)  \TEXUNDW\NNSTTOP.TIM */
+#define TIM_TPAGE_NNSTTOP  0x009e
+#define TIM_CLUT_NNSTTOP   0x7aaa
+
 /* ninurta tablet bottom left.tim  8bpp  VRAM ( 896,256)  \TEXUNDW\NTABBL.TIM */
 #define TIM_TPAGE_NTABBL   0x009e
 #define TIM_CLUT_NTABBL    0x7aaa
@@ -638,6 +658,10 @@
 /* rocks.tim       4bpp  VRAM ( 512,  0)  \TEXUNDW\ROCKS.TIM */
 #define TIM_TPAGE_ROCKS    0x0008
 #define TIM_CLUT_ROCKS     0x7dbc
+
+/* rocks_stw.tim   4bpp  VRAM ( 832,  0)  \TEXUNDW\ROCKSSTW.TIM */
+#define TIM_TPAGE_ROCKSSTW 0x000d
+#define TIM_CLUT_ROCKSSTW  0x7caa
 
 /* rusty.tim       4bpp  VRAM ( 704,  0)  \TEXCTCMB\RUSTY.TIM */
 #define TIM_TPAGE_RUSTY    0x000b

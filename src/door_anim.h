@@ -195,6 +195,50 @@
                                  y0 and CLUT line are the chapter sky's hell bg.
                                  The Lava Maze uploads the copy on entry, so
                                  it is in VRAM when the panel draws. */
+#define DOOR_PANEL_HEAVEN    11 /* THE GOLD GATE - between Heavens Gate and
+                                 Stairway to Heaven, BOTH WAYS (the user's,
+                                 Nov 2026). Destiny's Door's transition - a
+                                 double gate whose BOTH leaves swing inwards,
+                                 away from the camera, each about its outer
+                                 hinge - with three differences:
+
+                                 EACH LEAF IS ITS OWN TEXTURE, as the exit
+                                 door's are: heavens gate left (HVNGTL, x576
+                                 y0) on the left leaf and heavens gate right
+                                 (HVNGTR, x704 y0) on the right, each laid as
+                                 Heavens Gate lays it - U 0 at the left edge
+                                 as seen from the lawn, V 0 at the top.
+
+                                 ITS CLOCK IS THE SHARED ONE x2 ("open
+                                 inwards slowly") - 2 s up from black, 1 s
+                                 shut, a 4 s swing, then the camera moves
+                                 through: the dolly starts only once the
+                                 leaves are fully open and runs to the end of
+                                 the 2 s fade (10 s end to end).
+
+                                 ITS SOUND is SFX_GATE as the leaves begin to
+                                 move (SND_BANK_UNDERWORLD has it, for
+                                 Lightnings Edge). The panel is square leaves,
+                                 2:1 overall, the gate's own shape.
+
+                                 ITS TEXTURE IS ROOM ART, on the catacomb
+                                 door's argument: Heavens Gate owns both
+                                 leaves and Stairway to Heaven uploads them
+                                 too (heavens_gate_upload_stairway_art), the
+                                 only two rooms this transition joins.
+
+                                 THIS ID IS THE WAY DOWN (Stairway -> Heavens
+                                 Gate, after the heaven stairs' descent): the
+                                 leaves open AWAY from the camera. */
+#define DOOR_PANEL_HEAVEN_TOWARD 12 /* THE GOLD GATE, THE WAY UP (Heavens Gate ->
+                                 Stairway, before the heaven stairs' climb):
+                                 DOOR_PANEL_HEAVEN in every respect but one -
+                                 the leaves open TOWARDS the camera, growing
+                                 as their free edges come near and swinging
+                                 out past the sides of the screen (the user's,
+                                 Nov 2026). A request id like
+                                 DOOR_PANEL_GAOL_UW: door_anim_start turns it
+                                 into DOOR_PANEL_HEAVEN plus a flag. */
 
 void door_anim_load_assets(void);   /* load the panel TIMs into VRAM (startup) */
 
