@@ -239,6 +239,34 @@
                                  Nov 2026). A request id like
                                  DOOR_PANEL_GAOL_UW: door_anim_start turns it
                                  into DOOR_PANEL_HEAVEN plus a flag. */
+#define DOOR_PANEL_ANZU      13 /* THE ANZU GATE - Stairway to Heaven -> the Bird
+                                 Cage, ONE WAY (the user's, Dec 2026: "from here
+                                 on out there will be no turning back"). A
+                                 single-door transition - one leaf, hinged on
+                                 its LEFT edge like DOOR_PANEL_GREENHOUSE (the
+                                 user's), swinging away from the camera - on a LARGE plane: the
+                                 gate's own 2:3 shape (800 x 1200 in the room),
+                                 144 x 216 on screen, nearly the full height.
+
+                                 TWO TEXTURES ON THE ONE LEAF, stacked as the
+                                 room stacks them: anzu gate top (ANZUGTT, 8bpp
+                                 x896 y256) on its upper half and anzu gate
+                                 bottom (ANZUGTB, 8bpp x320 y256) on its lower,
+                                 each U 0..127 left to right and V 0..127 top
+                                 to bottom as the player sees it from the lawn.
+
+                                 ITS SOUND AND CLOCK ARE THE GATES': SFX_GATE,
+                                 the gold gate's sound in Heavens Gate (and in
+                                 SND_BANK_UNDERWORLD, Stairway's bank - a
+                                 door's sound is the bank of the room being
+                                 LEFT), on DOOR_PANEL_GATE's clock, whose swing
+                                 is cut to that clip so the leaf stops when the
+                                 creak does.
+
+                                 ITS TEXTURE IS ROOM ART, on the catacomb
+                                 door's argument: Stairway to Heaven owns both
+                                 halves and uploads them on entry, and that is
+                                 the room this transition plays FROM. */
 
 void door_anim_load_assets(void);   /* load the panel TIMs into VRAM (startup) */
 

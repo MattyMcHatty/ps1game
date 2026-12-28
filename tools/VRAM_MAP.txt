@@ -108,6 +108,7 @@ TEXTURE PIXEL SLOTS  (Voff = y %% 256; Voff>=128 is window-sensitive)
   sharur tablet.tim    4       704     0   128   128     0   976,502
   wing tablet.tim      4       704     0   128   128     0   976,502
   upstairs.tim         4       704     0   128   128     0   64,511
+  hay.tim              4       768     0   128   128     0   80,511
   bed.tim              4       768     0   128   128     0   272,480
   brick_wall.tim       4       768     0   128   128     0   0,501
   fountain.tim         4       768     0   128   128     0   672,491
@@ -413,6 +414,7 @@ CLUT SLOTS  (8bpp = 256 words wide, 4bpp = 16)
   y=510  x[0,16)  ghit.tim
   y=510  x[672,688)  helluminator.tim
   y=510  x[256,272)  plinth_diamond.tim
+  y=511  x[80,96)  hay.tim
   y=511  x[16,32)  bookshelf.tim
   y=511  x[304,560)  incinerator.tim
   y=511  x[288,304)  chain_128.tim
@@ -467,6 +469,21 @@ OVERLAP CHECK
   adapa_a.tim                              xt_dr_lft_hlf.tim    time-shared (streaming)
   adapa_b.tim                              nessie_b.tim         time-shared (streaming)
   adapa_b.tim                              xt_dr_rt_hlf.tim     time-shared (streaming)
+  hay.tim                                  bed.tim              time-shared (streaming)
+  hay.tim                                  brick_wall.tim       time-shared (streaming)
+  hay.tim                                  fountain.tim         time-shared (streaming)
+  hay.tim                                  grss.tim             time-shared (streaming)
+  hay.tim                                  gula codes.tim       time-shared (streaming)
+  hay.tim                                  lamashtu arm.tim     time-shared (streaming)
+  hay.tim                                  lamashtu tablet.tim  time-shared (streaming)
+  hay.tim                                  pipe.tim             time-shared (streaming)
+  hay.tim                                  plinth_diamond.tim   time-shared (streaming)
+  hay.tim                                  destinys door.tim    time-shared (streaming)
+  hay.tim                                  lightning tablet ninurta.tim time-shared (streaming)
+  hay.tim                                  sharur tablet cracked.tim time-shared (streaming)
+  hay.tim                                  wings tablet question and answers.tim time-shared (streaming)
+  hay.tim                                  xt_dr_cmplt.tim      time-shared (streaming)
+  hay.tim                                  xt_dr_lckd.tim       time-shared (streaming)
   anzu_tab.tim                             catacomb inner door.tim time-shared (streaming)
   anzu_tab.tim                             con_tile.tim         time-shared (streaming)
   anzu_tab.tim                             double_door.tim      time-shared (streaming)

@@ -456,9 +456,26 @@
 #define HVN_V_TOP             0
 #define HVN_V_BOT           127
 
-/* 12: DOOR_PANEL_GAOL_UW (10) is a request id that door_anim_start turns into
-   DOOR_PANEL_GAOL, so its slot in the tables below is never used. */
-#define DOOR_PANEL_COUNT 12
+/* ==========================================================================
+   DOOR_PANEL_ANZU - the anzu gate. The single wooden door's swing, on the
+   garden gate's clock (GATE_*: SFX_GATE at 60, the swing cut to the clip),
+   on a leaf the gate's own 2:3 shape and nearly the screen's height.
+   ==========================================================================
+   ONE LEAF, TWO QUADS: anzu gate top above the seam, anzu gate bottom below
+   it, both whole 128x128 textures at Voff 0. The seam's free-edge corner
+   stays at DOOR_CENTER_Y as the leaf foreshortens about it, so the two
+   halves stay joined through the whole swing. */
+#define ANZU_PANEL_W        144
+#define ANZU_HALF_H         108
+#define ANZU_U_FREE           0
+#define ANZU_U_HINGE        127
+#define ANZU_V_TOP            0
+#define ANZU_V_BOT          127
+
+/* 14: DOOR_PANEL_GAOL_UW (10) and DOOR_PANEL_HEAVEN_TOWARD (12) are request
+   ids that door_anim_start turns into DOOR_PANEL_GAOL / DOOR_PANEL_HEAVEN, so
+   their slots in the tables below are never used. */
+#define DOOR_PANEL_COUNT 14
 
 static int32_t  anim_timer  = 0;
 static int      anim_active = 0;
@@ -650,6 +667,13 @@ void door_anim_load_assets(void) {
     panel_clut   [DOOR_PANEL_HEAVEN] = TIM_CLUT_HVNGTL;
     panel_r_tpage[DOOR_PANEL_HEAVEN] = TIM_TPAGE_HVNGTR;
     panel_r_clut [DOOR_PANEL_HEAVEN] = TIM_CLUT_HVNGTR;
+    /* The anzu gate: HEADER ONLY, on the same argument - Stairway to Heaven's
+       own art, the top half on the leaf's upper quad and the bottom half on
+       its lower (the _r pair). */
+    panel_tpage  [DOOR_PANEL_ANZU] = TIM_TPAGE_ANZUGTT;
+    panel_clut   [DOOR_PANEL_ANZU] = TIM_CLUT_ANZUGTT;
+    panel_r_tpage[DOOR_PANEL_ANZU] = TIM_TPAGE_ANZUGTB;
+    panel_r_clut [DOOR_PANEL_ANZU] = TIM_CLUT_ANZUGTB;
     /* The outer door is the default/fallback; require at least it to draw. */
     if (ok) tex_loaded = 1;
 }
@@ -739,7 +763,11 @@ void door_anim_start(int variant) {
    started its swing at or after that frame, so the fade-in was only ever read by
    the intensity ramp and never had to differ from it; this one swings THROUGH
    its own fade-in, so the two numbers come apart. See CAT_FADE_IN_FRAMES. */
-static int is_gate(void)             { return anim_variant == DOOR_PANEL_GATE; }
+/* "gate" is the GATE CLOCK, not the garden gate's texture: the anzu gate
+   runs on it too - its timing and its SFX_GATE - and differs only in
+   geometry, which door_anim_draw decides by variant. */
+static int is_gate(void)             { return anim_variant == DOOR_PANEL_GATE ||
+                                              anim_variant == DOOR_PANEL_ANZU; }
 static int is_fall(void)             { return anim_variant == DOOR_PANEL_FALL; }
 /* "cat" is the CATACOMB CLOCK, not the catacomb texture: the gaol door runs on
    it too — its timing, its SFX_CTCMBDR, its half-speed dolly — and differs only
@@ -1185,6 +1213,45 @@ void door_anim_draw(RenderContext *ctx) {
                        DST_R_U_SEAM, DST_V_BOT,  DST_R_U_OUTER, DST_V_BOT,
                        intensity, zoom);
         }
+        return;
+    }
+
+    /* The anzu gate: ONE leaf hinged on its LEFT edge (the user's, Dec 2026:
+     * the right-hand hinge was the wrong side), the greenhouse door's swing,
+     * as two stacked quads - the top texture above the seam and the
+     * bottom one below. The free edge foreshortens about the seam (screen
+     * centre), so the halves stay joined. */
+    if (anim_variant == DOOR_PANEL_ANZU) {
+        int32_t swing   = swing_angle();
+        int32_t cos_t   = icos(swing);
+        int32_t sin_t   = isin(swing);
+        int32_t z       = ANZU_PANEL_W * sin_t / 4096;
+        int32_t persp   = PERSP_D * 256 / (PERSP_D + z);
+        int32_t hinge_x = DOOR_CENTER_X - ANZU_PANEL_W / 2;
+        int32_t free_x  = hinge_x + (ANZU_PANEL_W * cos_t / 4096) * persp / 256;
+        int32_t free_hh = ANZU_HALF_H * persp / 256;
+        int32_t atop    = DOOR_CENTER_Y - ANZU_HALF_H;
+        int32_t abot    = DOOR_CENTER_Y + ANZU_HALF_H;
+
+        /* Corners in TL, TR, BL, BR screen order: the hinge is the
+           screen-LEFT pair now. The UVs stay pinned to the screen (U 0 on
+           the left), as the greenhouse door's do, so the art reads the same
+           way round. */
+        /* Upper half: anzu gate top. */
+        emit_panel(ctx, buf_end,
+                   hinge_x, atop,           free_x, DOOR_CENTER_Y - free_hh,
+                   hinge_x, DOOR_CENTER_Y,  free_x, DOOR_CENTER_Y,
+                   ANZU_U_FREE, ANZU_V_TOP,  ANZU_U_HINGE, ANZU_V_TOP,
+                   ANZU_U_FREE, ANZU_V_BOT,  ANZU_U_HINGE, ANZU_V_BOT,
+                   intensity, zoom);
+        /* Lower half: anzu gate bottom. */
+        emit_panel_tex(ctx, buf_end,
+                   panel_r_tpage[anim_variant], panel_r_clut[anim_variant],
+                   hinge_x, DOOR_CENTER_Y,  free_x, DOOR_CENTER_Y,
+                   hinge_x, abot,           free_x, DOOR_CENTER_Y + free_hh,
+                   ANZU_U_FREE, ANZU_V_TOP,  ANZU_U_HINGE, ANZU_V_TOP,
+                   ANZU_U_FREE, ANZU_V_BOT,  ANZU_U_HINGE, ANZU_V_BOT,
+                   intensity, zoom);
         return;
     }
 

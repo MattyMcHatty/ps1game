@@ -17,7 +17,7 @@
    GATE, x[2200,3000], y[-2200,-1000], in the plane z=-2400. ONE floor zone,
    the lawn: since the collision re-export of 29 Nov 2026 a wall runs across
    the head of the stairs (z=0), and the stairs are scenery. No lava, no
-   props, no enemies.
+   enemies; one prop, a save point left of the anzu gate.
 
    TWO WAYS OUT:
      - THE WAY DOWN, at the head of the stairs (proxy wall z=0, facing -Z):
@@ -26,7 +26,9 @@
        DOOR_PANEL_HEAVEN - the double gate in the two heavens gate textures,
        both leaves opening inwards slowly - and then the heaven stairs
        (src/stair_anim.h): climbing to white, or descending to red.
-     - THE ANZU GATE: "Press O to enter" logs "COMING SOON" for now.
+     - THE ANZU GATE: "Press O to enter" opens the no-turning-back prompt
+       (src/anzu_gate_menu.h). YES plays DOOR_PANEL_ANZU into the BIRD CAGE
+       (src/bird_cage.h), the Anzu's arena, one way; NO stays here.
 
    THE ARRIVAL. One: through the gold gate, on the lawn at the head of the
    stairs, facing south across it (stairway_to_heaven_spawn_gate, the init's
@@ -41,6 +43,9 @@
 void stairway_to_heaven_load_assets(void);     /* startup: four registrations + TIM_SLOTs */
 void stairway_to_heaven_load_geometry(void);   /* ROOM ENTRY: mesh + the sky              */
 void stairway_to_heaven_upload_textures(void); /* room entry: pure LoadImage              */
+/* NARROW, for the Bird Cage: the bars (BARSSTW) and the anzu gate's two
+   halves (ANZUGTT, ANZUGTB) - three of the four this room owns. */
+void stairway_to_heaven_upload_cage_art(void);
 void stairway_to_heaven_init(void);            /* collision, floor, spawn                 */
 void stairway_to_heaven_draw(RenderContext *ctx);
 
@@ -52,7 +57,7 @@ void stairway_to_heaven_doors_arm(void);
    of the stairs and facing it. The edge state is kept current while locked. */
 int  stairway_to_heaven_gate_triggered(int lock);
 
-/* THE ANZU GATE: likewise. For now main.c only logs "COMING SOON". */
+/* THE ANZU GATE: likewise. main.c opens the anzu gate prompt on it. */
 int  stairway_to_heaven_anzu_triggered(int lock);
 
 /* Arrival through the gold gate: the lawn at the head of the stairs, facing

@@ -92,6 +92,18 @@ static void *stw_buff = NULL;
 #define STW_ANZU_TEXT_Y    (STW_LAWN_Y - 250)
 #define STW_ANZU_TEXT_YAW   2048
 
+/* ---- THE SAVE POINT --------------------------------------------------------
+   Beside the anzu gate, to its LEFT as the player looks at it from the lawn
+   (the user's, 29 Nov 2026): the gate is x[2200,3000] in the south fence
+   (z=-2400), and facing south +X is on the left. 800 past the gate's east
+   edge, 200 in from the fence - Hell Hath No Fury's rim standoff (the model's
+   70 footprint plus the 55 collide standoff stop the player 125 short). Its
+   press is 1200+ from the anzu gate's, so their 500 circles never meet. y is
+   the lawn less 300 and rot/scale are reception's, as everywhere. */
+#define STW_SAVE_X          3800
+#define STW_SAVE_Y         (STW_LAWN_Y - 300)
+#define STW_SAVE_Z        (-2200)
+
 #define STW_TEXT_RADIUS    1500
 #define STW_FADE_NEAR      1000
 #define STW_TRIGGER_RADIUS  500
@@ -178,6 +190,16 @@ void stairway_to_heaven_upload_textures(void) {
     for (i = 0; i < 4; i++)
         texmgr_upload(new_tex_id[i]);
     underworld_sky_upload_textures();
+}
+
+/* NARROW, for the Bird Cage (src/bird_cage.c): the cage's bars and the anzu
+   gate's two halves - slots 4, 5 and 6, new_tex_id[1..3] - and NOT the rocks,
+   whose page (x832 y0) the cage does not need. Pure LoadImage, inside
+   STATE_LOADING like the room's own. */
+void stairway_to_heaven_upload_cage_art(void) {
+    int i;
+    for (i = 1; i < 4; i++)
+        texmgr_upload(new_tex_id[i]);
 }
 
 /* ---- The cull key, and its RADIUS ------------------------------------------
@@ -313,14 +335,16 @@ void stairway_to_heaven_init(void) {
 
     /* The global prop arrays, as every Chapter 4 room clears them: Hell Hath
        No Fury's save point and tank would otherwise block invisibly inside
-       this room's bounds. The clear drops the placement, never OD_TANK_HHNF's
-       oil. */
+       this room's bounds. THEN this room's own save point, beside the anzu
+       gate. The clear drops the placement, never OD_TANK_HHNF's oil. */
     save_points_clear();
+    save_point_add(STW_SAVE_X, STW_SAVE_Y, STW_SAVE_Z, 512, 2048);
     dressers_clear();
     sconces_clear();
     oil_dispensers_clear();
     bars_clear();
     reset_particles();
+    save_point_arm();
 }
 
 /* ---- The mesh --------------------------------------------------------------
@@ -550,9 +574,10 @@ void stairway_to_heaven_draw(RenderContext *ctx) {
         draw_stw_smd(ctx);
     }
 
-    /* >>> LEVEL 8 IS THE TWO GATE SIGNS <<< - no props, no enemies - and any
+    /* >>> LEVEL 8 IS THE SAVE POINT AND THE TWO GATE SIGNS <<< - no enemies - and any
        pickup a later seed puts down. */
     if (exp != DBG_EXP_NO_ENTITIES) {
+        save_points_draw(ctx);
         item_pickups_draw(ctx);
         stw_door_text(ctx, STW_GATE_X, STW_GATE_Z, STW_GATE_TEXT_X, STW_GATE_TEXT_Y,
                       STW_GATE_TEXT_Z, STW_GATE_TEXT_YAW,

@@ -1,0 +1,55 @@
+BIRD CAGE - CHECKLIST (Dec 2026)
+================================
+Chapter 4's fifteenth room, the ANZU's arena, behind Stairway to Heaven's
+anzu gate. Room work follows tools/ADDING_A_ROOM.txt (the Chapter 4 rules in
+STEP 2.5). [x] = done, [ ] = to do.
+
+DESIGN (the brief, 28 Dec 2026)
+  - Meshes: assets/bosses/Anzu/Bird Cage.smx (visual, 962 polys) and
+    "Bird Cage mesh.smx" (collision proxy, 8 walls + 1 floor). An octagon of
+    bars, x/z [0,4800], corners cut at 800, hay floor y=0, bars to y=-1600;
+    the anzu gate in the south side, x[2000,2800], y[-1200,0], plane z=0.
+  - ONE new texture: textures/anzu/hay.png (128x128, 16 colours as supplied).
+  - Stairway's anzu gate: Circle -> a save-menu-style prompt. The question
+    fades in slowly ("From here on out there will be no turning back. Are you
+    sure you want to enter?"), then YES / NO, NO highlighted first. NO stays
+    in Stairway; YES transitions to the Bird Cage.
+  - A NEW transition, DOOR_PANEL_ANZU: a single-door transition with the anzu
+    gate top + bottom textures on one large leaf, SFX_GATE (the gold gate's).
+  - Its OWN sound bank, SND_BANK_ANZU, with all the global sounds (they are
+    resident, so the bank itself starts empty).
+  - The bosses' music (CDAUDIO_COURTYARD_TRACK, track 6).
+
+STEPS
+  [x] 1. Runbook read; both exports present; coordinates mined
+  [x] 2. Texture: HAY.TIM 4bpp x768 y0 on grss's page + CLUT (80,511);
+         disc.xml; tim_slots; VRAM maps + KNOWN_STREAM_PAIRS; check_tex_banks
+  [x] 3. Meshes: smxlink -> assets/bosses/Anzu/bird_cage.smd;
+         smx_to_collision.py -> src/bird_cage_mesh_collision.c/.h;
+         gen_bird_cage_tex_map.py
+  [x] 4. Room module src/bird_cage.c/.h (Stairway's loop): one floor zone,
+         sky, chapter fog, spawn just inside the gate facing north. No doors.
+  [x] 5. Prompt src/anzu_gate_menu.c/.h + STATE_ANZU_GATE_MENU (main.c)
+  [x] 6. Transition DOOR_PANEL_ANZU (src/door_anim.c/.h), gate clock
+  [x] 7. Stairway: stairway_to_heaven_upload_cage_art() (bars + both anzu
+         halves) for the cage
+  [x] 8. SND_BANK_ANZU (src/sound.h) + main.c's bank select
+  [x] 9. Wiring: title.h, world.h/.c, main.c, area_bank.c, check_tex_banks.py,
+         cull_arena.c, title.c, save_menu.c, CMakeLists.txt
+  [x] 10. Build + disc, heap_budget, check_disc_root, the STEP 8 greps
+
+JUDGEMENT CALLS (not in the brief)
+  - The hay stays 4bpp: the PNG is already 16 colours, so 8bpp adds nothing.
+  - The prompt takes no input until the question has fully faded in (2.5 s);
+    Cross and Start answer NO.
+  - The panel runs DOOR_PANEL_GATE's clock (the swing cut to SFX_GATE's
+    length), hinged on the LEFT (the user's correction; it began on the right), 144 x 216 on screen.
+  - The music plays from the first frame. The other three arenas are silent
+    until their encounter starts it; revisit when the Anzu fight is built.
+  - No save point in the cage (Asag's arena's rule).
+
+NOT YET DONE
+  - Not played in an emulator: the prompt, the transition, the arrival, the
+    hay/bars/gate art and the music are unchecked.
+  - The Anzu fight itself (tools/ADDING_A_3D_ENEMY.txt or ADDING_AN_ENEMY.txt,
+    then tools/ADDING_A_BOSS_ENCOUNTER.txt).

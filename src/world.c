@@ -260,6 +260,7 @@ static const GameState room_areas[WORLD_NUM_ROOMS] = {
     STATE_LAVA_MAZE,       STATE_LIGHTNINGS_EDGE,
     STATE_HEAVENS_GATE,    STATE_THE_TUBE,
     STATE_DESTINYS_CABIN,  STATE_STAIRWAY_TO_HEAVEN,
+    STATE_BIRD_CAGE,
 };
 
 /* A room with NO SLOT in room_areas[]: today only DESCENT TO HELL, Chapter 4's
@@ -495,6 +496,10 @@ static int room_index(GameState area) {
         /* STAIRWAY TO HEAVEN, Chapter 4's fourteenth room, behind Heavens
            Gate's gold gate. Slot 75. Seeds nothing. */
         case STATE_STAIRWAY_TO_HEAVEN: return 75;
+        /* THE BIRD CAGE, Chapter 4's fifteenth room, the Anzu's arena
+           behind Stairway to Heaven's anzu gate. Slot 76. Seeds nothing
+           yet - the fight is still to come. */
+        case STATE_BIRD_CAGE:         return 76;
         default:                   return 0;
     }
 }

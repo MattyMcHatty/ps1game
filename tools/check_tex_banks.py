@@ -302,6 +302,9 @@ AREAS = {
                   # four (the anzu gate halves, the rocks and bars copies);
                   # borrows grss and Heavens Gate's bricks, stairs and leaves.
                   "stairway_to_heaven_upload_textures",
+                  # THE BIRD CAGE, behind Stairway's anzu gate: owns the hay;
+                  # borrows Stairway's bars and anzu gate halves.
+                  "bird_cage_upload_textures",
                   # ...and NESSIE (src/nessie.c), which main.c uploads on entry
                   # to the rooms nessie_room_has_sheet() names - Sharur's Trial
                   # today. Underworld rooms only.

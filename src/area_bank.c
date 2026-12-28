@@ -266,6 +266,9 @@ TexBank area_bank_of(GameState area) {
        stairs and gate leaves and the Conservatory's grss come through narrow
        uploaders. */
     case STATE_STAIRWAY_TO_HEAVEN:
+    /* THE BIRD CAGE owns one (the hay); Stairway to Heaven's bars and anzu
+       gate halves come through a narrow uploader. */
+    case STATE_BIRD_CAGE:
         return TEXBANK_UNDERWORLD;
 
     default:
@@ -337,7 +340,8 @@ int area_is_underworld(GameState area) {
            area == STATE_HEAVENS_GATE ||
            area == STATE_THE_TUBE ||
            area == STATE_DESTINYS_CABIN ||
-           area == STATE_STAIRWAY_TO_HEAVEN;
+           area == STATE_STAIRWAY_TO_HEAVEN ||
+           area == STATE_BIRD_CAGE;
 }
 
 /* ---- The prop models -------------------------------------------------------

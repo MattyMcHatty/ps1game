@@ -897,6 +897,23 @@ typedef enum {
        with - steps, axe, gun, hurt (the lava), die, the wooden door, the
        menus - is SND_RESIDENT and plays regardless. */
     SND_BANK_PLINTH     = 1024,
+    /* THE BIRD CAGE - the Anzu's arena (src/bird_cage.h), and NOTHING ELSE IS
+       ON IT. Asag's arena's move: the room is reached one way, through the
+       anzu gate's "no turning back", so no Underworld monster can be heard in
+       there and not one shared effect has to be carried in.
+
+       >>> THE GLOBAL SOUNDS ARE ALREADY IN IT, BY BEING RESIDENT. <<< The
+       weapons (SWING, AXEHIT, GR_SHOT, GR_RELOAD, Sharur's charge and
+       FIREBALL), the menus (CURSOR, SELECT, BACK), HURT, DIE, the footsteps,
+       PICKUP, DOOR, UNLOCK and SLAM are SND_RESIDENT and play under every
+       bank, so the bank itself starts EMPTY and the whole region is the
+       fight's. Tag the Anzu's clips SND_BANK_ANZU as they are added, and
+       re-run tools/spu_budget.py: free until it is the largest bank.
+
+       Selected in main.c's STATE_LOADING for STATE_BIRD_CAGE, before the
+       chapter test it would otherwise match. The swap is read behind the
+       anzu gate's transition. */
+    SND_BANK_ANZU       = 2048,
 } SoundBank;
 
 void sound_init(void);

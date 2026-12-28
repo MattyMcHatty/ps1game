@@ -371,6 +371,10 @@
 #define TIM_TPAGE_HATCHKEY 0x000e
 #define TIM_CLUT_HATCHKEY  0x7e6a
 
+/* hay.tim         4bpp  VRAM ( 768,  0)  \TEXUNDW\HAY.TIM */
+#define TIM_TPAGE_HAY      0x000c
+#define TIM_CLUT_HAY       0x7fc5
+
 /* heads.tim       4bpp  VRAM ( 640,  0)  \TEXCTCMB\HEADS.TIM */
 #define TIM_TPAGE_HEADS    0x000a
 #define TIM_CLUT_HEADS     0x7d6a

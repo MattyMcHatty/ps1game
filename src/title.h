@@ -380,6 +380,15 @@ typedef enum {
                                 gold gate - Chapter 4's fourteenth room. See
                                 src/stairway_to_heaven.h. Appended, not
                                 inserted. */
+    STATE_BIRD_CAGE,         /* THE BIRD CAGE, behind Stairway to Heaven's
+                                anzu gate - Chapter 4's fifteenth room, the
+                                Anzu's arena. See src/bird_cage.h. Appended,
+                                not inserted. */
+    STATE_ANZU_GATE_MENU,    /* the anzu gate's "no turning back" prompt, over
+                                the frozen Stairway to Heaven - a menu, like
+                                STATE_SAVE_MENU, never a room and never saved.
+                                See src/anzu_gate_menu.h. Appended, not
+                                inserted. */
 } GameState;
 
 /* Is `a` one of the five Dead Ends? See the note on STATE_DEAD_END_BENJ. */

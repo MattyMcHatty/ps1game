@@ -139,6 +139,8 @@
 #include "the_tube.h"         /* ...and the spinning one behind its east door    */
 #include "destinys_cabin.h"   /* ...and the cabin behind the Tube's north door   */
 #include "stairway_to_heaven.h" /* ...and the stairs behind Heavens Gate's gate */
+#include "bird_cage.h"         /* ...and the Anzu's arena behind its anzu gate */
+#include "anzu_gate_menu.h"    /* ...and that gate's "no turning back" prompt */
 #include "lightning_tablet.h" /* ...and the tablet standing against its north wall */
 #include "destiny_tablet.h"   /* ...and the tablet inside Destinys Cabin */
 #include "ninurta_statue.h"   /* ...and Heavens Gate's statue puzzle */
@@ -580,6 +582,7 @@ static void load_area_geometry(GameState area) {
         case STATE_THE_TUBE:         the_tube_load_geometry(); break;
         case STATE_DESTINYS_CABIN:   destinys_cabin_load_geometry(); break;
         case STATE_STAIRWAY_TO_HEAVEN: stairway_to_heaven_load_geometry(); break;
+        case STATE_BIRD_CAGE:        bird_cage_load_geometry(); break;
         default: break;   /* title, menu, transitions: no room to build */
     }
 }
@@ -4048,7 +4051,7 @@ static void update_current_area(GameState area) {
         /* STAIRWAY TO HEAVEN - Chapter 4's fourteenth room, behind Heavens
            Gate's gold gate (src/stairway_to_heaven.c): the shared wall
            routine and ONE floor zone, the lawn at the head of the stairs
-           (the stairs are walled off: scenery). No lava, no props, no
+           (the stairs are walled off: scenery). No lava, no
            enemies.
 
            THE WAY DOWN, at the head of the stairs, back to Heavens Gate:
@@ -4056,14 +4059,30 @@ static void update_current_area(GameState area) {
            leaves opening away (the user's, Nov 2026). The latch tells Heavens Gate which
            arrival this is.
 
-           THE ANZU GATE, in the lawn's south fence: "COMING SOON". The two
-           are 2400 apart, so one Circle cannot do both. */
+           THE ANZU GATE, in the lawn's south fence: the "no turning back"
+           prompt (src/anzu_gate_menu.h), whose YES plays DOOR_PANEL_ANZU into
+           the Bird Cage - see the STATE_ANZU_GATE_MENU branch of the main
+           loop. The two are 2400 apart, so one Circle cannot do both.
+
+           ONE PROP: the save point left of the anzu gate, asked FIRST and
+           vetoing both gates - Hell Hath No Fury's order. */
+        save_points_update();   /* spin the anzu gate's save point */
         apply_collision_reception();
         apply_height();
         item_pickups_update();
-        if (stairway_to_heaven_anzu_triggered(lock)) {
-            show_pickup_msg_raw("COMING SOON");
-        } else if (stairway_to_heaven_gate_triggered(lock)) {
+        int stw_saving = (!lock && save_point_triggered());
+        if (stw_saving) {
+            /* current_area is already STATE_STAIRWAY_TO_HEAVEN, so the menu
+               returns here. */
+            save_menu_open();
+            game_state = STATE_SAVE_MENU;
+        }
+        if (stairway_to_heaven_anzu_triggered(stw_saving ? 1 : lock)) {
+            /* current_area stays STATE_STAIRWAY_TO_HEAVEN: the room is drawn
+               frozen behind the prompt, and NO comes back here. */
+            anzu_gate_menu_open();
+            game_state = STATE_ANZU_GATE_MENU;
+        } else if (stairway_to_heaven_gate_triggered(stw_saving ? 1 : lock)) {
             /* The descent to red FIRST, then the gate (its leaves away). */
             hg_from_stairway  = 1;
             pending_area      = STATE_HEAVENS_GATE;
@@ -4072,6 +4091,15 @@ static void update_current_area(GameState area) {
             game_state        = STATE_STAIR_ANIM;
             cdaudio_stop();
         }
+    } else if (area == STATE_BIRD_CAGE) {
+        /* THE BIRD CAGE - Chapter 4's fifteenth room, the Anzu's arena behind
+           Stairway to Heaven's anzu gate (src/bird_cage.c): the shared wall
+           routine and ONE floor zone, the hay. NO DOORS: the anzu gate is a
+           way in only ("no turning back"). No lava, no props, and - until
+           the fight is built - no enemies. */
+        apply_collision_reception();
+        apply_height();
+        item_pickups_update();
     } else if (area == STATE_ROOM_OF_TORSOS) {
         /* THE ROOM OF TORSOS - Chapter 3's eighteenth room: the shared wall
            routine, ONE flat floor zone and one door, the Room of Bones' shape.
@@ -4668,6 +4696,8 @@ static void draw_current_area(RenderContext *ctx, GameState area) {
         destinys_cabin_draw(ctx);
     else if (area == STATE_STAIRWAY_TO_HEAVEN)
         stairway_to_heaven_draw(ctx);
+    else if (area == STATE_BIRD_CAGE)
+        bird_cage_draw(ctx);
     else if (area == STATE_REAR_GATE)
         rear_gate_draw(ctx);
     else if (area == STATE_WEST_CORRIDOR)
@@ -5244,6 +5274,8 @@ int main(int argc, const char **argv) {
     destinys_cabin_load_assets(); /* ...and Destinys Cabin: TIM_SLOTs only. */
     stairway_to_heaven_load_assets(); /* ...and Stairway to Heaven: four
                                      registrations + TIM_SLOTs. */
+    bird_cage_load_assets();      /* ...and the Bird Cage: ONE registration
+                                     (the hay) + TIM_SLOTs. */
     lightning_tablet_load_assets(); /* ...and its tablet: ONE deferred
                                      registration. Its mesh is ROOM-SCOPED,
                                      read into the room arena's tail on
@@ -5660,6 +5692,31 @@ int main(int argc, const char **argv) {
                 menu_update();
                 menu_draw(&ctx);
             }
+        } else if (game_state == STATE_ANZU_GATE_MENU) {
+            /* THE ANZU GATE'S PROMPT (src/anzu_gate_menu.h), over the frozen
+               Stairway to Heaven - the save menu's arrangement: the room is
+               drawn, not updated. NO returns to the room with its triggers
+               re-armed (the answering Circle must not re-open this, or press
+               the save point); YES is the anzu gate: DOOR_PANEL_ANZU, then
+               STATE_LOADING into the Bird Cage. */
+            if (game_over) {
+                game_state = current_area;
+            } else {
+                draw_current_area(&ctx, current_area);
+                draw_player_systems(&ctx);   /* no HUD: the prompt is a menu */
+                int agm = anzu_gate_menu_update();
+                anzu_gate_menu_draw(&ctx);
+                if (agm == ANZU_GATE_MENU_NO) {
+                    stairway_to_heaven_doors_arm();
+                    save_point_arm();
+                    game_state = current_area;
+                } else if (agm == ANZU_GATE_MENU_YES) {
+                    pending_area = STATE_BIRD_CAGE;
+                    door_anim_start(DOOR_PANEL_ANZU);
+                    game_state   = STATE_DOOR_ANIM;
+                    cdaudio_stop();
+                }
+            }
         } else if (game_state == STATE_SAVE_MENU) {
             if (game_over) {
                 game_state = current_area;   /* death cancels the save flow */
@@ -5851,6 +5908,12 @@ int main(int argc, const char **argv) {
                    which it would otherwise match. */
                 (pending_area == STATE_HEROS_PLINTH ||
                  pending_area == STATE_CHAMBER_OF_DESTINY) ? SND_BANK_PLINTH :
+                /* ...AND THE BIRD CAGE, the Anzu's arena: a bank of its own,
+                   EMPTY to begin with on Asag's argument - one way in, and
+                   every global sound (weapons, menus, steps) resident.
+                   SND_BANK_ANZU in src/sound.h. Before the chapter test,
+                   which it would otherwise match. */
+                (pending_area == STATE_BIRD_CAGE) ? SND_BANK_ANZU :
                 area_is_underworld(pending_area) ? SND_BANK_UNDERWORLD :
                 area_is_catacombs(pending_area) ? SND_BANK_CATACOMBS :
                 SND_BANK_HOUSE);
@@ -6412,6 +6475,11 @@ int main(int argc, const char **argv) {
                    and gate leaves, grss and the sky's hell bg through narrow
                    uploaders (src/stairway_to_heaven.c). */
                 stairway_to_heaven_upload_textures();
+            } else if (pending_area == STATE_BIRD_CAGE) {
+                /* THE BIRD CAGE. Owns one (the hay); Stairway to Heaven's
+                   bars and anzu gate halves and the sky's hell bg through
+                   narrow uploaders (src/bird_cage.c). */
+                bird_cage_upload_textures();
             } else if (pending_area == STATE_TOMB) {
                 /* THE TOMB. The two pages the two branches above stamp, plus a
                    THIRD - the loculus - through a third narrow uploader added
@@ -7519,6 +7587,11 @@ int main(int argc, const char **argv) {
                    init's spawn, and where a debug jump lands. NO MUSIC
                    LINE: the chapter's block below. */
                 stairway_to_heaven_init();
+            } else if (pending_area == STATE_BIRD_CAGE) {
+                /* ONE ARRIVAL, through the anzu gate from Stairway to Heaven -
+                   the init's spawn, and where a debug jump lands. NO MUSIC
+                   LINE: the chapter's block below names this room. */
+                bird_cage_init();
             } else if (pending_area == STATE_ASAG_ARENA) {
                 asag_arena_init();   /* one arrival — the drop — so its spawn is
                                         not a default but the only one. Nothing
@@ -7698,7 +7771,15 @@ int main(int argc, const char **argv) {
                cutscene that started its own wind in the chain above.
                THE CHAMBER OF DESTINY plays its own track instead
                (CDAUDIO_DESTINY_TRACK, src/cdaudio.h). */
-            if (pending_area == STATE_CHAMBER_OF_DESTINY)
+            /* THE BIRD CAGE plays THE BOSSES' TRACK - the one the Rabisu's,
+               Asag's and Lamashtu's fights all play (CDAUDIO_COURTYARD_TRACK,
+               src/cdaudio.h) - from its first frame. The user's brief, Dec
+               2026. (The other three arenas are silent until their
+               encounter starts it; when the Anzu's encounter is built, decide
+               whether its start moves there - tools/ADDING_A_BOSS_ENCOUNTER.txt.) */
+            if (pending_area == STATE_BIRD_CAGE)
+                cdaudio_play(CDAUDIO_COURTYARD_TRACK, 1);
+            else if (pending_area == STATE_CHAMBER_OF_DESTINY)
                 cdaudio_play(CDAUDIO_DESTINY_TRACK, 1);
             else if (area_is_underworld(pending_area) &&
                      pending_area != STATE_DESCENT_TO_HELL)
@@ -8029,7 +8110,8 @@ int main(int argc, const char **argv) {
                    game_state == STATE_HEAVENS_GATE ||
                    game_state == STATE_THE_TUBE ||
                    game_state == STATE_DESTINYS_CABIN ||
-                   game_state == STATE_STAIRWAY_TO_HEAVEN) {
+                   game_state == STATE_STAIRWAY_TO_HEAVEN ||
+                   game_state == STATE_BIRD_CAGE) {
             if (game_over) {
                 draw_lose_screen(&ctx);
             } else if (trial_end_active()) {

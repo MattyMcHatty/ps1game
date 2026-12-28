@@ -2229,6 +2229,14 @@
             <file name="ANZUGTB.TIM"  type="data" source="C:\Users\virtu\Documents\ps1game\textures\underworld\anzu gate bottom.tim"/>
             <file name="ROCKSSTW.TIM" type="data" source="C:\Users\virtu\Documents\ps1game\textures\underworld\rocks_stw.tim"/>
             <file name="BARSSTW.TIM"  type="data" source="C:\Users\virtu\Documents\ps1game\textures\underworld\bars_stw.tim"/>
+        <!-- THE BIRD CAGE (src/bird_cage.h), behind Stairway to Heaven's anzu
+             gate: the Anzu's arena, an octagon of bars on a hay floor. Owns
+             ONE, the hay, 4bpp as supplied (16 colours) on grss's page and
+             CLUT - HAY x768 y0 CLUT (80,511): the cage draws no grss, and
+             every room that does re-uploads it on entry. Borrows Stairway's
+             BARSSTW, ANZUGTT and ANZUGTB (stairway_to_heaven_upload_cage_art). -->
+            <file name="BIRDCAGE.SMD" type="data" source="C:\Users\virtu\Documents\ps1game\build\rooms\bosses\Anzu\bird_cage.smd"/>
+            <file name="HAY.TIM"      type="data" source="C:\Users\virtu\Documents\ps1game\textures\anzu\hay.tim"/>
         <!-- THE TUBE (src/the_tube.h), behind Heavens Gate's east door: a
              rock cylinder that spins about its long axis. One SMD, two
              exports merged by tools/merge_smx.py (the tube first, then its

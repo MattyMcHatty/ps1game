@@ -1619,6 +1619,25 @@ KNOWN_STREAM_PAIRS = [
     ("clsd_drwr.tim"                                , "anzu gate bottom.tim"),
     ("cuneiform _symbols.tim"                       , "anzu gate top.tim"),
     ("grdn_gte.tim"                                 , "anzu gate top.tim"),
+    #   THE BIRD CAGE (src/bird_cage.c), Dec 2026: ONE owned, the hay, 4bpp as
+    # supplied on grss's page start AND its CLUT (80,511) in the Underworld
+    # bank - the cage draws no grss, and every tenant of the page below is
+    # re-uploaded by its own room on entry. The CLUT pair is grss's alone.
+    ("bed.tim"                                       , "hay.tim"),
+    ("brick_wall.tim"                                , "hay.tim"),
+    ("fountain.tim"                                  , "hay.tim"),
+    ("grss.tim"                                      , "hay.tim"),
+    ("gula codes.tim"                                , "hay.tim"),
+    ("lamashtu arm.tim"                              , "hay.tim"),
+    ("lamashtu tablet.tim"                           , "hay.tim"),
+    ("pipe.tim"                                      , "hay.tim"),
+    ("plinth_diamond.tim"                            , "hay.tim"),
+    ("destinys door.tim"                             , "hay.tim"),
+    ("lightning tablet ninurta.tim"                  , "hay.tim"),
+    ("sharur tablet cracked.tim"                     , "hay.tim"),
+    ("wings tablet question and answers.tim"         , "hay.tim"),
+    ("xt_dr_cmplt.tim"                               , "hay.tim"),
+    ("xt_dr_lckd.tim"                                , "hay.tim"),
 ]
 
 # VRAM the hardware or the SDK owns, which no TIM may be placed in. Checked, not
