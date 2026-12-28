@@ -125,6 +125,7 @@ add_executable(horror_game
     src/the_tube.c
     src/stairway_to_heaven.c
     src/bird_cage.c
+    src/anzu.c
     src/anzu_gate_menu.c
     src/destinys_cabin.c
     src/destiny_plinths.c

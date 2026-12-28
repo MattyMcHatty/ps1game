@@ -25,6 +25,7 @@
 #include "bars.h"
 #include "item_pickup.h"
 #include "particles.h"
+#include "anzu.h"              /* the Anzu Emergent, in the middle */
 
 /* Bird Cage - see bird_cage.h. The room half is src/stairway_to_heaven.c's
    (itself Heavens Gate's, Lightnings Edge's and Hell Hath No Fury's): cull
@@ -107,6 +108,7 @@ void bird_cage_upload_textures(void) {
     texmgr_upload(hay_tex_id);
     stairway_to_heaven_upload_cage_art();   /* the bars and the gate's halves */
     underworld_sky_upload_textures();
+    anzu_upload_texture();                  /* its skin, on rocks' page (anzu.h) */
 }
 
 /* ---- The cull key, and its RADIUS ------------------------------------------
@@ -116,8 +118,116 @@ void bird_cage_upload_textures(void) {
 static int     bc_key_count = 0;
 static int32_t bc_y_lo = 0, bc_y_hi = 0;
 
+/* ---- THE CELL CULL: A WHOLE PATCH OF THE CAGE REJECTED BY ONE TEST ----------
+   Measured (Dec 2026, force-booted at the gate facing the Anzu): of the 962
+   primitives, 774 were rejected ONE AT A TIME by the distance, behind and side
+   tests (37 hblanks of the mesh's 126) to keep 188. The mesh's own order is
+   no help - smxlink writes it by texture, so a run of 16 consecutive prims
+   spans the whole cage (tried: 1 run in 61 ever rejected, and slower).
+   So at load every primitive is bucketed by its key point into a BC_GRID x
+   BC_GRID grid over the cage, and each cell keeps one XZ box (centre cx/cz,
+   half-extents hx/hz) holding its primitives' KEY POINTS, plus their largest
+   cull radius. Key points, not vertices: the per-prim distance and behind
+   tests read only the key, and the side test the key plus its radius, so
+   that is all a cell must bound - a vertex box was tried first and the long
+   walls and bars stretched every cell over the cage (nothing rejected).
+   The draw tests a cell's box against each of the three
+   per-primitive tests at its WORST case over the box; a cell that fails one
+   holds only primitives that would each have failed it, and is skipped
+   whole. A cell that passes is walked prim by prim through the SAME tests as
+   before, so the drawn set is unchanged. (The draw ORDER within one OT slot
+   changes, which matters only to two polys at exactly the same depth.)
+
+   THE TABLES BORROW cull_boxes. That array is the arena's per-primitive box
+   for the side test, and this room (Stairway's draw) never builds or reads
+   it, so its 16 KB sit idle here; the bucket order, each prim's byte offset
+   (in words) and the cells take ~4.6 KB of it. cull_arena.h's one rule holds:
+   built in bird_cage_load_geometry with the keys, nowhere else. */
+#define BC_GRID   8
+#define BC_CELLS  (BC_GRID * BC_GRID)
+typedef struct {
+    int16_t  cx, cz, hx, hz;    /* the cell's key-point box               */
+    uint16_t start, count;      /* its run in bc_order / bc_off4             */
+    int16_t  rmax;              /* largest cull_keys[].pad among them        */
+    int16_t  spare;
+} BcCell;
+static uint16_t *bc_order;      /* prim indices, cell by cell                */
+static uint16_t *bc_off4;       /* each one's byte offset into p_prims, /4   */
+static BcCell   *bc_cells;
+static int       bc_cells_ok = 0;
+
+static void bc_build_cells(int n) {
+    bc_cells_ok = 0;
+    uint8_t *arena = (uint8_t *)cull_boxes;
+    if ((uint32_t)n * 5 + BC_CELLS * sizeof(BcCell) > sizeof(cull_boxes)) return;
+    bc_cells = (BcCell *)arena;
+    bc_order = (uint16_t *)(arena + BC_CELLS * sizeof(BcCell));
+    bc_off4  = bc_order + n;
+
+    /* The grid spans the key points. */
+    int32_t kx0 = 32767, kx1 = -32768, kz0 = 32767, kz1 = -32768;
+    int i;
+    for (i = 0; i < n; i++) {
+        if (cull_keys[i].x < kx0) kx0 = cull_keys[i].x;
+        if (cull_keys[i].x > kx1) kx1 = cull_keys[i].x;
+        if (cull_keys[i].z < kz0) kz0 = cull_keys[i].z;
+        if (cull_keys[i].z > kz1) kz1 = cull_keys[i].z;
+    }
+    int32_t sx = (kx1 - kx0) / BC_GRID + 1, sz = (kz1 - kz0) / BC_GRID + 1;
+
+    /* Each cell's vertex box and radius, and how many prims it holds. */
+    int32_t lo_x[BC_CELLS], hi_x[BC_CELLS], lo_z[BC_CELLS], hi_z[BC_CELLS];
+    for (i = 0; i < BC_CELLS; i++) {
+        lo_x[i] = lo_z[i] = 32767;
+        hi_x[i] = hi_z[i] = -32768;
+        bc_cells[i].count = 0;
+        bc_cells[i].rmax  = 0;
+    }
+    for (i = 0; i < n; i++) {
+        int32_t kx = cull_keys[i].x, kz = cull_keys[i].z;
+        int c = ((kz - kz0) / sz) * BC_GRID + (kx - kx0) / sx;
+        if (kx < lo_x[c]) lo_x[c] = kx;
+        if (kx > hi_x[c]) hi_x[c] = kx;
+        if (kz < lo_z[c]) lo_z[c] = kz;
+        if (kz > hi_z[c]) hi_z[c] = kz;
+        if (cull_keys[i].pad > bc_cells[c].rmax) bc_cells[c].rmax = cull_keys[i].pad;
+        bc_cells[c].count++;
+        bc_order[i] = (uint16_t)c;        /* the cell, for the fill below */
+    }
+    int start = 0;
+    for (i = 0; i < BC_CELLS; i++) {
+        BcCell *e = &bc_cells[i];
+        e->start = (uint16_t)start;
+        start += e->count;
+        if (e->count) {
+            e->cx = (int16_t)((lo_x[i] + hi_x[i]) >> 1);
+            e->cz = (int16_t)((lo_z[i] + hi_z[i]) >> 1);
+            e->hx = (int16_t)(hi_x[i] - e->cx + 1);   /* +1: the >>1 rounding */
+            e->hz = (int16_t)(hi_z[i] - e->cz + 1);
+        }
+        e->spare = 0;
+    }
+
+    /* Fill: a counting sort, the cell numbers (in bc_order) moved out to a
+       scratch so the slot can take the prim index. */
+    uint8_t *cell_of = (uint8_t *)(bc_off4 + n);   /* arena, past the tables */
+    uint16_t fill[BC_CELLS];
+    for (i = 0; i < n; i++) cell_of[i] = (uint8_t)bc_order[i];
+    for (i = 0; i < BC_CELLS; i++) fill[i] = bc_cells[i].start;
+    uint32_t off = 0;
+    for (i = 0; i < n; i++) {
+        uint16_t slot = fill[cell_of[i]]++;
+        bc_order[slot] = (uint16_t)i;
+        bc_off4[slot]  = (uint16_t)(off >> 2);
+        if (cull_keys[i].stride & 3) return;   /* not word-sized: no cells */
+        off += cull_keys[i].stride;
+    }
+    bc_cells_ok = (off >> 2) < 65536;
+}
+
 static void bc_build_cull_keys(void) {
     bc_key_count = 0;
+    bc_cells_ok  = 0;
     if (!bc_smd) return;
     uint8_t *p = (uint8_t *)bc_smd->p_prims;
     int i, n = bc_smd->n_prims;
@@ -151,6 +261,7 @@ static void bc_build_cull_keys(void) {
         p += pt->len;
     }
     bc_key_count = n;
+    bc_build_cells(n);
 }
 
 void bird_cage_load_geometry(void) {
@@ -211,6 +322,7 @@ static void draw_bc_smd(RenderContext *ctx) {
     int32_t cull = DEBUG_CULL_DIST();
     if (!cull) cull = UW_FOG_FAR;
     int32_t fog_start = UW_FOG_NEAR < cull ? UW_FOG_NEAR : cull / 2;
+    int32_t fog_inv   = ((256 << 16) + (cull - fog_start) - 1) / (cull - fog_start);
     int32_t sn = isin(cam_rot), cs = icos(cam_rot);
     uint8_t *buf_end = ctx->buffers[ctx->active_buffer].buffer + BUFFER_LENGTH;
 
@@ -232,7 +344,52 @@ static void draw_bc_smd(RenderContext *ctx) {
         pslack = ps * (dylo > dyhi ? dylo : dyhi) + 512;
     }
 
-    for (i = 0; i < n; i++) {
+    /* The cell cull's per-frame terms (BcCell). Its side test is the per-prim
+       one rearranged: a prim goes when 8*sd - 5*f (or -8*sd - 5*f) exceeds
+       BC_SIDE_MARGIN + its radius term, and both forms are linear in dx/dz.
+       Worked in sixteenths so nothing overflows across a 32k-unit world: the
+       coefficients are floored (>>4) and every rounding is charged AGAINST
+       the reject, so a cell is only ever dropped when the exact test agrees.
+       Pitched, the side test is left to the prims (as their f changes). */
+    int32_t a1 = (8 * cs - 5 * sn) >> 4,  b1 = (-8 * sn - 5 * cs) >> 4;
+    int32_t a2 = (-8 * cs - 5 * sn) >> 4, b2 = (8 * sn - 5 * cs) >> 4;
+    int32_t aa1 = (a1 < 0 ? -a1 : a1) + 1, ab1 = (b1 < 0 ? -b1 : b1) + 1;
+    int32_t aa2 = (a2 < 0 ? -a2 : a2) + 1, ab2 = (b2 < 0 ? -b2 : b2) + 1;
+    int32_t asn = sn < 0 ? -sn : sn, acs = cs < 0 ? -cs : cs;
+    int     cell_sides = !no_frustum && !pitched;
+    uint8_t *p0 = p;
+    int      c = 0, cell_end = 0, j;
+
+    for (j = 0; j < n; j++) {
+        /* >>> A CELL WHOLLY OUT IS SKIPPED WHOLE (BcCell). <<< Each test is
+           the per-primitive one below at its worst over the cell's box. */
+        if (bc_cells_ok) {
+            while (j >= cell_end && c < BC_CELLS) {
+                const BcCell *e = &bc_cells[c++];
+                cell_end = e->start + e->count;
+                if (!e->count) continue;
+                int32_t cdx = (int32_t)e->cx - cam_x;
+                int32_t cdz = (int32_t)e->cz - cam_z;
+                int32_t adx = cdx < 0 ? -cdx : cdx, adz = cdz < 0 ? -cdz : cdz;
+                int32_t mx = adx - e->hx, mz = adz - e->hz;
+                int out = (mx > 0 ? mx : 0) + (mz > 0 ? mz : 0) > cull;
+                if (!out)
+                    out = cdx * sn + cdz * cs + e->hx * asn + e->hz * acs < -(700 << 12);
+                if (!out && cell_sides && e->rmax != 255) {
+                    int32_t lim = ((BC_SIDE_MARGIN + ((e->rmax * 40) << 12)) >> 4) + 1;
+                    int32_t m1 = cdx * a1 + cdz * b1 - e->hx * aa1 - e->hz * ab1 - adx - adz;
+                    int32_t m2 = cdx * a2 + cdz * b2 - e->hx * aa2 - e->hz * ab2 - adx - adz;
+                    out = m1 > lim || m2 > lim;
+                }
+                if (out) j = cell_end;
+            }
+            if (j >= n) break;
+            i = bc_order[j];
+            p = p0 + ((uint32_t)bc_off4[j] << 2);
+        } else {
+            i = j;
+        }
+
         /* >>> THE REJECT PATH READS cull_keys, NOT THE MESH. <<< */
         uint8_t stride = cull_keys[i].stride;
         {
@@ -270,19 +427,23 @@ static void draw_bc_smd(RenderContext *ctx) {
 
         gte_ldv3(v0, v1, v2);
         gte_rtpt();
-        gte_stsxy3c(sv);
 
-        if (sv[0].vx <= -1023 || sv[0].vx >= 1023 || sv[0].vy <= -1023 || sv[0].vy >= 1023 ||
-            sv[1].vx <= -1023 || sv[1].vx >= 1023 || sv[1].vy <= -1023 || sv[1].vy >= 1023 ||
-            sv[2].vx <= -1023 || sv[2].vx >= 1023 || sv[2].vy <= -1023 || sv[2].vy >= 1023) {
-            p += stride; continue;
-        }
-
+        /* NCLIP BEFORE STORING THE SCREEN POINTS (STEP 3J, src/anzu.c): it
+           reads the GTE's own SXY registers, so a back face is dropped
+           without the three stores and the twelve-compare edge guard. A poly
+           is drawn only if it passes both tests; the order changes nothing. */
         int nocull = (i < BIRD_CAGE_PRIM_COUNT) && room_nocull(i);
         if (!pt->nocull && !nocull) {
             gte_nclip();
             gte_stopz(&nclip);
             if (nclip <= 0) { p += stride; continue; }
+        }
+
+        gte_stsxy3c(sv);
+        if (sv[0].vx <= -1023 || sv[0].vx >= 1023 || sv[0].vy <= -1023 || sv[0].vy >= 1023 ||
+            sv[1].vx <= -1023 || sv[1].vx >= 1023 || sv[1].vy <= -1023 || sv[1].vy >= 1023 ||
+            sv[2].vx <= -1023 || sv[2].vx >= 1023 || sv[2].vy <= -1023 || sv[2].vy >= 1023) {
+            p += stride; continue;
         }
 
         gte_stsz4c(sz);
@@ -320,7 +481,11 @@ static void draw_bc_smd(RenderContext *ctx) {
         int32_t dz = face_cz - cam_z;
         int32_t dist = (dx < 0 ? -dx : dx) + (dz < 0 ? -dz : dz);
         int32_t fog = dist < fog_start ? fog_start : (dist > cull ? cull : dist);
-        int32_t fog_factor = ((cull - fog) << 8) / (cull - fog_start);
+        /* The per-poly DIVIDE as a multiply by the frame's reciprocal
+           (fog_inv, hoisted above): (cull-fog)*fog_inv stays within 2^24+2^16, so
+           no overflow at any debug cull, and it lands on the divide's answer
+           or, rarely, one above it (never past 256) - a 1/256 shade. */
+        int32_t fog_factor = ((cull - fog) * fog_inv) >> 16;
 
         uint8_t tex_idx = (i < BIRD_CAGE_PRIM_COUNT) ? room_tex_map[i] : 0xFF;
         int     textured = (tex_idx != 0xFF && tex_idx < BC_TEX_COUNT);
@@ -422,10 +587,12 @@ void bird_cage_draw(RenderContext *ctx) {
         draw_bc_smd(ctx);
     }
 
-    /* >>> LEVEL 8 IS EMPTY FOR NOW <<< - no props, no enemies, no signs -
-       until the Anzu fight puts something in here; and any pickup a later
-       seed puts down. */
+    /* THE ANZU EMERGENT (src/anzu.h): in the middle of the cage, looping its
+       clip - no fight yet. Drawn on the room's own plain view matrix (its pose
+       is built in world space), so nothing after it needs a restore. Then any
+       pickup a later seed puts down. */
     if (exp != DBG_EXP_NO_ENTITIES) {
+        anzu_draw(ctx);
         item_pickups_draw(ctx);
     }
 }

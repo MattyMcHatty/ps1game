@@ -1638,6 +1638,21 @@ KNOWN_STREAM_PAIRS = [
     ("wings tablet question and answers.tim"         , "hay.tim"),
     ("xt_dr_cmplt.tim"                               , "hay.tim"),
     ("xt_dr_lckd.tim"                                , "hay.tim"),
+    #   THE ANZU EMERGENT (src/anzu.h), Dec 2026: its skin, 8bpp, on rocks'
+    # page start (x512 y0) with the Ninurta tablet top-right's CLUT (672,500)
+    # in the Underworld bank. The Bird Cage draws none of the page's tenants,
+    # and every one is re-uploaded by its own room on entry; Boss Wall's and
+    # the loculus's are the CLUT row they already share with that palette.
+    ("Boss Wall.tim"                                  , "anzu emergent.tim"),
+    ("cuneiform _symbols.tim"                         , "anzu emergent.tim"),
+    ("dresser.tim"                                    , "anzu emergent.tim"),
+    ("grdn_gte.tim"                                   , "anzu emergent.tim"),
+    ("kchn_wl.tim"                                    , "anzu emergent.tim"),
+    ("loculus.tim"                                    , "anzu emergent.tim"),
+    ("destinys door frame top right.tim"              , "anzu emergent.tim"),
+    ("heavens stairs.tim"                             , "anzu emergent.tim"),
+    ("ninurta tablet top right.tim"                   , "anzu emergent.tim"),
+    ("rocks.tim"                                      , "anzu emergent.tim"),
 ]
 
 # VRAM the hardware or the SDK owns, which no TIM may be placed in. Checked, not

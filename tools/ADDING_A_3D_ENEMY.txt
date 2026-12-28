@@ -334,6 +334,29 @@ solid model genuinely has back faces, culling them halves what reaches the GPU,
 and the model is closed so nothing is lost. Honour the SMD's own `nocull` bit
 for the prims that ask to be exempt.
 
+>>> TWO THINGS EVERY MODEL DRAW NEEDS FROM DAY ONE (DIAGNOSING_FRAME_RATE.txt
+STEPS 3G and 3J). <<< Both bosses that shipped without them lagged:
+  - CACHE THE POSE ON THE CLIP FRAME INDEX. A clip advances every 3-5 game
+    frames; rebuilding the pose every frame redoes identical work (rbs_verts in
+    src/rabisu.c, body_verts in src/anzu.c).
+  - SHADE ONCE PER COLOUR, keyed on the prim's baked colour: a skinned model is
+    128,128,128 on every prim.
+  And test NCLIP before storing the screen points (src/anzu.c): half a closed
+  model faces away every frame. src/lamashtu.c has none of the three; it gets
+  away with it at 156 vertices. Do not copy its draw for a bigger model.
+
+  >>> THOSE THREE WERE NOT ENOUGH FOR A 434-TRIANGLE BODY IN A FULL ROOM. <<<
+  The Anzu still ran at 30 in DuckStation (STEP 3J, second fix). COPY
+  src/anzu.c's anzu_draw, which also has:
+  - a WHOLE-BODY SIDE-PLANE CULL (one sphere, ANZ_CULL_RADIUS), not only the
+    behind-the-camera test - else a model just off screen costs full price;
+  - EVERY VERTEX PROJECTED ONCE, the edge guard only on triples whose RTPT set
+    FLAG bits 14/13;
+  - PACKETS BUILT ONCE at load (build_packets), so a kept triangle is four
+    word stores and an OT link. 68 -> 36 hblanks for the Anzu.
+  Its fast path needs flat textured triangles of one colour with no no-cull
+  prims; build_packets refuses anything else and the generic loop draws it.
+
 FOG. Compute it ONCE PER MODEL from the entity's distance, not per poly. The
 gradient across a 3-4 m body is invisible and 476 divides a frame is not. Blend
 the baked colour toward the room's fog colour with the room's own

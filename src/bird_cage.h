@@ -32,7 +32,8 @@
    in it.
 
    Textures: four, one owned - see bird_cage.c. Chapter rules (the fog, the
-   sky): src/underworld.h. The boss itself is not built yet. */
+   sky): src/underworld.h. THE BOSS: the Anzu Emergent stands in the middle
+   looping its idle (src/anzu.h); the fight itself is not built yet. */
 
 void bird_cage_load_assets(void);     /* startup: one registration + TIM_SLOTs */
 void bird_cage_load_geometry(void);   /* ROOM ENTRY: mesh + the sky            */

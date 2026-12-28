@@ -51,6 +51,10 @@
 #define TIM_TPAGE_AHRIMANB 0x000b
 #define TIM_CLUT_AHRIMANB  0x780a
 
+/* anzu emergent.tim  8bpp  VRAM ( 512,  0)  \TEXUNDW\ANZUEMRG.TIM */
+#define TIM_TPAGE_ANZUEMRG 0x0088
+#define TIM_CLUT_ANZUEMRG  0x7d2a
+
 /* anzu gate bottom.tim  8bpp  VRAM ( 320,256)  \TEXUNDW\ANZUGTB.TIM */
 #define TIM_TPAGE_ANZUGTB  0x0095
 #define TIM_CLUT_ANZUGTB   0x7a90

@@ -116,6 +116,7 @@ BANK = {
     "rocks_stw.tim":           "Stairway: the stairhead rocks (owned copy of rocks; the inner door's page + CLUT) x832 y0",
     "bars_stw.tim":            "Stairway: the fence (owned copy of bars; volcanic's page + CLUT) x384 y256",
     "hay.tim":                 "Bird Cage: the floor (owned 4bpp as supplied; grss's page + CLUT) x768 y0",
+    "anzu emergent.tim":       "Bird Cage: the Anzu Emergent's skin (owned 8bpp; Ninurta tablet top right's page + CLUT) x512 y0",
     "stables wood.tim":        "Destinys Cabin: the cabin (the Stables'; the inner door's page + CLUT) x832 y0",
     "oil_container.tim":       "HHNF: the ruin's oil tank (the prop's) x896 y256",
     "nessie_a.tim":            "Sharur: Nessie frames 0-2 (Adapa's) x832 y128",

@@ -28,11 +28,24 @@ figure can average out to the correct sign while half the thing is inverted.
 USAGE
     py tools/check_model_winding.py assets/bosses/Rabisu.smd
     py tools/check_model_winding.py assets/props/*.smd
+    py tools/check_model_winding.py --weld assets/bosses/Anzu/anzu_emergent.smd
+
+--weld: MERGE VERTICES BY POSITION FIRST. Use it on any MESHY model (and any
+mesh split at its UV seams). Such a mesh is a pile of OPEN islands - the Anzu
+Emergent's 440 vertices are 219 positions, 30 islands - and an open island's
+"volume" means nothing: without --weld this calls 10 of the Anzu's 30 shells
+inside-out on a mesh whose winding is perfectly consistent. Welded it is one
+closed shell and the test means what it says again. If --weld still reports
+"open edges", the mesh really has holes and the volume is unreliable either way.
 
 Exit code 1 if any shell is wound the wrong way.
 
 THE FIX, when it fails: in Blender, select the mesh, Edit Mode, select all
 (A), then Mesh > Normals > Recalculate Outside (Shift+N). Re-export and re-run.
+>>> NOT ON A SEAM-SPLIT (MESHY) MESH. <<< Recalculate Outside works one
+connected piece at a time, so on a split mesh it guesses per island; on the
+Anzu Emergent it broke 81 edges of a correct mesh. tools/export_anzu.py's
+fix_winding() is the safe form: weld a copy, orient that, copy the result back.
 """
 
 import glob
@@ -43,7 +56,7 @@ import sys
 EXPECTED_SIGN = -1
 
 
-def load(path):
+def load(path, weld=False):
     d = open(path, 'rb').read()
     if d[:3] != b'SMD':
         raise ValueError("not an SMD (no 'SMD' magic)")
@@ -58,6 +71,11 @@ def load(path):
         n = 4 if (d[o] & 3) >= 2 else 3
         prims.append(struct.unpack('<' + 'H' * n, d[o + 4:o + 4 + 2 * n]))
         o += length
+    if weld:
+        # One index per distinct position: the first vertex that has it.
+        first = {}
+        remap = [first.setdefault(v, i) for i, v in enumerate(verts)]
+        prims = [tuple(remap[i] for i in idx) for idx in prims]
     return verts, prims
 
 
@@ -120,9 +138,9 @@ def open_edges(prims):
     return sum(n for n in seen.values() if n > 0)
 
 
-def check(path):
+def check(path, weld=False):
     try:
-        verts, prims = load(path)
+        verts, prims = load(path, weld)
     except Exception as e:                                    # noqa: BLE001
         print("%-42s ERROR: %s" % (path, e))
         return False
@@ -145,6 +163,8 @@ def check(path):
 
 
 def main(argv):
+    weld = '--weld' in argv
+    argv = [a for a in argv if a != '--weld']
     paths = []
     for a in argv:
         paths.extend(glob.glob(a) or [a])
@@ -153,7 +173,7 @@ def main(argv):
         return 2
     ok = True
     for p in paths:
-        ok &= check(p)
+        ok &= check(p, weld)
     if not ok:
         print("\nFIX: in Blender select the mesh, Edit Mode, A to select all,")
         print("     Mesh > Normals > Recalculate Outside (Shift+N). Re-export.")

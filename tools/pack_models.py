@@ -52,7 +52,7 @@ ALLOWLIST = [
     # room-scoped props: the arena extra and the door pairs
     'LTNGTBLT.SMD', 'DSTTBLT.SMD', 'NNRTSTAT.SMD', 'HATCHDL.SMD', 'HATCHDR.SMD', 'CTCMBDL.SMD', 'CTCMBDR.SMD',
     # bosses: read at the door of the room they fight in
-    'RABISU.SMD', 'ASGBODY.SMD', 'LAMASHTU.SMD',
+    'RABISU.SMD', 'ASGBODY.SMD', 'LAMASHTU.SMD', 'ANZUEMRG.SMD',
     # skies and set dressing
     'DSCTUBE.SMD', 'UWSKY.SMD', 'CDSKY.SMD',
 ]

@@ -48,8 +48,23 @@ JUDGEMENT CALLS (not in the brief)
     until their encounter starts it; revisit when the Anzu fight is built.
   - No save point in the cage (Asag's arena's rule).
 
+THE ANZU EMERGENT (28 Dec 2026) - the fight's first stage, as a model only
+  [x] Baked headless: tools/export_anzu.py (scale 700, flat shading, winding
+      guard, idle trimmed to 1..47) -> assets/bosses/Anzu/anzu_emergent.smx,
+      anzu_idle.pva (24 fr, 15 fps), anzu_run.pva (23 fr, 30 fps); smxlink
+      -tp textures\anzu -> anzu_emergent.smd (434 flat textured tris)
+  [x] Skin: "anzu emergent.tim" 8bpp x512 y0 CLUT (672,500) - Ninurta tablet
+      top right's page + palette; KNOWN_STREAM_PAIRS, both VRAM maps
+  [x] src/anzu.c/.h: room-scoped load (mesh + the ONE clip that plays),
+      world-space pose, chapter fog per model, centre (2400,2400) facing the
+      gate; bird_cage.c draw + upload; main.c load/free/update/reset
+  [x] disc.xml (TEXUNDW), pack_models ALLOWLIST, heap_budget table rows
+  [x] Headless force-boot: loaded, clip cycling 0..23, ~180 tris drawn
+  [ ] Seen in an emulator by eye (size, facing, texture, feet on the hay)
+
 NOT YET DONE
   - Not played in an emulator: the prompt, the transition, the arrival, the
     hay/bars/gate art and the music are unchecked.
-  - The Anzu fight itself (tools/ADDING_A_3D_ENEMY.txt or ADDING_AN_ENEMY.txt,
-    then tools/ADDING_A_BOSS_ENCOUNTER.txt).
+  - The Anzu fight itself: solidity, weapons, health, persistence
+    (tools/ADDING_A_3D_ENEMY.txt STEPS 6-8), then
+    tools/ADDING_A_BOSS_ENCOUNTER.txt. The model is not solid yet.

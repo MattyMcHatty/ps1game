@@ -1191,3 +1191,105 @@ A NOTE THAT COST A ROUND: the first offline count blamed 60 floor tiles lying
 under the seal as hidden overdraw. They are not hidden — the seal's art has
 see-through texels and the floor is meant to show through them. Check what a
 "duplicate" surface is FOR before proposing to delete it.
+
+##########################################################################
+ STEP 3J — THE BIRD CAGE AND THE ANZU EMERGENT (Dec 2026)
+##########################################################################
+Reported as "slowdown whenever Anzu is on screen", the day the model went in.
+STEP 3G's method (force-boot, a perf_ticks_now() pair round each draw, means
+over 120 frames, the camera turned away at frame 600 for the baseline):
+
+                        sky  room mesh  Anzu (pose)   D    VB
+    facing the Anzu      38     130      87  (8)     256    2
+    facing away          37      55       0          94    1
+
+NOT TOO MANY POLYS: 434 triangles at 87 is cheaper than the Rabisu's 476 at
+108. The view across the cage is simply the room's dearest (130), and the two
+together sat just over the line. The Anzu shipped WITHOUT STEP 3G's two fixes,
+because src/anzu.c copied src/lamashtu.c, whose 156 vertices never needed them:
+
+ 1. THE POSE CACHED ON THE CLIP FRAME INDEX. Worse here than the Rabisu's,
+    because the world-space pose also TURNS and PLACES each vertex. 8 -> 2.
+ 2. THE SHADE ONCE PER COLOUR (every prim is 128,128,128).
+ 3. NEW: THE BACKFACE TEST BEFORE THE SCREEN STORES. ~250 of the 434 face away
+    every frame; NCLIP reads the GTE's own SXY registers, so they now skip the
+    three stores and the twelve-compare edge guard. Same output.
+
+    facing the Anzu, after   Anzu 62   D 231   VB 1    (packet bytes identical)
+
+About 26 hblanks spare in the worst view, CPU only - this rig cannot see fill
+(STEP 2A). If a console still drops, the room is the larger half: its fog does
+a DIVIDE per drawn poly (Stairway's draw, verbatim), which a per-frame
+reciprocal would remove.
+
+>>> AND IT DID NOT FIX IT FOR THE USER. <<< Same day: "still lagging the same
+way" in DuckStation. The force-boot rig does NOT work there: it sat on the
+loading screen for 45 s (axe still turning, so not a crash) - and DuckStation
+overwrites the game's resume save state on exit, so turn SaveStateOnExit off
+before using it at all. So the user read the meter in DuckStation instead:
+
+    facing the Anzu      FPS30 VB2  U4-7  D240  G0
+    facing away          FPS60 VB1  U4-7  D87   G0
+    level 4 (no mesh)    no lag          level 8 (no Anzu)   no lag
+    lags close, far, AND with the Anzu just off screen; fine a long turn away
+
+  >>> D240 IN DUCKSTATION AGAINST D231 IN REDUX. <<< The rig was NOT wrong
+  about D; "26 spare" was. 262 is the frame, but U, the meter, OT clears, the
+  pad and the swap all need a share of it, so D in the low 240s is already
+  over. Read Redux's D as roughly DuckStation's, and keep 40+ hblanks of real
+  headroom, not 20. G0 + "no lag at level 4 or level 8" = CPU, two halves
+  that only go over together.
+
+  "JUST OFF SCREEN" WAS THE FIRST CLUE: the Anzu had only a behind-the-camera
+  cull, so a turn that hid it still projected all 434 triangles to reject
+  them one at a time.
+
+THE SECOND FIX (same day), src/anzu.c:
+
+  1. WHOLE-BODY SIDE-PLANE CULL. The cage's side test on one sphere
+     (ANZ_CULL_RADIUS 480) about the Anzu's centre. Off screen costs 0.
+  2. EVERY VERTEX PROJECTED ONCE (147 RTPTs for 440 points, not 434 RTPTs
+     for 1302 corners), into a screen-XY/SZ array; the triangle loop gathers
+     and hands the points back to the GTE (gte_ldsxy3 + NCLIP, gte_ldsz3 +
+     AVSZ3). ALONE THIS GAINED NOTHING in Redux (62 -> 68): the separate
+     edge-guard pass over all 441 points cost 9 hblanks, twice the projection.
+     So the guard now runs only on a triple whose RTPT raised FLAG bits 14/13
+     (SX2/SY2 saturated) - almost none of them.
+  3. THE PACKETS BUILT ONCE. One POLY_FT3 per triangle per frame buffer,
+     malloc'd at load with code, UVs, tpage and CLUT filled in. A kept
+     triangle now costs four word stores and the OT link instead of ~25
+     byte/halfword stores. ~30 KB of heap, room-scoped.
+
+    facing the Anzu, after   Anzu 36 (was 68)   ~180 tris drawn, unchanged
+
+The cage's own loop also got NCLIP-first and its per-poly fog DIVIDE became a
+multiply by a per-frame reciprocal (mesh 130 -> 126, small: Redux charges the
+divide lightly).
+
+The user's reading after the second fix: facing D205 VB1-2 (no lag felt),
+away D90. Then asked for headroom for the fight's animations and effects.
+
+THE THIRD PASS, the cage mesh (src/bird_cage.c), measured at the gate:
+
+    962 prims: 500 rejected by distance/behind, 274 by the side planes,
+    17 by NCLIP, 2 by the edge guard, 168 drawn
+    reject path alone (draw stubbed after the culls)   37 of the mesh's 126
+    so the ~188 survivors cost ~89 - and they are the visible polys
+
+  - A RUN CULL FAILED. 16 consecutive prims per box: 1 run of 61 ever
+    rejected and the mesh got SLOWER (145) - smxlink writes prims by texture,
+    so a run spans the whole room. Do not repeat it on any smxlink mesh.
+  - A CELL CULL WORKS: prims bucketed by key point into an 8x8 grid at load
+    (BcCell), each cell rejected whole by the three per-prim tests at their
+    worst over the cell's box. Box the KEY POINTS, not the vertices - the
+    vertex box version rejected nothing (long walls stretch every cell) and
+    read 127. 126 -> 119, packet bytes identical. Grid 6 read 126, grid 16
+    read 130: 8 is the measured best here. Its tables borrow the arena's
+    cull_boxes, which Stairway-derived rooms never use - no new memory.
+
+  NOT DONE, AND WHY: the survivors' remaining lever is the Anzu's prebuilt
+  packets (item 3 above). For this mesh that is 38 KB per set, 77 KB for the
+  two - about a quarter of the room's free heap, which the fight's own clips
+  will want. Measured guess from the Anzu: ~20 hblanks. Ask before spending
+  it. The sky ring (~38) is shared by every Chapter 4 room and was tuned in
+  Oct 2026 (36 from 53-55); leave it unless a room needs it.

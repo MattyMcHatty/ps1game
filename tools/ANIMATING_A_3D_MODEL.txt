@@ -268,6 +268,38 @@ Levers to pull, cheapest first:
 
 
 ##########################################################################
+ A MESHY MODEL (the Anzu Emergent, Dec 2026)
+##########################################################################
+Meshy exports a rigged, animated FBX; imported into Blender it bakes through
+this pipeline unchanged - but FIVE things about it were wrong for us, and
+tools/export_anzu.py fixes all five headlessly. Copy that script for the next
+Meshy model rather than exporting from the UI:
+
+  1. SCALE. The lion came out ~1 m long at the usual exp_scale 100. Bake at a
+     larger scale (700 there) rather than scaling with the GTE: the int16
+     vertices of a 60-unit model are quantised at 1-unit steps.
+  2. THE ORIGIN IS THE MIDDLE OF THE BODY, not the feet (feet at local y=+205
+     at that scale). The FOOT_OFF from the union box takes care of it.
+  3. EVERY FACE IS MARKED SMOOTH, so the SMX says shading="S" and smxlink
+     writes GOURAUD prims: stride 36, colour at +20, UVs at +24, tpage at +32 -
+     not the flat layout (+16/+20/+28) every model draw in the game reads. It
+     draws as garbage, silently. The script sets use_smooth False in memory.
+  4. THE MESH IS SPLIT AT EVERY UV SEAM (440 vertices, 219 positions: 30 open
+     islands). check_model_winding.py then reports a CORRECT mesh as 10/30
+     inside-out, and Recalculate Outside, which works per island, BREAKS it
+     (81 bad edges). Check with  --weld , and never Shift+N such a mesh; the
+     script's fix_winding() orients a welded copy and copies that back.
+  5. A LOOP'S DUPLICATE END FRAME SURVIVES THE BAKE. dog_idle's frame 49 is
+     frame 1, but at scale 700 they differ by 2 units - past the exporter's 0.5
+     trim test - so it would ship and hitch every cycle. Compare first and last
+     frames of every clip after baking, and end the range a step early.
+
+Meshy's two clips here were named dog_idle and cat_run: Meshy's own library
+names, nothing to do with the creature. And the texture the user paints over
+Meshy's 2048 base colour is the one the .smx must name (the material's image).
+
+
+##########################################################################
  THE MISTAKES THIS ALREADY CAUGHT
 ##########################################################################
 1. MIRRORED GEOMETRY WITH INVERTED NORMALS. Four of the Rabisu's ten shells

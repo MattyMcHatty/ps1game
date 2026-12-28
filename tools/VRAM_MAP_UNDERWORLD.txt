@@ -86,6 +86,7 @@ THIS BANK'S ART
   --------------------------------------------------------------------------
   ahriman_a.tim              Lava U: Ahriman frames 0-1 (crawler's) x320 y128
   ahriman_b.tim              Lava U: Ahriman frames 2-3 (crawler's) x704 y128
+  anzu emergent.tim          Bird Cage: the Anzu Emergent's skin (owned 8bpp; Ninurta tablet top right's page + CLUT) x512 y0
   anzu gate bottom.tim       Stairway: the anzu gate, bottom (owned 8bpp; marble's page + CLUT) x320 y256
   anzu gate top.tim          Stairway: the anzu gate, top (owned 8bpp; the statue top's page + CLUT) x896 y256
   bars_stw.tim               Stairway: the fence (owned copy of bars; volcanic's page + CLUT) x384 y256
@@ -155,7 +156,7 @@ MESH-ART PAGES  y[0,128)   (Voff 0: a room's texture window is safe here)
   x320  AVAILABLE, needs a way back first: tntcl_actv.tim, tntcl_idle.tim   [also on this page, all re-uploaded on room entry: bookshelf.tim, grss_gs.tim, stn_stl.tim, strs.tim]
   x384  IN USE by this bank: cobblestones.tim, destiny door frame top left.tim, heavens bricks.tim, ninurta tablet top left.tim   [also on this page, all re-uploaded on room entry: chnlnk_dl.tim, clsd_drwr.tim, cncrte.tim, flowerbed.tim, hedge.tim, kchn_tile.tim, mud.tim, piano_keys.tim, piano_keys_full.tim, xt_dr_outr.tim]
   x448  AVAILABLE, needs a way back first: wd_flr.tim   [also on this page, all re-uploaded on room entry: sconce.tim]
-  x512  IN USE by this bank: destinys door frame top right.tim, grdn_gte.tim, heavens stairs.tim, ninurta tablet top right.tim, rocks.tim   [also on this page, all re-uploaded on room entry: Boss Wall.tim, cuneiform _symbols.tim, dresser.tim, kchn_wl.tim, loculus.tim]
+  x512  IN USE by this bank: anzu emergent.tim, destinys door frame top right.tim, grdn_gte.tim, heavens stairs.tim, ninurta tablet top right.tim, rocks.tim   [also on this page, all re-uploaded on room entry: Boss Wall.tim, cuneiform _symbols.tim, dresser.tim, kchn_wl.tim, loculus.tim]
   x576  IN USE by this bank: double_door_uw.tim, gaol_door_uw.tim, heavens gate left.tim, seal.tim   [also on this page, all re-uploaded on room entry: crib.tim, gaol_mud.tim, lamashtu.tim]
   x640  IN USE by this bank: hell bg.tim   [also on this page, all re-uploaded on room entry: arms2.tim, asag.tim, baby names.tim, bones.tim, chnlnk.tim, gaol door.tim, gravel_texture.tim, greenhouse.tim, gula tablet.tim, guts.tim, hatch.tim, heads.tim, lamashtu pearl.tim, legs.tim, plinth_rg.tim, poison_flower_base.tim, shelf_incinerator.tim, torsos.tim, trck_clue.tim, trees.tim]
   x704  IN USE by this bank: destiny tablet.tim, destinys door frame bottom right.tim, heavens gate right.tim, lightning tablet puzzle.tim, ninurta tablet bottom right.tim, sharur tablet.tim, wing tablet.tim   [also on this page, all re-uploaded on room entry: chain.tim, gravel_gs.tim, poison_flower_base_gh.tim, rusty.tim, rusty_fence.tim, stable glyphs.tim, upstairs.tim]

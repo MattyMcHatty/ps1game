@@ -140,6 +140,7 @@
 #include "destinys_cabin.h"   /* ...and the cabin behind the Tube's north door   */
 #include "stairway_to_heaven.h" /* ...and the stairs behind Heavens Gate's gate */
 #include "bird_cage.h"         /* ...and the Anzu's arena behind its anzu gate */
+#include "anzu.h"              /* ...and the Anzu Emergent in it */
 #include "anzu_gate_menu.h"    /* ...and that gate's "no turning back" prompt */
 #include "lightning_tablet.h" /* ...and the tablet standing against its north wall */
 #include "destiny_tablet.h"   /* ...and the tablet inside Destinys Cabin */
@@ -391,6 +392,7 @@ void reset_game(RenderContext *ctx) {
     adapa_death_reset();   /* ...and any half-played death of his             */
     gula_reset();          /* ...and Gula, the Kennels' one-off, and her howl  */
     lamashtu_reset();      /* ...and Lamashtu's health and clip                */
+    anzu_reset();          /* ...and the Anzu Emergent's clip                  */
     lamashtu_boss_reset(); /* ...and any half-played encounter of hers         */
     seal_reset();          /* ...and the Seal she leaves behind, and its scene */
     descent_to_hell_reset();/* ...and the fall it ends in, and the tube's RAM */
@@ -4096,9 +4098,11 @@ static void update_current_area(GameState area) {
            Stairway to Heaven's anzu gate (src/bird_cage.c): the shared wall
            routine and ONE floor zone, the hay. NO DOORS: the anzu gate is a
            way in only ("no turning back"). No lava, no props, and - until
-           the fight is built - no enemies. */
+           the fight is built - no enemies: only the ANZU EMERGENT, looping
+           its clip in the middle (src/anzu.h). Not solid yet. */
         apply_collision_reception();
         apply_height();
+        anzu_update();
         item_pickups_update();
     } else if (area == STATE_ROOM_OF_TORSOS) {
         /* THE ROOM OF TORSOS - Chapter 3's eighteenth room: the shared wall
@@ -5276,6 +5280,10 @@ int main(int argc, const char **argv) {
                                      registrations + TIM_SLOTs. */
     bird_cage_load_assets();      /* ...and the Bird Cage: ONE registration
                                      (the hay) + TIM_SLOTs. */
+    anzu_load_assets();           /* ...and its boss's skin: ONE deferred
+                                     registration, header only. Its mesh and
+                                     clip are ROOM-SCOPED, read on the way
+                                     into the cage (see STATE_LOADING). */
     lightning_tablet_load_assets(); /* ...and its tablet: ONE deferred
                                      registration. Its mesh is ROOM-SCOPED,
                                      read into the room arena's tail on
@@ -5787,6 +5795,7 @@ int main(int argc, const char **argv) {
             if (pending_area != STATE_GARDEN_COURTYARD) rabisus_free_model();
             if (pending_area != STATE_ASAG_ARENA)       asags_free_model();
             if (pending_area != STATE_LAMASHTU_ARENA)   lamashtus_free_model();
+            if (pending_area != STATE_BIRD_CAGE)        anzus_free_model();
             loading_screen_pump(&ctx);
 
             /* THE CHAPTER BOUNDARY, and it goes HERE for the reason the boss
@@ -6480,6 +6489,11 @@ int main(int argc, const char **argv) {
                    bars and anzu gate halves and the sky's hell bg through
                    narrow uploaders (src/bird_cage.c). */
                 bird_cage_upload_textures();
+
+                /* THE ANZU EMERGENT's mesh and clip, after the textures as
+                   Lamashtu's are, with the free up above the bank swap: free
+                   early, load late. ~88 KB (src/anzu.h). */
+                anzus_load_model();
             } else if (pending_area == STATE_TOMB) {
                 /* THE TOMB. The two pages the two branches above stamp, plus a
                    THIRD - the loculus - through a third narrow uploader added
@@ -8450,6 +8464,7 @@ int main(int argc, const char **argv) {
                    left behind. Idempotent, so a cold boot does nothing. */
                 asags_free_model();
                 lamashtus_free_model();   /* ...and Lamashtu's, the same way */
+                anzus_free_model();       /* ...and the Anzu's */
                 loading_screen_pump(&ctx);
                 /* COLLISION, for the same "the arena may hold any room at all"
                    reason as the geometry above. These two install the delivery
@@ -8574,6 +8589,7 @@ int main(int argc, const char **argv) {
             rabisus_free_model();
             asags_free_model();
             lamashtus_free_model();
+            anzus_free_model();
             /* Put the opening sequence's voice back in the shared SPU region,
                the way it was at boot. Doing it HERE — while the player is
                looking at the title with the drive idle — is what keeps the
