@@ -1,0 +1,67 @@
+PS1 HORROR GAME — AUTHORING AN ANIMATION (CLAUDE MAKES THE CLIP)
+================================================================
+How a new clip gets INTO a boss's .blend. Getting it from there to the console
+is tools/ANIMATING_A_3D_MODEL.txt, which starts where this ends.
+
+  tools/anim_kit.py           posing, IK, checks, preview renders, saving
+  tools/anim_anzu_breath.py   the reference clip (breath_poise, Dec 2026)
+  tools/anim_anzu_slam.py     limbs that leave the floor and land (rear_slam)
+
+
+THE LOOP
+--------
+  1. The user describes the clip: the pose, the length, whether it loops, and
+     which moment matters (the hit, the release).
+  2. Write tools/anim_<boss>_<clip>.py. Run it headless with --render:
+
+       blender -b "blender models/Underworld/Anzu Emergent.blend" ^
+           --python-exit-code 1 -P tools/anim_anzu_breath.py -- --render <dir>
+
+     It writes "<Name> - preview.blend" beside the original (which it does not
+     touch), a contact sheet and an .mp4. Pass a scratch folder for <dir>.
+  3. LOOK AT THE SHEET and read the @@ lines before showing the user.
+     A SECOND CLIP for the same boss runs on the PREVIEW blend, not the original,
+     and is added beside the first. From the original it would replace the
+     preview and drop the other clip.
+  4. The user plays the preview blend and asks for changes. Change the numbers
+     at the top of the script and re-run; it replaces only its own action.
+  5. ONLY ON APPROVAL: re-run with --apply, which saves into the real blend.
+     The user must have that file CLOSED in Blender, or whoever saves last wins.
+     Delete the preview blend; do not commit it.
+  6. Add the clip to the boss's tools/export_<boss>.py and carry on in
+     ANIMATING_A_3D_MODEL.txt.
+
+  If the user has hand-edited keys in the preview, that file is now the
+  original. Do not re-run the script over it.
+
+
+POSING
+------
+  - Directions are WORLD: the bosses face -Y. pitch(+) raises whatever is in
+    front of the joint, so it LOWERS a tail. Bone axes never matter.
+  - Pose parents before children, then plant() the feet LAST: plant() is what
+    puts them back on the floor after the body has moved.
+  - Key on the frames that ship (the export step). Feet solved on every key do
+    not drift between them.
+  - Dump the joint positions of a new rig first. Bones that look like a leg may
+    not be the joints you expect.
+
+
+READING THE CHECKS
+------------------
+  IK shortfall    the leg is too short for the pose. Move the hip/shoulder or
+                  the target. It is also the usual cause of a sliding foot.
+  slides          a planted joint moved. Under about 5 units does not show.
+  below floor     compare against the boss's shipped FOOT_OFF.
+  loop gap        must be under 0.5 or the exporter keeps the duplicate frame.
+  ships           PVA2 bytes. Compare with the clips the boss already has, and
+                  read THE BUDGET in ANIMATING_A_3D_MODEL.txt before promising
+                  another. A clip that begins with a lead-in and ends in a hold
+                  is ONE file: play it once, then loop from the hold frame.
+
+DROPPING A CLIP'S RATE to save memory: pick the first frame so the frames that
+matter (the hit, the start of a hold) are still sampled, and give a loop no step
+divides an even sample list instead. Both are done in tools/export_anzu.py.
+
+A pose that raises a limb raises the UNION BOX. Re-read the extents from the
+bake before the clip goes in (ANIMATING_A_3D_MODEL.txt STEP 4).

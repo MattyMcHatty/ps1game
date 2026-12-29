@@ -4098,8 +4098,8 @@ static void update_current_area(GameState area) {
            Stairway to Heaven's anzu gate (src/bird_cage.c): the shared wall
            routine and ONE floor zone, the hay. NO DOORS: the anzu gate is a
            way in only ("no turning back"). No lava, no props, and - until
-           the fight is built - no enemies: only the ANZU EMERGENT, looping
-           its clip in the middle (src/anzu.h). Not solid yet. */
+           the fight is built - no enemies: only the ANZU EMERGENT, playing
+           its four clips in turn in the middle (src/anzu.h). Not solid yet. */
         apply_collision_reception();
         apply_height();
         anzu_update();
@@ -6490,9 +6490,9 @@ int main(int argc, const char **argv) {
                    narrow uploaders (src/bird_cage.c). */
                 bird_cage_upload_textures();
 
-                /* THE ANZU EMERGENT's mesh and clip, after the textures as
+                /* THE ANZU EMERGENT's mesh and four clips, after the textures as
                    Lamashtu's are, with the free up above the bank swap: free
-                   early, load late. ~88 KB (src/anzu.h). */
+                   early, load late. ~226 KB (src/anzu.h). */
                 anzus_load_model();
             } else if (pending_area == STATE_TOMB) {
                 /* THE TOMB. The two pages the two branches above stamp, plus a

@@ -19,7 +19,8 @@ tools/export_lamashtu.py with the names changed, and for its reasons:
 THE BLEND CAME FROM MESHY (Dec 2026): one 440-vertex mesh `geometry_0`, smooth-
 skinned (up to 4 influences) to a 37-bone `purebind_armature` that carries the
 FBX import's 90-degree X rotation. Both exporters bake matrix_world, so that
-rotation is already in the numbers. Two actions, NO NLA: `dog_idle` (1..49, a
+rotation is already in the numbers. Its two
+actions, NO NLA: `dog_idle` (1..49, a
 true loop - frame 49 is frame 1 and the bake drops it) and `cat_run` (1..23,
 whose last frame is NOT the first: it loops by wrapping 23 -> 1).
 
@@ -54,18 +55,24 @@ BIND_ACTION = "dog_idle"
 
 ANZU_SCALE = 700.0
 
-# (pva basename, blender action, step, last frame or None for the action's).
-# The order is src/anzu.h's AnzuClip.
-# Idle at step 2 (15 fps played, ANZ_IDLE_TICKS 4): 48 frames would be 127 KB
-# at step 1. >>> IT ENDS AT 47, NOT 49. <<< Frame 49 is frame 1 again, but at
-# this scale the two differ by 2 units - past the exporter's 0.5 loop test - so
-# it would ship and hold the pose an extra tick every cycle. 1..47 step 2 is
-# 24 frames and wraps 47 -> 1 exactly as 47 -> 49 would.
-# Run at step 1 (30 fps, ANZ_RUN_TICKS 2): its 23 frames do not divide evenly
-# by 2, and a stepped run would hitch at the wrap.
+# (pva basename, blender action, first, last, step or sample list). The order is src/anzu.h's
+# AnzuClip. ALL FOUR ARE RESIDENT AT ONCE in the Bird Cage, so the rates are what
+# makes them fit: step 3 of 30 fps = 10 fps played (6 ticks). The run is the fast
+# one and gets 15 (4 ticks): its loop is 23 frames, which no step divides, so it
+# is 12 EVEN samples with fractional times instead (a stepped run hitches at the
+# wrap). At all 23 frames the four fitted with 8 KB to spare - measured, and too
+# little to build a fight in.
+# >>> THE FIRST FRAMES ARE CHOSEN SO THE FRAMES THAT MATTER ARE SAMPLED. <<<
+#   idle    1..46: the next would be 49, which is frame 1 again.
+#   breath  2..44: hits 17, where the hold loop starts; the next would be 47,
+#           which is 17 again.
+#   slam    2..65: hits 53, where the paws land.
+# Move a start or a step and re-read ANZ_BREATH_HOLD and ANZ_SLAM_HIT.
 CLIPS = [
-    ("anzu_idle", "dog_idle", 2, 47),
-    ("anzu_run",  "cat_run",  1, None),
+    ("anzu_idle",   "dog_idle",     1, 46, 3),
+    ("anzu_run",    "cat_run",      1, 23, [1 + 23 * i / 12.0 for i in range(12)]),
+    ("anzu_breath", "breath_poise", 2, 44, 3),
+    ("anzu_slam",   "rear_slam",    2, 65, 3),
 ]
 
 
@@ -144,11 +151,6 @@ def fix_winding(obj):
           % (len(flip), len(me.polygons)))
 
 
-def clip_range(action):
-    fs, fe = int(action.frame_range[0]), int(action.frame_range[1])
-    return (fs if fs >= 1 else 1), fe
-
-
 def main():
     sc = bpy.context.scene
     os.makedirs(OUT_DIR, exist_ok=True)
@@ -180,14 +182,17 @@ def main():
     print("@@@ SMX %s  (%d verts)" % (SMX_OUT, len(obj.data.vertices)))
 
     total = 0
-    for base, action, step, last in CLIPS:
-        fs, fe = clip_range(bpy.data.actions[action])
-        if last is not None:
-            fe = last
+    for base, action, fs, fe, step in CLIPS:
+        samples = None
+        if isinstance(step, list):
+            samples, step = step, 2          # 2: the 15 fps the header is stamped
+        elif (fe - fs) % step:
+            raise RuntimeError("%s: %d..%d is not a whole number of steps of %d"
+                               % (base, fs, fe, step))
         set_action(obj, action)
         out = os.path.join(OUT_DIR, base + ".pva")
         n = pva.export(obj, out, ANZU_SCALE, fs, fe, None, True, step=step,
-                       pack=True)
+                       pack=True, samples=samples)
         total += n
         print("@@@ PVA %-12s <- %-10s %3d..%-3d step %d %7d bytes"
               % (base, action, fs, fe, step, n))

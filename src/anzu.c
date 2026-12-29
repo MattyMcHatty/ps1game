@@ -21,17 +21,34 @@
 
 #define ANZ_MESH_FILE  "\\TEXUNDW\\ANZUEMRG.SMD;1"
 
-/* Indexed by AnzuClip. Every name is on the disc; only ANZ_LOOP_CLIP's is
-   read (anzu.h, MEMORY). tools/heap_budget.py counts every literal in this
-   file as room-scoped, so it over-reports by the unread clip - the safe way. */
+/* Indexed by AnzuClip. All four are read at the door and held (anzu.h, MEMORY). */
 static const char *const clip_file[ANZ_CLIP_COUNT] = {
-    /* IDLE */ "\\TEXUNDW\\ANZIDLE.PVA;1",
-    /* RUN  */ "\\TEXUNDW\\ANZRUN.PVA;1",
+    /* IDLE   */ "\\TEXUNDW\\ANZIDLE.PVA;1",
+    /* RUN    */ "\\TEXUNDW\\ANZRUN.PVA;1",
+    /* BREATH */ "\\TEXUNDW\\ANZBRTH.PVA;1",
+    /* SLAM   */ "\\TEXUNDW\\ANZSLAM.PVA;1",
 };
 static const int8_t clip_ticks[ANZ_CLIP_COUNT] = {
-    /* IDLE */ ANZ_IDLE_TICKS,
-    /* RUN  */ ANZ_RUN_TICKS,
+    /* IDLE   */ ANZ_IDLE_TICKS,
+    /* RUN    */ ANZ_RUN_TICKS,
+    /* BREATH */ ANZ_BREATH_TICKS,
+    /* SLAM   */ ANZ_SLAM_TICKS,
 };
+
+/* ---- THE SHOW: every clip in turn, forever. A TEST, until the encounter
+   decides what plays. Each turn runs `first` to `last` INCLUSIVE, `times` over;
+   first > last plays backwards, which is how the breath stands up again out of
+   its crouch without a recovery clip. */
+typedef struct { int8_t clip, first, last, times; } AnzTurn;
+static const AnzTurn anz_show[] = {
+    { ANZ_CLIP_IDLE,   0,                  15, 2 },
+    { ANZ_CLIP_RUN,    0,                  11, 4 },
+    { ANZ_CLIP_BREATH, 0, ANZ_BREATH_HOLD - 1, 1 },   /* down into the crouch */
+    { ANZ_CLIP_BREATH, ANZ_BREATH_HOLD,    14, 3 },   /* the hold             */
+    { ANZ_CLIP_BREATH, ANZ_BREATH_HOLD,     0, 1 },   /* and up again         */
+    { ANZ_CLIP_SLAM,   0,                  21, 1 },
+};
+#define ANZ_TURNS ((int)(sizeof anz_show / sizeof anz_show[0]))
 
 #define PVA_HEADER_SIZE  12
 
@@ -42,10 +59,12 @@ static int anz_tex = -1;
 /* ---- Loaded state - ALL OF IT FREED BY anzus_free_model() ----------------- */
 static void    *mesh_buff;
 static SMD     *mesh_smd;
-static void    *clip_buff;
-static int16_t *clip_data;      /* first vertex of frame 0                    */
-static int8_t   clip_stride;    /* int16s per vertex: 4 (PVA1) or 3 (PVA2)    */
-static int      clip_count;     /* 0 = rejected or absent: the bind pose      */
+static struct {
+    void    *buff;
+    int16_t *data;              /* first vertex of frame 0                    */
+    int8_t   stride;            /* int16s per vertex: 4 (PVA1) or 3 (PVA2)    */
+    int16_t  count;             /* 0 = rejected or absent: its turn is skipped */
+} clips[ANZ_CLIP_COUNT];
 static SVECTOR *pose_buf;       /* this frame, in WORLD space                 */
 static int      pose_n3;        /* n_verts rounded up to a multiple of 3      */
 static uint32_t *scr_xy;        /* each vertex projected once: SXY ...        */
@@ -63,10 +82,12 @@ static POLY_FT3 *pk_set[2];
 static uint16_t *pk_idx;        /* 3 vertex indices per triangle, same block  */
 static int32_t   pk_col[3];     /* the one source colour every prim shares    */
 static uint16_t  pk_tpage, pk_clut;
-static int16_t  pose_frame = -1;/* which clip frame pose_buf holds; -1 = none */
+static int16_t  pose_key = -1;  /* clip << 8 | frame in pose_buf; -1 = none   */
 static int      model_loaded = 0;
 
 /* ---- Playback ------------------------------------------------------------- */
+static int16_t anim_turn;       /* index into anz_show                        */
+static int16_t anim_rep;        /* how many times this turn has played        */
 static int16_t anim_frame;
 static int16_t anim_tick;
 
@@ -129,10 +150,10 @@ static void load_clip(int c) {
     int n_verts  = p[4] | (p[5] << 8);
     int n_frames = p[6] | (p[7] << 8);
     if (n_verts != mesh_smd->n_verts || n_frames <= 0) { free(p); return; }
-    clip_buff   = p;
-    clip_data   = (int16_t *)(p + PVA_HEADER_SIZE);
-    clip_stride = (int8_t)stride;
-    clip_count  = n_frames;
+    clips[c].buff   = p;
+    clips[c].data   = (int16_t *)(p + PVA_HEADER_SIZE);
+    clips[c].stride = (int8_t)stride;
+    clips[c].count  = (int16_t)n_frames;
 }
 
 /* See pk_set. One allocation for both sets and the index list; refused
@@ -204,9 +225,12 @@ void anzus_load_model(void) {
             scr_xy = (uint32_t *)(pose_buf + pose_n3);
             scr_z  = (int32_t *)(scr_xy + pose_n3);
         }
-        pose_frame = -1;            /* a fresh buffer holds nothing */
-        load_clip(ANZ_LOOP_CLIP);
+        pose_key = -1;              /* a fresh buffer holds nothing */
+        /* The packets BEFORE the clips: build_packets has no $sp guard and
+           read_file does, so if the heap ever runs out it is a clip that is
+           refused, not a packet block handed out over the stack. */
         build_packets();
+        for (int c = 0; c < ANZ_CLIP_COUNT; c++) load_clip(c);
     }
     if (tail_scratch) { free(tail_scratch); tail_scratch = NULL; }
     cdaudio_resume();
@@ -221,11 +245,11 @@ void anzus_free_model(void) {
     scr_z   = NULL;
     pose_n3 = 0;
     if (pk_set[0]) { free(pk_set[0]); pk_set[0] = pk_set[1] = NULL; pk_idx = NULL; }
-    pose_frame = -1;
-    if (clip_buff) { free(clip_buff); clip_buff = NULL; }
-    clip_data    = NULL;
-    clip_stride  = 0;
-    clip_count   = 0;
+    pose_key = -1;
+    for (int c = 0; c < ANZ_CLIP_COUNT; c++) {
+        if (clips[c].buff) free(clips[c].buff);
+        memset(&clips[c], 0, sizeof clips[c]);
+    }
     model_loaded = 0;
 }
 
@@ -240,7 +264,9 @@ void anzu_upload_texture(void) {
 }
 
 void anzu_reset(void) {
-    anim_frame = 0;
+    anim_turn  = 0;
+    anim_rep   = 0;
+    anim_frame = anz_show[0].first;
     anim_tick  = 0;
 }
 
@@ -249,11 +275,23 @@ static int anz_here(void) {
 }
 
 void anzu_update(void) {
-    if (!anz_here() || clip_count <= 0) return;
-    if (++anim_tick >= clip_ticks[ANZ_LOOP_CLIP]) {
-        anim_tick = 0;
-        if (++anim_frame >= clip_count) anim_frame = 0;
+    if (!anz_here()) return;
+    const AnzTurn *t = &anz_show[anim_turn];
+    if (++anim_tick < clip_ticks[t->clip]) return;
+    anim_tick = 0;
+    if (anim_frame != t->last) {
+        anim_frame += (t->last > t->first) ? 1 : -1;
+        return;
     }
+    if (++anim_rep >= t->times) {
+        anim_rep = 0;
+        /* The next turn whose clip loaded, at most once round the show. */
+        for (int i = 0; i < ANZ_TURNS; i++) {
+            if (++anim_turn >= ANZ_TURNS) anim_turn = 0;
+            if (clips[anz_show[anim_turn].clip].count > 0) break;
+        }
+    }
+    anim_frame = anz_show[anim_turn].first;
 }
 
 /* ---- The pose ------------------------------------------------------------------
@@ -263,29 +301,30 @@ void anzu_update(void) {
    applied HERE AND NOWHERE ELSE (tools/ADDING_A_3D_ENEMY.txt mistake 2).
 
    >>> CACHED ON THE CLIP FRAME INDEX (tools/DIAGNOSING_FRAME_RATE.txt STEP
-   3G, the Rabisu's rbs_verts). <<< The clip advances one frame every
-   ANZ_IDLE_TICKS (4) game frames, so three rebuilds in four made a pose byte
-   for byte identical to the one already in the buffer - 440 vertices turned
+   3G, the Rabisu's rbs_verts). <<< A 10 fps clip advances one frame every 6
+   game frames, so five rebuilds in six made a pose byte for byte identical to the one already in the buffer - 440 vertices turned
    and placed, ~8 hblanks a frame, measured. The output depends only on the
-   frame index (the placement is constant), so that is the whole key. When
+   clip and its frame (the placement is constant), so they are the whole key. When
    the encounter moves or turns the Anzu, add the placement to the key. */
 static SVECTOR *body_verts(void) {
     int nv = mesh_smd->n_verts;
     int16_t *src;
     int      stride;
-    int      f = -2;                    /* the bind pose's key */
+    int      key = -2;                  /* the bind pose's key */
+    int      c   = anz_show[anim_turn].clip;
 
-    if (clip_data && clip_count > 0) {
-        f = anim_frame;
-        if (f < 0 || f >= clip_count) f = 0;
-        stride = clip_stride;
-        src    = clip_data + (int32_t)f * nv * stride;
+    if (clips[c].count > 0) {
+        int f = anim_frame;
+        if (f < 0 || f >= clips[c].count) f = 0;
+        key    = (c << 8) | f;
+        stride = clips[c].stride;
+        src    = clips[c].data + (int32_t)f * nv * stride;
     } else {
         src    = (int16_t *)mesh_smd->p_verts;
         stride = 4;
     }
-    if (pose_frame == f) return pose_buf;
-    pose_frame = (int16_t)f;
+    if (pose_key == key) return pose_buf;
+    pose_key = (int16_t)key;
 
     const int32_t fx = ANZ_FACE_X, fz = ANZ_FACE_Z;
     const int32_t by = ANZ_FLOOR_Y + ANZ_FOOT_OFF;

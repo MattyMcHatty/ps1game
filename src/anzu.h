@@ -7,8 +7,8 @@
 /* =========================================================================
    ANZU EMERGENT - the Anzu fight's FIRST STAGE, in the Bird Cage.
    =========================================================================
-   >>> TODAY THIS IS A MODEL AND A LOOPING CLIP, NOTHING ELSE. <<< It stands
-   in the middle of the cage playing one animation forever: no health, no
+   >>> TODAY THIS IS A MODEL AND FOUR LOOPING CLIPS, NOTHING ELSE. <<< It stands
+   in the middle of the cage playing them in turn forever: no health, no
    attacks, no collision, no encounter. The fight goes on top of it later -
    tools/ADDING_A_3D_ENEMY.txt STEPS 6-8 (solidity, weapons, persistence) and
    then tools/ADDING_A_BOSS_ENCOUNTER.txt. The model half is src/lamashtu.c's,
@@ -50,11 +50,14 @@
    of the idle, over every frame, is local y=+205. ANZ_FOOT_OFF cancels it, in
    exactly one place (the pose build), so the paws sit on the hay.
 
-   ---- THE CLIP ---------------------------------------------------------------
-   ANZ_LOOP_CLIP plays, looped, from the room's first frame. Change it to
-   ANZ_CLIP_RUN to see the run - both are on the disc. >>> ONLY THAT ONE CLIP
-   IS READ <<< (anzus_load_model): reading both would be ~150 KB at the door,
-   the biggest boss load in the game, for a room that plays one of them.
+   ---- THE CLIPS --------------------------------------------------------------
+   ALL FOUR ARE RESIDENT while the player is in the cage, and TODAY THEY PLAY IN
+   TURN FOREVER: idle, run, breath, slam (anz_show[] in src/anzu.c - a test of
+   the four together, which the encounter replaces). A clip that would not fit
+   is refused by read_file's $sp guard and its turn is skipped.
+   The rates are what makes them fit: see CLIPS in tools/export_anzu.py. The
+   breath and the slam were authored by tools/anim_anzu_breath.py and
+   tools/anim_anzu_slam.py (tools/AUTHORING_AN_ANIMATION.txt).
 
    ---- FOG -------------------------------------------------------------------
    The chapter's fog (src/underworld.h) once per model, off the Manhattan
@@ -68,10 +71,17 @@
    transition, with the other bosses' frees, and on the way to the title.
 
        ANZUEMRG.SMD   440 verts, 434 tris (normals stripped)   ~21 KB
-       ANZIDLE.PVA    24 frames, PVA2, 15 fps                 63,372
-       ANZRUN.PVA     23 frames, PVA2, 30 fps  (on the disc)  60,732
-       pose scratch   440 SVECTORs                             3,520
-
+       ANZIDLE.PVA    16 frames, PVA2, 10 fps                 42,252
+       ANZRUN.PVA     12 frames, PVA2, 15 fps                 31,692
+       ANZBRTH.PVA    15 frames, PVA2, 10 fps                 39,612
+       ANZSLAM.PVA    22 frames, PVA2, 10 fps                 58,092
+       pose scratch   441 SVECTORs + projected points          7,056
+       packets        2 x 434 POLY_FT3 + indices              30,380
+   MEASURED 29 Dec 2026 (headless Redux, in through Stairway's gate, twice, the
+   addresses identical both times): all four clips in, and the largest block
+   left under the stack margin is 36,913 bytes. With the run at all 23 frames
+   it was 7,812. EVERY BYTE OF CODE THE FIGHT ADDS COMES OUT OF THAT, so
+   re-measure as it grows; the next lever is a clip's rate, not the heap.
    ---- THE SKIN ---------------------------------------------------------------
    textures/anzu/anzu emergent.tim, 128x128 8bpp at x512 y0 (rocks' page),
    CLUT (672,500) - Ninurta's tablet top-right's page AND palette, which the
@@ -88,41 +98,49 @@
 #define ANZ_FACE_X             0
 #define ANZ_FACE_Z         (-4096)     /* south, at the gate                    */
 
-/* ---- Extents over EVERY frame of the idle (tools/export_anzu.py's union box,
-   model frame, -Y up): x[-106,122] y[-201,205] z[-323,347]. The run's are
-   x[-146,111] y[-218,203] z[-436,461]. */
+/* ---- Extents over EVERY frame of ALL FOUR clips (tools/export_anzu.py's union
+   boxes, model frame, -Y up): x[-146,179] y[-380,206] z[-436,461]. The slam
+   sets the top (reared up), the run both ends. */
 #define ANZ_FOOT_OFF        (-205)    /* -(lowest vertex): paws on the floor  */
-#define ANZ_HEIGHT           406
-#define ANZ_HALF_LEN         347      /* along the facing                     */
+#define ANZ_HEIGHT           586
+#define ANZ_HALF_LEN         461      /* along the facing                     */
 /* The whole-body side cull's radius about (ANZ_X, ANZ_Z): the half-length
    plus headroom for the run clip's stride. Too small pops the Anzu out at the
    screen edge; too big only costs a turn's worth of wasted draws. */
 #define ANZ_CULL_RADIUS      480
 
 typedef enum {
-    ANZ_CLIP_IDLE = 0,                /* dog_idle, 24 frames at 15 fps         */
-    ANZ_CLIP_RUN,                     /* cat_run, 23 frames at 30 fps          */
+    ANZ_CLIP_IDLE = 0,                /* dog_idle, 16 frames at 10 fps         */
+    ANZ_CLIP_RUN,                     /* cat_run, 12 frames at 15 fps          */
+    ANZ_CLIP_BREATH,                  /* breath_poise, 15 frames at 10 fps     */
+    ANZ_CLIP_SLAM,                    /* rear_slam, 22 frames at 10 fps        */
     ANZ_CLIP_COUNT
 } AnzuClip;
 
-/* The one clip that is read and looped. */
-#define ANZ_LOOP_CLIP   ANZ_CLIP_IDLE
-
 /* Game frames per clip frame, per clip: 60 / the rate it was baked at. */
-#define ANZ_IDLE_TICKS         4      /* step 2 of 30 fps = 15                */
-#define ANZ_RUN_TICKS          2      /* step 1 of 30 fps = 30                */
+#define ANZ_IDLE_TICKS         6
+#define ANZ_RUN_TICKS          4
+#define ANZ_BREATH_TICKS       6
+#define ANZ_SLAM_TICKS         6
+
+/* Landmarks, as CLIP frames (blend frame f is clip frame (f - 2) / 3).
+   BREATH: 0..4 drop into the crouch ONCE, then 5..14 loop for the wind-up. */
+#define ANZ_BREATH_HOLD        5
+/* SLAM: the front paws land here - damage, shake and sound. Nothing reads it
+   yet; the encounter will. */
+#define ANZ_SLAM_HIT          17
 
 /* Startup: ONE deferred texmgr registration (the skin), header only. */
 void anzu_load_assets(void);
 /* Room entry (bird_cage_upload_textures): stream the skin. */
 void anzu_upload_texture(void);
 
-/* Room entry, after the textures: mesh + ANZ_LOOP_CLIP. Idempotent. */
+/* Room entry, after the textures: mesh + every clip. Idempotent. */
 void anzus_load_model(void);
 /* Every other transition, and the title. Idempotent. */
 void anzus_free_model(void);
 
-/* The clip back to its first frame (reset_game). */
+/* The show back to its first clip and frame (reset_game). */
 void anzu_reset(void);
 
 /* The clip clock. Area-gated: a no-op outside the Bird Cage. */

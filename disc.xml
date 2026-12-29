@@ -2239,13 +2239,15 @@
             <file name="HAY.TIM"      type="data" source="C:\Users\virtu\Documents\ps1game\textures\anzu\hay.tim"/>
         <!-- THE ANZU EMERGENT (src/anzu.h), the Anzu fight's first stage, in
              the middle of the cage: its mesh (normals stripped by
-             tools/pack_models.py), its two clips (baked by
-             tools/export_anzu.py; only the one that plays is read) and its
+             tools/pack_models.py), its four clips (baked by
+             tools/export_anzu.py; all four are held in the cage) and its
              skin - 8bpp x512 y0 CLUT (672,500), the Ninurta tablet
              top-right's page and palette, which the cage never draws. -->
             <file name="ANZUEMRG.SMD" type="data" source="C:\Users\virtu\Documents\ps1game\build\models\bosses\Anzu\anzu_emergent.smd"/>
             <file name="ANZIDLE.PVA"  type="data" source="C:\Users\virtu\Documents\ps1game\assets\bosses\Anzu\anzu_idle.pva"/>
             <file name="ANZRUN.PVA"   type="data" source="C:\Users\virtu\Documents\ps1game\assets\bosses\Anzu\anzu_run.pva"/>
+            <file name="ANZBRTH.PVA"  type="data" source="C:\Users\virtu\Documents\ps1game\assets\bosses\Anzu\anzu_breath.pva"/>
+            <file name="ANZSLAM.PVA"  type="data" source="C:\Users\virtu\Documents\ps1game\assets\bosses\Anzu\anzu_slam.pva"/>
             <file name="ANZUEMRG.TIM" type="data" source="C:\Users\virtu\Documents\ps1game\textures\anzu\anzu emergent.tim"/>
         <!-- THE TUBE (src/the_tube.h), behind Heavens Gate's east door: a
              rock cylinder that spins about its long axis. One SMD, two

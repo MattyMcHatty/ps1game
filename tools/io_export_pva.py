@@ -129,7 +129,7 @@ def _frame_positions(obj, scale):
 
 
 def bake(obj, frame_start, frame_end, scale, trim_loop=True, report=print,
-         step=1):
+         step=1, samples=None):
     """Evaluate `obj` over the frame range. Returns (frames, looped).
 
     `step` > 1 bakes every Nth frame and is the CHEAPEST lever in
@@ -142,7 +142,11 @@ def bake(obj, frame_start, frame_end, scale, trim_loop=True, report=print,
 
     The last frame of the range is ALWAYS baked even when the step would skip
     it, so a loop's duplicate end frame is still present for the trim below to
-    detect -- otherwise an odd-length clip silently stops looping seamlessly."""
+    detect -- otherwise an odd-length clip silently stops looping seamlessly.
+
+    `samples` replaces the range with an explicit list of frame times, whole or
+    fractional: for a loop whose length no step divides (the Anzu's 23-frame
+    run, 12 even samples), which would otherwise hitch at the wrap."""
     scene = bpy.context.scene
     saved = scene.frame_current
     if step < 1:
@@ -151,11 +155,13 @@ def bake(obj, frame_start, frame_end, scale, trim_loop=True, report=print,
     seq = list(range(frame_start, frame_end + 1, step))
     if seq and seq[-1] != frame_end:
         seq.append(frame_end)
+    if samples is not None:
+        seq = list(samples)
 
     frames = []
     try:
         for f in seq:
-            scene.frame_set(f)
+            scene.frame_set(int(f), subframe=f - int(f))
             frames.append(_frame_positions(obj, scale))
     finally:
         scene.frame_set(saved)
@@ -244,7 +250,8 @@ def write_pva(path, frames, fps, looped, report=print, pack=False):
 
 
 def export(obj, path, scale=100.0, frame_start=None, frame_end=None,
-           fps=None, trim_loop=True, report=print, step=1, pack=False):
+           fps=None, trim_loop=True, report=print, step=1, pack=False,
+           samples=None):
     scene = bpy.context.scene
     if frame_start is None:
         frame_start = scene.frame_start
@@ -258,7 +265,7 @@ def export(obj, path, scale=100.0, frame_start=None, frame_end=None,
     report("baking %s frames %d..%d step %d at scale %g"
            % (obj.name, frame_start, frame_end, step, scale))
     frames, looped = bake(obj, frame_start, frame_end, scale, trim_loop, report,
-                          step)
+                          step, samples)
     return write_pva(path, frames, fps, looped, report, pack)
 
 
