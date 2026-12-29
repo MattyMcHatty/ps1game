@@ -8,6 +8,8 @@ is tools/ANIMATING_A_3D_MODEL.txt, which starts where this ends.
   tools/anim_anzu_slam.py     limbs that leave the floor and land (rear_slam)
   tools/anim_anzu_enraged.py  a flyer: three clips in ONE run on the original,
                               posed upright and tipped over last (the glide)
+  tools/anim_anzu_enlightened.py  rebuilds a bad auto-rig first, with
+                              tools/rig_anzu_enlightened.py (wings, tail, staff)
 
 
 THE LOOP
