@@ -7,13 +7,35 @@
 /* =========================================================================
    ANZU EMERGENT - the Anzu fight's FIRST STAGE, in the Bird Cage.
    =========================================================================
-   >>> TODAY THIS IS A MODEL AND FOUR LOOPING CLIPS, NOTHING ELSE. <<< It stands
-   in the middle of the cage playing them in turn forever: solid and hittable
-   (THE BODY, below), but no health, no attacks, no encounter. The fight goes on top of it later -
-   tools/ADDING_A_3D_ENEMY.txt STEPS 6-8 (solidity, weapons, persistence) and
-   then tools/ADDING_A_BOSS_ENCOUNTER.txt. The model half is src/lamashtu.c's,
-   whose shape this copies: one block of WORLD vertices rebuilt per frame, no
-   GTE matrix loaded or restored.
+   THE BODY AND ITS FIGHT: the model, its clips, how it moves, its three
+   attacks, its health. The opening scene that hands it over is src/anzu_boss.c
+   (tools/ADDING_A_BOSS_ENCOUNTER.txt's split). The model half is src/
+   lamashtu.c's: one block of WORLD vertices rebuilt when the pose or the place
+   changes, no GTE matrix loaded or restored.
+
+   ---- THE FIGHT -------------------------------------------------------------
+   IT CIRCLES the cage at ANZ_RING_RADIUS, counter-clockwise seen from above.
+   Every 2 to 4 seconds it STOPS, idles for one, turning to the player, and
+   does one of three things (never the same one twice running), then circles on:
+
+     RUSH      1.5x its running speed in a straight line at where the player was
+               as it set off, through there and on to the bars. Fire gathers
+               round its head from nothing, full at half way. 25 HP, once, and
+               thrown clear to the side.
+     SLAM      the rear and slam; on the landing frame a wave goes out from its
+               paws to ANZ_WAVE_RADIUS, half the cage across. 10 HP and pushed
+               back. The rear is 1.7 s of warning on top of the second's idle.
+     FIREBALLS down into the poise, then six at 0.25 s apart across a 120
+               degree arc. 20 HP each; a ball dies on the player or the bars.
+
+   RUN INTO WHILE IT CIRCLES: 10 HP and knocked toward the middle. Standing
+   still (idling, slamming, poised) it is only solid.
+
+   >>> ITS HEALTH IS 20, IN SWING UNITS. <<< The axe, any round and the lantern's
+   second do 1. SHARUR's swing does 2 and its thrown blade 4 (SHR_DAMAGE and
+   SHR_BLADE_DAMAGE, what they do to every enemy) - which IS the brief's "2x
+   weak to the melee, 4x to the projectile": ten swings or five blades. There
+   is no second multiplier on top.
 
    ---- THE ASSET, AND WHAT MESHY GAVE US -----------------------------------
    "blender models/Underworld/Anzu Emergent.blend": a 440-vertex mesh
@@ -33,12 +55,12 @@
    and re-copy the extents below.
 
    ---- WHERE IT STANDS, WHICH WAY IT FACES ------------------------------------
-   The middle of the cage, (2400, 2400), on the hay (y=0), FACING SOUTH - at
-   the anzu gate, so at the player arriving through it. The mesh faces -Z
-   (the head is on the blend's -Y, confirmed by a render), so south is the
-   model's own facing and the transform is the identity there.
+   The opening finds it at the cage's far end (ANZ_START_*), on the hay (y=0),
+   FACING SOUTH - at the anzu gate, so at the player arriving through it. The
+   mesh faces -Z (the head is on the blend's -Y, confirmed by a render), so
+   south is the model's own facing and the transform is the identity there.
 
-   The facing is a unit vector (ANZ_FACE_*) and the pose is turned with
+   The facing is a yaw in cam_rot's convention, and the pose is turned with
    Lamashtu's swap-and-negate (src/lamashtu.h), generalised: with f the facing,
        world x = x - (local_x * f.z + local_z * f.x) >> 12
        world z = z + (local_x * f.x - local_z * f.z) >> 12
@@ -51,10 +73,9 @@
    exactly one place (the pose build), so the paws sit on the hay.
 
    ---- THE CLIPS --------------------------------------------------------------
-   ALL FOUR ARE RESIDENT while the player is in the cage, and TODAY THEY PLAY IN
-   TURN FOREVER: idle, run, breath, slam (anz_show[] in src/anzu.c - a test of
-   the four together, which the encounter replaces). A clip that would not fit
-   is refused by read_file's $sp guard and its turn is skipped.
+   ALL FOUR ARE RESIDENT while the player is in the cage. A clip that would not
+   fit is refused by read_file's $sp guard: the lion then slides about in its
+   bind pose, but every clock still runs and the fight still works.
    The rates are what makes them fit: see CLIPS in tools/export_anzu.py. The
    breath and the slam were authored by tools/anim_anzu_breath.py and
    tools/anim_anzu_slam.py (tools/AUTHORING_AN_ANIMATION.txt).
@@ -63,7 +84,7 @@
    The chapter's fog (src/underworld.h) once per model, off the Manhattan
    distance to its middle - the measure the cage's own faces fog by, so the
    lion fogs into the room with the bars beside it. Not Lamashtu's unfogged
-   rule; revisit when the encounter decides how it is first seen.
+   rule: right across the cage it is lost in the red, and comes out of it.
 
    ---- MEMORY: ROOM-SCOPED -----------------------------------------------------
    anzus_load_model() from main.c's STATE_LOADING when the destination is the
@@ -77,11 +98,12 @@
        ANZSLAM.PVA    22 frames, PVA2, 10 fps                 58,092
        pose scratch   441 SVECTORs + projected points          7,056
        packets        2 x 434 POLY_FT3 + indices              30,380
-   MEASURED 29 Dec 2026 (headless Redux, in through Stairway's gate, twice, the
-   addresses identical both times): all four clips in, and the largest block
-   left under the stack margin is 36,913 bytes. With the run at all 23 frames
-   it was 7,812. EVERY BYTE OF CODE THE FIGHT ADDS COMES OUT OF THAT, so
-   re-measure as it grows; the next lever is a clip's rate, not the heap.
+   MEASURED 29 Dec 2026, with the fight built (headless Redux, force-booted):
+   all four clips in, and the largest block left under the stack margin is
+   ~19.5 KB. It was 36,913 before the fight. THE NEXT PART OF THE FIGHT, AND
+   THE DEATH, COME OUT OF THAT, so re-measure as they grow; the first lever is
+   a clip's rate, not the heap.
+
    ---- THE SKIN ---------------------------------------------------------------
    textures/anzu/anzu emergent.tim, 128x128 8bpp at x512 y0 (rocks' page),
    CLUT (672,500) - Ninurta's tablet top-right's page AND palette, which the
@@ -92,11 +114,77 @@
 
 #define ANZ_FLOOR_Y            0      /* the hay                               */
 
-/* Where it stands and which way it looks (4.12 unit vector). */
+/* The middle of the cage: what it circles. */
 #define ANZ_X               2400
 #define ANZ_Z               2400
-#define ANZ_FACE_X             0
-#define ANZ_FACE_Z         (-4096)     /* south, at the gate                    */
+
+/* Where the opening finds it: the far end, facing the gate, its tail clear of
+   the bars. */
+#define ANZ_START_X         2400
+#define ANZ_START_Z         3800
+#define ANZ_START_YAW       2048
+
+/* ---- Moving, in units and 4096ths of a turn a frame ------------------------------
+   24 is what the run clip's planted feet do (measured off the bake: 12 to 22 a
+   frame). The player walks at 12 and sprints at 20. The ring keeps the
+   half-length plus a little off the bars, so it can turn on the spot inside. */
+#define ANZ_RUN_SPEED         24      /* a lap in 8.3 s                        */
+#define ANZ_RUSH_SPEED        36      /* 1.5x                                  */
+#define ANZ_RING_RADIUS     1900
+#define ANZ_RING_PULL          8      /* 45 degrees of lean 512 off the ring   */
+#define ANZ_TURN_RUN          48
+#define ANZ_TURN_IDLE         48      /* half a turn in 0.7 s of the 1 s idle  */
+#define ANZ_TURN_RUSH        128
+#define ANZ_CIRCLE_MIN       120      /* 2 s                                   */
+#define ANZ_CIRCLE_MAX       240      /* 4 s                                   */
+#define ANZ_STOP_FRAMES       60      /* 1 s                                   */
+
+/* ---- Being hit by it ------------------------------------------------------------ */
+#define ANZ_TOUCH_DAMAGE      10
+#define ANZ_TOUCH_KNOCK      130      /* first frame's; ~4x that in all        */
+#define ANZ_TOUCH_AGAIN       60      /* before a touch can hurt again         */
+#define ANZ_GHOST_FRAMES      40      /* the push-out off, so a knock through
+                                         the body is not pushed back out       */
+#define ANZ_PLAYER_WALL      195      /* the room's own standoff off the bars.
+                                         Every knock is kept UNDER it, or one
+                                         frame could cross them                */
+#define ANZ_RUSH_DAMAGE       25
+#define ANZ_RUSH_KNOCK       150
+#define ANZ_RUSH_CLEAR        60      /* nose to bars where a rush ends        */
+#define ANZ_RUSH_MIN         400      /* no room for a shorter one: it slams   */
+#define ANZ_FIRE_FADE         12      /* the head's fire going out, a frame    */
+
+/* The wave. */
+#define ANZ_WAVE_DAMAGE       10
+#define ANZ_WAVE_KNOCK       150
+#define ANZ_WAVE_AHEAD       250      /* the front paws                        */
+#define ANZ_WAVE_START       150
+#define ANZ_WAVE_RADIUS     2400      /* half the 4800 cage                    */
+#define ANZ_WAVE_FRAMES       60      /* 1 s: twice a sprint                   */
+#define ANZ_WAVE_BAND        260
+#define ANZ_WAVE_HIT_BAND    200
+#define ANZ_WAVE_WALL_H      200
+#define ANZ_WAVE_SEGS         36
+
+/* The fireballs. */
+#define ANZ_FB_COUNT           6
+#define ANZ_FB_DAMAGE         20
+#define ANZ_FB_GAP            15      /* 0.25 s                                */
+#define ANZ_FB_STEP          273      /* 24 degrees: five of them are 120      */
+#define ANZ_FB_SPEED          45
+#define ANZ_FB_LIFE          150      /* the cage is 107 frames across         */
+#define ANZ_FB_MOUTH         110      /* ahead of the head's middle            */
+#define ANZ_FB_AIM_DROP       70      /* the Rabisu's: chest, not eye          */
+#define ANZ_FB_HIT_RADIUS    130
+#define ANZ_FB_CORE           55      /* the drawn ball: its hot middle ...    */
+#define ANZ_FB_EDGE          115      /* ... and its flames                    */
+
+#define ANZ_MAX_HEALTH        20
+#define ANZ_FLASH_FRAMES       8
+#define ANZ_BAR_FRAMES       120      /* the health bar, after a hit: every
+                                         boss's 2 s (RBS_BAR_TIMER_MAX)        */
+#define ANZ_BAR_CLEAR         60      /* above the top of the head             */
+#define ANZ_BAR_TOP            8      /* px: up close it stops here            */
 
 /* ---- Extents over EVERY frame of ALL FOUR clips (tools/export_anzu.py's union
    boxes, model frame, -Y up): x[-146,179] y[-380,206] z[-436,461]. The slam
@@ -147,8 +235,7 @@ typedef enum {
 /* Landmarks, as CLIP frames (blend frame f is clip frame (f - 2) / 3).
    BREATH: 0..4 drop into the crouch ONCE, then 5..14 loop for the wind-up. */
 #define ANZ_BREATH_HOLD        5
-/* SLAM: the front paws land here - damage, shake and sound. Nothing reads it
-   yet; the encounter will. */
+/* SLAM: the front paws land here - the wave and the thud. */
 #define ANZ_SLAM_HIT          17
 
 /* Startup: ONE deferred texmgr registration (the skin), header only. */
@@ -161,7 +248,8 @@ void anzus_load_model(void);
 /* Every other transition, and the title. Idempotent. */
 void anzus_free_model(void);
 
-/* The show back to its first clip and frame (reset_game). */
+/* Full health, no attack in the air, and posed for the opening (reset_game, and
+   the director on every arrival). */
 void anzu_reset(void);
 
 /* Part i's target as the camera sees it: centre, half-extents, and `front`, how
@@ -176,14 +264,25 @@ int  anzu_aim_part(int32_t fx, int32_t fz, int32_t rx, int32_t ry,
                    int32_t range, AnzuPart *out);
 /* The player's push-out, from apply_collision_reception. */
 void anzu_collide(int32_t *px, int32_t *pz, int32_t radius);
-/* EVERY weapon's hit lands here. >>> IT DOES NOTHING YET: there is no health
-   to take from. <<< The encounter gives it some. */
+/* EVERY weapon's hit lands here, in swing units (THE FIGHT, above). */
 void anzu_damage(int dmg);
 int  anzu_try_hit(void);         /* the crucifaxe; 1 if it landed            */
 
-/* The clip clock. Area-gated: a no-op outside the Bird Cage. */
+/* Clips, AI, attacks. Area-gated: a no-op outside the Bird Cage. */
 void anzu_update(void);
 /* Area-gated, and a no-op until the model has loaded. */
-void anzu_draw(RenderContext *ctx);
+void anzu_draw(RenderContext *ctx, const MATRIX *view);   /* leaves `view` loaded */
+
+/* ---- The director's API (src/anzu_boss.c) -------------------------------------- */
+int  anzu_model_loaded(void);
+void anzu_play_poise(void);      /* the crouch, held on a loop                */
+void anzu_play_rise(void);       /* ... and up out of it, once                */
+void anzu_play_slam(void);       /* once                                      */
+void anzu_play_idle(void);       /* on a loop                                 */
+int  anzu_clip_done(void);       /* the last once-only clip has played out    */
+int  anzu_slam_landed(void);     /* 1 from the slam's landing frame on        */
+void anzu_fight_begin(void);     /* it's yours: full health, start circling   */
+int  anzu_health(void);
+void anzu_remove(void);          /* gone, and everything it had in the air    */
 
 #endif

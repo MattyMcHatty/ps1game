@@ -906,9 +906,10 @@ typedef enum {
        weapons (SWING, AXEHIT, GR_SHOT, GR_RELOAD, Sharur's charge and
        FIREBALL), the menus (CURSOR, SELECT, BACK), HURT, DIE, the footsteps,
        PICKUP, DOOR, UNLOCK and SLAM are SND_RESIDENT and play under every
-       bank, so the bank itself starts EMPTY and the whole region is the
-       fight's. Tag the Anzu's clips SND_BANK_ANZU as they are added, and
-       re-run tools/spu_budget.py: free until it is the largest bank.
+       bank, so the bank holds only what the fight adds: DMNSPEAK (the
+       opening's two lines) and SLAM_ASAG (its paws landing). Tag any more
+       clips SND_BANK_ANZU as they are added, and re-run
+       tools/spu_budget.py: free until it is the largest bank.
 
        Selected in main.c's STATE_LOADING for STATE_BIRD_CAGE, before the
        chapter test it would otherwise match. The swap is read behind the

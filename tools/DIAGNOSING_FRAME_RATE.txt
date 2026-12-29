@@ -1293,3 +1293,39 @@ THE THIRD PASS, the cage mesh (src/bird_cage.c), measured at the gate:
   will want. Measured guess from the Anzu: ~20 hblanks. Ask before spending
   it. The sky ring (~38) is shared by every Chapter 4 room and was tuned in
   Oct 2026 (36 from 53-55); leave it unless a room needs it.
+
+THE FOURTH PASS, the fight itself (Dec 2026). The user: "can drop to 30fps
+during any of the attacks depending on the position of the camera". Measured
+per AI state from random spots in the cage, always looking at the Anzu (W = all
+the CPU work of a frame; means, then the worst frame seen):
+
+                    sky  mesh  body  fire  wave   W worst   slow frames
+    before           38   117  20-51  0-43  0-45    277      up to 46 of 118
+    after            20    62   7-36  0-33  0-22    174      0
+
+  So no attack was the cause: sky + mesh took ~155 of 262 before one began, and
+  any effect on top went over. NO MEMORY SPENT, and no picture changed: eight
+  frozen views shot before and after, four identical to the pixel, the rest
+  only rounding on the Anzu's edges and in the fire's gradient.
+
+  1. THE MESH (bird_cage.c). A drawn poly cost ~1000 cycles. Every prim is
+     128,128,128 and textured, so: a 257-entry fog-to-colour table, the
+     per-prim answers in an 8-byte record beside the key, points stored by the
+     GTE straight into the packet, words not bytes, and the GTE's FLAG register
+     for the edge/depth guards instead of twelve compares. This beat the 77 KB
+     of prebuilt packets proposed above; do this first in another room.
+  2. THE SKY RING (underworld_sky.c), so EVERY Chapter 4 ring room gains ~18. A
+     face is an upright rectangle: a grid column is five points in two RTPTs,
+     shared by the cells either side, and outcodes replace each cell's box.
+     The Chamber of Destiny's dome still takes the old path.
+  3. THE POSE IN THE BODY'S OWN SPACE (anzu.c), turned by the GTE matrix. In
+     world space it was rebuilt every frame the Anzu ran.
+  4. THE WAVE: one RTPT a spoke, shared, and only the bars it has reached
+     tested. THE FIRE: a table for isin/icos, one OT node per tongue.
+
+  The GPU was estimated too, by walking the finished OT with DuckStation's own
+  fill rule: worst 189 of 262, a rush seen from close by. Not the limit.
+
+  A TRAP: the instrumented build is ~9 KB bigger, and the heap here is so tight
+  that the slam clip was refused and the Anzu drew its bind pose. Print
+  clips[].count before believing a wrong pose.

@@ -325,6 +325,136 @@ static void draw_face(RenderContext *ctx, uint8_t *p, uint8_t *buf_end,
     }
 }
 
+/* ---- THE RING'S OWN DRAW --------------------------------------------------------
+   draw_face's picture, exactly, for a third of its time (tools/DIAGNOSING_FRAME_
+   RATE.txt STEP 3J, third fix: 38 hblanks of the Bird Cage's 262 went on this). A
+   ring face is an upright rectangle with straight UVs, so a grid COLUMN has one
+   x and one z: five points, two RTPTs, and each column is shared by the cells
+   either side of it. Each point gets an outcode; a cell is off screen when its
+   four share a side. A face that is not such a rectangle (the dome's) still goes
+   through draw_face. */
+#define SKC_SIDES  15           /* left, right, above, below                 */
+#define SKC_BAD    16           /* behind, or past the GTE's +-1023          */
+#define SKC_WIDE   32           /* far enough out for the size limit to bite */
+
+static int face_is_upright(const uint8_t *p) {
+    const uint16_t *vi = (const uint16_t *)(p + 4);
+    const uint8_t  *uv = p + 20;
+    const SVECTOR  *a = &sky_smd->p_verts[vi[0]], *b = &sky_smd->p_verts[vi[1]];
+    const SVECTOR  *c = &sky_smd->p_verts[vi[2]], *d = &sky_smd->p_verts[vi[3]];
+    return a->vx == c->vx && a->vz == c->vz && b->vx == d->vx && b->vz == d->vz &&
+           a->vy == b->vy && c->vy == d->vy &&
+           uv[0] == uv[4] && uv[2] == uv[6] && uv[1] == uv[3] && uv[5] == uv[7];
+}
+
+static inline int sky_code(uint32_t xy, int32_t sz) {
+    int32_t x = (int16_t)xy, y = (int32_t)xy >> 16;
+    int c = 0;
+    if (sz <= UW_SKY_NEAR) return SKC_BAD;
+    if ((uint32_t)x < SCREEN_XRES && (uint32_t)y < SCREEN_YRES) return 0;
+    if (x <= -1023 || x >= 1023 || y <= -1023 || y >= 1023) return SKC_BAD;
+    if (x < 0) c = 1; else if (x >= SCREEN_XRES) c = 2;
+    if (y < 0) c |= 4; else if (y >= SCREEN_YRES) c |= 8;
+    if (x < -300 || x > 620 || y < -130 || y > 370) c |= SKC_WIDE;
+    return c;
+}
+
+static void draw_upright_face(RenderContext *ctx, const uint8_t *p, uint8_t *buf_end,
+                              int32_t cx, int32_t cy, int32_t cz) {
+    const uint16_t *vi = (const uint16_t *)(p + 4);
+    const uint8_t  *uv = p + 20;
+    const SVECTOR  *a = &sky_smd->p_verts[vi[0]], *b = &sky_smd->p_verts[vi[1]];
+    int32_t  y0 = a->vy + cy, y1 = sky_smd->p_verts[vi[2]].vy + cy;
+    int32_t  xl = a->vx + cx, zl = a->vz + cz, xd = b->vx - a->vx, zd = b->vz - a->vz;
+    SVECTOR  w[6];
+    uint32_t xy[2][6];
+    int32_t  sz[6];
+    uint8_t  code[2][6];
+    uint32_t v[UW_SKY_ROW];
+    int s, t, all, any;
+
+    /* The corners: all behind, or all in front and off one side - gone. */
+    w[0].vx = w[2].vx = (int16_t)xl;        w[0].vz = w[2].vz = (int16_t)zl;
+    w[1].vx = w[3].vx = (int16_t)(xl + xd); w[1].vz = w[3].vz = (int16_t)(zl + zd);
+    w[0].vy = w[1].vy = (int16_t)y0;        w[2].vy = w[3].vy = (int16_t)y1;
+    gte_ldv3c(w);
+    gte_rtpt();
+    gte_stsxy3c(xy[0]);
+    gte_stsz3c(sz);
+    gte_ldv0(&w[3]);
+    gte_rtps();
+    gte_stsxy(&xy[0][3]);
+    gte_stsz(&sz[3]);
+    all = SKC_SIDES;
+    for (t = s = 0; t < 4; t++) {
+        int32_t x = (int16_t)xy[0][t], y = (int32_t)xy[0][t] >> 16;
+        if (sz[t] <= UW_SKY_NEAR) { s++; continue; }
+        all &= (x < 0 ? 1 : x >= SCREEN_XRES ? 2 : 0) | (y < 0 ? 4 : y >= SCREEN_YRES ? 8 : 0);
+    }
+    if (s == 4 || (s == 0 && all)) return;
+
+    for (t = 0; t <= UW_SKY_SUB; t++) {
+        w[t].vy = (int16_t)(y0 + (((y1 - y0) * t) >> UW_SKY_SHIFT));
+        v[t]    = (uint32_t)(uint8_t)(uv[1] + ((((int32_t)uv[5] - uv[1]) * t) >> UW_SKY_SHIFT)) << 8;
+    }
+    w[UW_SKY_SUB + 1].vy = 0;
+
+    uint32_t *ot  = &ctx->buffers[ctx->active_buffer].ot[UW_SKY_OT];
+    uint32_t *q   = (uint32_t *)ctx->next_packet;
+    uint32_t *qe  = (uint32_t *)(buf_end - sizeof(POLY_FT4));
+    uint32_t  rgb = (*(const uint32_t *)(p + 16) & 0x00FFFFFF) | (0x2Cu << 24);
+    uint32_t  cl  = (uint32_t)sky_clut << 16, tp = (uint32_t)sky_tpage << 16;
+    uint32_t  ul = 0;
+    for (s = 0; s <= UW_SKY_SUB; s++) {
+        uint32_t *cur = xy[s & 1], *was = xy[(s & 1) ^ 1];
+        uint8_t  *cc  = code[s & 1], *wc = code[(s & 1) ^ 1];
+        int16_t   wx  = (int16_t)(xl + ((xd * s) >> UW_SKY_SHIFT));
+        int16_t   wz  = (int16_t)(zl + ((zd * s) >> UW_SKY_SHIFT));
+        uint32_t  u   = (uint8_t)(uv[0] + ((((int32_t)uv[2] - uv[0]) * s) >> UW_SKY_SHIFT));
+        for (t = 0; t < UW_SKY_SUB + 2; t++) { w[t].vx = wx; w[t].vz = wz; }
+        gte_ldv3c(w);
+        gte_rtpt();
+        gte_stsxy3c(cur);
+        gte_stsz3c(sz);
+        gte_ldv3c(w + 3);
+        gte_rtpt();
+        gte_stsxy3c(cur + 3);
+        gte_stsz3c(sz + 3);
+        for (t = 0; t <= UW_SKY_SUB; t++) cc[t] = (uint8_t)sky_code(cur[t], sz[t]);
+
+        if (s > 0) for (t = 0; t < UW_SKY_SUB; t++) {
+            all = wc[t] & cc[t] & wc[t + 1] & cc[t + 1];
+            any = wc[t] | cc[t] | wc[t + 1] | cc[t + 1];
+            if ((all & SKC_SIDES) || (any & SKC_BAD)) continue;
+            if (any & SKC_WIDE) {
+                uint32_t e[4] = { was[t], cur[t], was[t + 1], cur[t + 1] };
+                int32_t x0 = 2000, x1 = -2000, yy0 = 2000, yy1 = -2000;
+                int k;
+                for (k = 0; k < 4; k++) {
+                    int32_t x = (int16_t)e[k], y = (int32_t)e[k] >> 16;
+                    if (x < x0)  x0  = x;
+                    if (x > x1)  x1  = x;
+                    if (y < yy0) yy0 = y;
+                    if (y > yy1) yy1 = y;
+                }
+                if (x1 - x0 > 1023 || yy1 - yy0 > 511) continue;
+            }
+            if (q > qe) break;
+            uint32_t link = *ot;
+            q[0] = (9u << 24) | (link & 0x00FFFFFF);
+            q[1] = rgb;
+            q[2] = was[t];     q[3] = ul | v[t] | cl;
+            q[4] = cur[t];     q[5] = u  | v[t] | tp;
+            q[6] = was[t + 1]; q[7] = ul | v[t + 1];
+            q[8] = cur[t + 1]; q[9] = u  | v[t + 1];
+            *ot = (link & 0xFF000000) | ((uint32_t)q & 0x00FFFFFF);
+            q += 10;
+        }
+        ul = u;
+    }
+    ctx->next_packet = (uint8_t *)q;
+}
+
 void underworld_sky_draw(RenderContext *ctx, int32_t cx, int32_t cy, int32_t cz) {
     if (!sky_smd) return;
     uint8_t *buf_end = ctx->buffers[ctx->active_buffer].buffer + BUFFER_LENGTH;
@@ -342,7 +472,10 @@ void underworld_sky_draw(RenderContext *ctx, int32_t cx, int32_t cy, int32_t cz)
         SMD_PRI_TYPE *pt = (SMD_PRI_TYPE *)p;
         /* Quads, and since the Chamber of Destiny's dome triangles too: its
            crown is twelve of them (the ring has none). */
-        draw_face(ctx, p, buf_end, cx, cy, cz, pt->type >= 2);
+        if (sky_model == UW_SKY_RING && pt->type >= 2 && face_is_upright(p))
+            draw_upright_face(ctx, p, buf_end, cx, cy, cz);
+        else
+            draw_face(ctx, p, buf_end, cx, cy, cz, pt->type >= 2);
         p += pt->len;
     }
 }

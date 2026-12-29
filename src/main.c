@@ -141,6 +141,7 @@
 #include "stairway_to_heaven.h" /* ...and the stairs behind Heavens Gate's gate */
 #include "bird_cage.h"         /* ...and the Anzu's arena behind its anzu gate */
 #include "anzu.h"              /* ...and the Anzu Emergent in it */
+#include "anzu_boss.h"         /* ...and its opening scene */
 #include "anzu_gate_menu.h"    /* ...and that gate's "no turning back" prompt */
 #include "lightning_tablet.h" /* ...and the tablet standing against its north wall */
 #include "destiny_tablet.h"   /* ...and the tablet inside Destinys Cabin */
@@ -392,7 +393,7 @@ void reset_game(RenderContext *ctx) {
     adapa_death_reset();   /* ...and any half-played death of his             */
     gula_reset();          /* ...and Gula, the Kennels' one-off, and her howl  */
     lamashtu_reset();      /* ...and Lamashtu's health and clip                */
-    anzu_reset();          /* ...and the Anzu Emergent's clip                  */
+    anzu_boss_reset();     /* ...and the Anzu Emergent, and its opening        */
     lamashtu_boss_reset(); /* ...and any half-played encounter of hers         */
     seal_reset();          /* ...and the Seal she leaves behind, and its scene */
     descent_to_hell_reset();/* ...and the fall it ends in, and the tube's RAM */
@@ -865,6 +866,15 @@ static void update_current_area(GameState area) {
         lamashtu_boss_update();
         lamashtu_update();
         bars_update();
+        player_status_update();
+        update_particles();
+        return;
+    }
+    /* ...and THE ANZU's opening (src/anzu_boss.h), on Lamashtu's terms: its
+       fight is free play and does not come through here. */
+    if (area == STATE_BIRD_CAGE && anzu_boss_cutscene()) {
+        anzu_boss_update();
+        anzu_update();
         player_status_update();
         update_particles();
         return;
@@ -4097,11 +4107,12 @@ static void update_current_area(GameState area) {
         /* THE BIRD CAGE - Chapter 4's fifteenth room, the Anzu's arena behind
            Stairway to Heaven's anzu gate (src/bird_cage.c): the shared wall
            routine and ONE floor zone, the hay. NO DOORS: the anzu gate is a
-           way in only ("no turning back"). No lava, no props, and - until
-           the fight is built - no enemies: only the ANZU EMERGENT, playing
-           its four clips in turn in the middle, solid (src/anzu.h). */
+           way in only ("no turning back"). No lava, no props. THE ANZU
+           EMERGENT's fight (src/anzu.h), the director before the body as
+           Lamashtu's; its opening runs through its own branch further up. */
         apply_collision_reception();
         apply_height();
+        anzu_boss_update();
         anzu_update();
         item_pickups_update();
     } else if (area == STATE_ROOM_OF_TORSOS) {
@@ -7785,14 +7796,10 @@ int main(int argc, const char **argv) {
                cutscene that started its own wind in the chain above.
                THE CHAMBER OF DESTINY plays its own track instead
                (CDAUDIO_DESTINY_TRACK, src/cdaudio.h). */
-            /* THE BIRD CAGE plays THE BOSSES' TRACK - the one the Rabisu's,
-               Asag's and Lamashtu's fights all play (CDAUDIO_COURTYARD_TRACK,
-               src/cdaudio.h) - from its first frame. The user's brief, Dec
-               2026. (The other three arenas are silent until their
-               encounter starts it; when the Anzu's encounter is built, decide
-               whether its start moves there - tools/ADDING_A_BOSS_ENCOUNTER.txt.) */
+            /* THE BIRD CAGE: silent until the Anzu's opening starts the bosses'
+               track (src/anzu_boss.c), the other three arenas' rule. */
             if (pending_area == STATE_BIRD_CAGE)
-                cdaudio_play(CDAUDIO_COURTYARD_TRACK, 1);
+                cdaudio_stop();
             else if (pending_area == STATE_CHAMBER_OF_DESTINY)
                 cdaudio_play(CDAUDIO_DESTINY_TRACK, 1);
             else if (area_is_underworld(pending_area) &&
@@ -8260,6 +8267,9 @@ int main(int argc, const char **argv) {
                                /* ...and Lamashtu's opening and death. */
                                (area == STATE_LAMASHTU_ARENA &&
                                 lamashtu_boss_cutscene()) ||
+                               /* ...and the Anzu's opening. */
+                               (area == STATE_BIRD_CAGE &&
+                                anzu_boss_cutscene()) ||
                                /* ...and the Seal's scene. */
                                (area == STATE_SEAL && seal_cutscene()) ||
                                /* ...and Descent to Hell, which is nothing

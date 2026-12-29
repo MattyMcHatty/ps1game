@@ -9,8 +9,8 @@
      A menu pops up, like the save menu (dimmed backdrop over the frozen room,
      bordered panel). The question FADES IN SLOWLY:
 
-         "From here on out there will be no turning back.
-          Are you sure you want to enter?"
+         "FROM HERE ON OUT THERE WILL BE NO TURNING BACK.
+          ARE YOU SURE YOU WANT TO ENTER?"
 
      then the options YES and NO, NO highlighted first. NO returns to the room
      (the player stays in Stairway to Heaven); YES goes through the gate.

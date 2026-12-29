@@ -1,0 +1,72 @@
+THE ANZU FIGHT, PART ONE: THE ANZU EMERGENT - CHECKLIST (29 Dec 2026)
+====================================================================
+Body: src/anzu.c/.h. Director: src/anzu_boss.c/.h. Arena: src/bird_cage.c.
+
+OPENING
+  [x] Camera pans from the gate to the far end, looking down at the Anzu
+  [x] It waits there in the poise (crouch) hold
+  [x] The music starts as the camera arrives, not on room entry
+  [x] Rises: the poise clip played backwards
+  [x] Slam clip, with a thud and a camera jolt
+  [x] Idle on a loop
+  [x] Two lines of text, SFX_DMNSPEAK on each
+  [x] Camera returns to the player; the fight starts
+  [x] No HUD, menu or control during it
+
+MOVEMENT
+  [x] Runs a circle round the edge, counter-clockwise seen from above
+  [x] Stops every 2-4 s, idles 1 s (turning to the player), then attacks
+  [x] Running into the player: 10 HP, knocked toward the centre
+
+ATTACKS
+  [x] RUSH: 1.5x speed, aimed once, straight on to the wall; 25 HP
+  [x] RUSH: fire round the head, 0 to full by half way
+  [x] SLAM WAVE: ring on the landing frame, half the arena, pushes back; 10 HP
+  [x] FIREBALLS: poise, six at 0.25 s over a 120 degree arc; 20 HP; die on
+      the player or a wall
+
+DAMAGE
+  [x] 20 HP; 1 from the axe, gun and lantern; Sharur 2 a swing, 4 a blade
+  [x] At 0 HP it is removed (death sequence: later)
+
+BUILD AND VERIFY
+  [x] SPU budget re-run with the bank's two clips
+  [x] Compiles clean; disc built
+  [x] Headless run: opening completes, every attack fires, the damage is
+      right, nobody leaves the cage, kill removes it, no exceptions
+  [x] Heap re-measured with the fight's code in
+  [x] Clean disc rebuilt with no instrumentation left in it
+
+MEASURED (29 Dec 2026, headless PCSX-Redux, force-booted, scripted player)
+  Damage seen: rush 25, wave 10, fireball 20, running into it 10. No wave hit
+  at 3800 units. 0 exceptions. Player never nearer the bars than 195; the body
+  never nearer than 15 (it went 205 THROUGH them before the big turns were
+  sent by way of the middle - circle_tick).
+  Two-vblank frames, test hook included: circling ~5%, fireballs ~1%, rush ~40%
+  (99% while the fire was built from world quads). Never three.
+  Heap: ~19.5 KB largest free block with the model and four clips in.
+  NOT TESTED BY HAND: the feel of the dodges, the sounds, Sharur itself in the
+  room (its 2 and 4 were applied straight to anzu_damage).
+
+DECIDED ALONG THE WAY - each is one constant or one line
+  - "2x / 4x weak to Sharur" is what Sharur already does to everything (2 a
+    swing, 4 a blade): no extra multiplier. Ten swings or five blades.
+  - The fireball arc is laid so one of its middle two goes AT the player:
+    centred, its 24 degree gaps passed both sides of anyone standing still.
+  - Never the same attack twice running. No room to rush = it slams.
+  - "Half the arena" = a wave radius of 2400, half the 4800 across.
+  - The music plays on after the kill.
+
+NEXT
+  [ ] The death sequence (ABS_FIGHT in src/anzu_boss.c)
+  [ ] What follows: the cage has no way out once it is dead
+
+ADJUSTMENTS (the user's second pass, Dec 2026)
+[x] Opening: a dark strip behind the two lines, the Wingscape tablet's
+[x] Opening: the second line comes with a slam
+[x] The fight opens with a rush, then the ring (anzu_fight_begin)
+[x] It no longer runs for the middle of the cage from inside the ring
+[x] The anzu gate's prompt in capitals; the small font had no "?" (door.c)
+[x] The lag: worst frame 277 -> 174 of 262 (DIAGNOSING_FRAME_RATE.txt STEP 3J)
+[x] A health bar over the head for 2 s after each hit (draw_bar)
+[ ] Played by hand; the meter read in DuckStation

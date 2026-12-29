@@ -27,7 +27,7 @@ static int door_circle_prev = 1;
 /* -----------------------------------------------------------------------
  * 5x7 pixel font — same bitmask format as the old HUD font.
  * Index 0-9: digits, 10-35: A-Z, 36: space, 37: !, 38-63: a-z,
- * 64: -, 65: :, 66: ., 67: ', 68: @
+ * 64: -, 65: :, 66: ., 67: ', 68: @, 69: &, 70: ?
  * ----------------------------------------------------------------------- */
 static const uint8_t door_glyphs[][7] = {
     {0x1F,0x11,0x11,0x11,0x11,0x11,0x1F}, /* 0 */
@@ -101,6 +101,7 @@ static const uint8_t door_glyphs[][7] = {
     {0x0E,0x11,0x0D,0x15,0x0D,0x01,0x0E}, /* @ */
     {0x06,0x09,0x05,0x02,0x15,0x09,0x16}, /* & (the Destiny Tablet's
                                               "DEFIED & STOLE") */
+    {0x0E,0x11,0x10,0x08,0x04,0x00,0x04}, /* ? (the anzu gate's prompt) */
 };
 
 static int char_to_glyph(char c) {
@@ -115,6 +116,7 @@ static int char_to_glyph(char c) {
     if (c == '\'') return 67;
     if (c == '@')  return 68;
     if (c == '&')  return 69;
+    if (c == '?')  return 70;
     return 36;
 }
 

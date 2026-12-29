@@ -256,7 +256,8 @@ static const uint16_t sfx_bank[SFX_COUNT] = {   /* eleven banks: 16 bits */
        main.c loads the boss model, and main.c sequences the two deliberately,
        so the door's peak is still the 108,544-byte model read and not the sum. */
     [SFX_DMNSPEAK]   = SND_BANK_BOSS | SND_BANK_ASAG |
-                       SND_BANK_LAMASHTU,   /* ...and Lamashtu's opening */
+                       SND_BANK_LAMASHTU |  /* ...and Lamashtu's opening */
+                       SND_BANK_ANZU,       /* ...and the Anzu's          */
     [SFX_RBS_SWING]  = SND_RESIDENT,   /* aliases a resident, so: resident      */
     [SFX_NINURTA]    = SND_BANK_INTRO, /* title screen only; see sound.h        */
     [SFX_CURSOR]     = SND_RESIDENT,   /* the menus open under every bank there */
@@ -372,7 +373,8 @@ static const uint16_t sfx_bank[SFX_COUNT] = {   /* eleven banks: 16 bits */
        190,336 still sets `spare` at 46,896. ~32 KB left before this bank takes
        over as the largest and starts costing real headroom. */
     [SFX_VOMIT]      = SND_BANK_ASAG,
-    [SFX_SLAM_ASAG]  = SND_BANK_ASAG,
+    [SFX_SLAM_ASAG]  = SND_BANK_ASAG |
+                       SND_BANK_ANZU,   /* the Anzu's front paws landing */
     /* ...and UNDERWORLD for the GOLEM's beam (src/golem.c), which is Asag's
        laser by design. Free: the Underworld bank is the smallest in the region
        and stays well under the largest, so `spare` does not move (run

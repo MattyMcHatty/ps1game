@@ -54,9 +54,9 @@ extern volatile size_t  pad_buff_len[2];
 #define CURSOR_NO  1
 
 static const char *const question[3] = {
-    "From here on out there will be",
-    "no turning back.",
-    "Are you sure you want to enter?",
+    "FROM HERE ON OUT THERE WILL BE",
+    "NO TURNING BACK.",
+    "ARE YOU SURE YOU WANT TO ENTER?",
 };
 
 static int agm_timer;

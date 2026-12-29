@@ -25,15 +25,14 @@
    (bird_cage_spawn_gate, the init's spawn and where a debug jump lands).
 
    THE MUSIC is the bosses' (CDAUDIO_COURTYARD_TRACK, the Rabisu's, Asag's
-   and Lamashtu's), from the first frame for now - main.c's Chapter 4 block.
+   and Lamashtu's). The room loads SILENT; the Anzu's opening starts it.
 
-   THE SOUND BANK is its own, SND_BANK_ANZU (src/sound.h): empty, since
-   everything the player makes a noise with is resident. The fight's clips go
-   in it.
+   THE SOUND BANK is its own, SND_BANK_ANZU (src/sound.h): only the
+   fight's clips, since everything the player makes a noise with is resident.
 
    Textures: four, one owned - see bird_cage.c. Chapter rules (the fog, the
-   sky): src/underworld.h. THE BOSS: the Anzu Emergent stands in the middle
-   looping its idle (src/anzu.h); the fight itself is not built yet. */
+   sky): src/underworld.h. THE BOSS: the Anzu Emergent, src/anzu.h (the body
+   and its fight) and src/anzu_boss.h (the opening). */
 
 void bird_cage_load_assets(void);     /* startup: one registration + TIM_SLOTs */
 void bird_cage_load_geometry(void);   /* ROOM ENTRY: mesh + the sky            */
