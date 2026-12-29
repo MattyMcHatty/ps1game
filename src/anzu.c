@@ -14,6 +14,8 @@
 #include "title.h"         /* STATE_BIRD_CAGE, current_area */
 #include "underworld.h"    /* the chapter's fog */
 #include "underworld_sky.h"/* UW_SKY_OT */
+#include "crucifaxe.h"     /* SWING_RANGE, melee_damage */
+#include "weapon.h"        /* weapon_aim_in_box */
 #include "anzu.h"
 
 /* ANZU EMERGENT - see anzu.h. The model half of src/lamashtu.c, cut down to a
@@ -340,6 +342,141 @@ static SVECTOR *body_verts(void) {
         d[v].pad = 0;
     }
     return pose_buf;
+}
+
+/* ---- The body (anzu.h) ------------------------------------------------------- */
+#include "anzu_hit_parts.h"
+static const int16_t part_radius[ANZ_SOLID_PARTS] = ANZ_PART_RADII;
+
+int anzu_part(int i, AnzuPart *p) {
+    if (!anz_here()) return 0;
+    const SVECTOR *v = body_verts();
+    int32_t sn = isin(cam_rot), cs = icos(cam_rot);
+    int32_t r0 = 0x7FFFFFFF, r1 = -0x7FFFFFFF, d0 = r0, d1 = r1, y0 = r0, y1 = r1;
+    for (int k = anz_part_first[i]; k < anz_part_first[i + 1]; k++) {
+        const SVECTOR *q = &v[anz_part_vert[k]];
+        int32_t dx = q->vx - ANZ_X, dz = q->vz - ANZ_Z, y = q->vy;
+        int32_t r = dx * cs - dz * sn, d = dx * sn + dz * cs;    /* across, along */
+        if (r < r0) r0 = r;
+        if (r > r1) r1 = r;
+        if (d < d0) d0 = d;
+        if (d > d1) d1 = d;
+        if (y < y0) y0 = y;
+        if (y > y1) y1 = y;
+    }
+    r0 >>= 12; r1 >>= 12; d0 >>= 12; d1 >>= 12;
+    int32_t r = (r0 + r1) / 2, d = (d0 + d1) / 2;
+    p->x     = ANZ_X + ((r * cs + d * sn) >> 12);
+    p->z     = ANZ_Z + ((d * cs - r * sn) >> 12);
+    p->cy    = (y0 + y1) / 2;
+    p->hw    = ((r1 - r0) * (128 - ANZ_HIT_INSET)) >> 8;
+    p->hh    = ((y1 - y0) * (128 - ANZ_HIT_INSET)) >> 8;
+    p->front = (d1 - d0) / 2;
+    return 1;
+}
+
+int anzu_aim_part(int32_t fx, int32_t fz, int32_t rx, int32_t ry,
+                  int32_t range, AnzuPart *out) {
+    int32_t best = 0x7FFFFFFF;
+    for (int i = 0; i < ANZ_PARTS; i++) {
+        AnzuPart p;
+        int32_t depth;
+        if (!anzu_part(i, &p)) return 0;
+        if (!weapon_aim_in_box(p.x, p.cy, p.z, p.hw, p.hh, fx, fz, rx, ry,
+                               range, &depth) || depth >= best) continue;
+        best = depth;
+        /* To the near side ALONG THE LINE FROM THE EYE, the rectangle shrunk to
+           match, so it covers the same pixels there and the caller's own test of
+           it agrees with this one. Never past halfway to the camera. */
+        int32_t keep = depth - (p.front < depth / 2 ? p.front : depth / 2);
+        p.x  = cam_x + ((p.x  - cam_x) * keep) / depth;
+        p.cy = cam_y + ((p.cy - cam_y) * keep) / depth;
+        p.z  = cam_z + ((p.z  - cam_z) * keep) / depth;
+        p.hw = (p.hw * keep) / depth;
+        p.hh = (p.hh * keep) / depth;
+        *out = p;
+    }
+    return best != 0x7FFFFFFF;
+}
+
+static int32_t anz_isqrt(int32_t n) {
+    int32_t r = 0, b = 1 << 30;
+    while (b > n) b >>= 2;
+    while (b) {
+        if (n >= r + b) { n -= r + b; r = (r >> 1) + b; } else r >>= 1;
+        b >>= 2;
+    }
+    return r;
+}
+
+/* Each part's middle on the ground and its height, once per pose. */
+static int16_t part_key = -3;
+static int32_t part_x[ANZ_SOLID_PARTS], part_z[ANZ_SOLID_PARTS],
+               part_y0[ANZ_SOLID_PARTS], part_y1[ANZ_SOLID_PARTS];
+static void part_centres(void) {
+    const SVECTOR *v = body_verts();
+    if (part_key == pose_key) return;
+    part_key = pose_key;
+    for (int i = 0; i < ANZ_SOLID_PARTS; i++) {
+        int32_t x0 = 32767, x1 = -32768, z0 = x0, z1 = x1, y0 = x0, y1 = x1;
+        for (int k = anz_part_first[i]; k < anz_part_first[i + 1]; k++) {
+            const SVECTOR *q = &v[anz_part_vert[k]];
+            if (q->vx < x0) x0 = q->vx;
+            if (q->vx > x1) x1 = q->vx;
+            if (q->vy < y0) y0 = q->vy;
+            if (q->vy > y1) y1 = q->vy;
+            if (q->vz < z0) z0 = q->vz;
+            if (q->vz > z1) z1 = q->vz;
+        }
+        part_x[i]  = (x0 + x1) / 2;
+        part_z[i]  = (z0 + z1) / 2;
+        part_y0[i] = y0;
+        part_y1[i] = y1;
+    }
+}
+
+/* rabisus_collide's radial push, once per part and twice over, since leaving one
+   circle can enter the next. No height gate: nothing here can be walked under. */
+void anzu_collide(int32_t *px, int32_t *pz, int32_t radius) {
+    if (!anz_here()) return;
+    int32_t ax = *px - ANZ_X, az = *pz - ANZ_Z;
+    if (ax > 700 || ax < -700 || az > 700 || az < -700) return;
+    part_centres();
+    for (int n = 0; n < 2 * ANZ_SOLID_PARTS; n++) {
+        int i = n % ANZ_SOLID_PARTS;
+        int32_t need = part_radius[i] + radius + ANZ_PUSH_MARGIN;
+        int32_t dx = *px - part_x[i], dz = *pz - part_z[i];
+        if (dx >= need || -dx >= need || dz >= need || -dz >= need) continue;
+        int32_t d = anz_isqrt(dx * dx + dz * dz);
+        if (d >= need) continue;
+        if (d == 0) { *px = part_x[i] + need; continue; }
+        *px = part_x[i] + (dx * need) / d;
+        *pz = part_z[i] + (dz * need) / d;
+    }
+}
+
+void anzu_damage(int dmg) {
+    (void)dmg;      /* no health yet (anzu.h) */
+}
+
+/* The axe: the gap to a part's SURFACE, the same circles the push uses
+   (tools/ADDING_A_3D_ENEMY.txt STEP 7). */
+int anzu_try_hit(void) {
+    if (!anz_here()) return 0;
+    part_centres();
+    for (int i = 0; i < ANZ_PARTS; i++) {
+        int32_t dx = part_x[i] - cam_x, dz = part_z[i] - cam_z;
+        if (dx > 700 || dx < -700 || dz > 700 || dz < -700) continue;
+        int32_t gh = anz_isqrt(dx * dx + dz * dz) - part_radius[i], gv = 0;
+        if (gh < 0) gh = 0;
+        if (cam_y < part_y0[i]) gv = part_y0[i] - cam_y;
+        if (cam_y > part_y1[i]) gv = cam_y - part_y1[i];
+        if (gh + gv >= SWING_RANGE) continue;
+        if (dx * isin(cam_rot) + dz * icos(cam_rot) <= 0) continue;
+        anzu_damage(melee_damage);
+        return 1;
+    }
+    return 0;
 }
 
 /* ---- The draw: src/lamashtu.c's prim loop on the world-space pose, with the

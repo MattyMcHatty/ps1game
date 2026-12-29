@@ -4099,7 +4099,7 @@ static void update_current_area(GameState area) {
            routine and ONE floor zone, the hay. NO DOORS: the anzu gate is a
            way in only ("no turning back"). No lava, no props, and - until
            the fight is built - no enemies: only the ANZU EMERGENT, playing
-           its four clips in turn in the middle (src/anzu.h). Not solid yet. */
+           its four clips in turn in the middle, solid (src/anzu.h). */
         apply_collision_reception();
         apply_height();
         anzu_update();

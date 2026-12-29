@@ -33,6 +33,7 @@
 #include "gula.h"
 #include "lms_creep.h"   /* Lamashtu's Creeps burn; the crib's do not */
 #include "lamashtu.h"
+#include "anzu.h"
 #include "vampire.h"
 #include "particles.h"   /* spawn_blood_burst, for the vampire */
 #include "damage.h"
@@ -474,6 +475,13 @@ static void hell_burn_tick(void) {
         if (lamashtu_anus_target(&lx, &ly, &lz, &lw, &lh) &&
             HIT(lx, ly, lz, lw, lh))
             lamashtu_damage(HELL_TICK_DAMAGE);
+    }
+    /* THE ANZU: one part of it, so one tick a second however much is lit. */
+    {
+        AnzuPart ap;
+        if (anzu_aim_part(fx, fz, HELL_AIM_RADIUS, HELL_AIM_RADIUS, HELL_RANGE, &ap) &&
+            HIT(ap.x, ap.cy, ap.z, ap.hw, ap.hh))
+            anzu_damage(HELL_TICK_DAMAGE);
     }
     if (adapa_burnable()) {
         int32_t ax, ay, az;

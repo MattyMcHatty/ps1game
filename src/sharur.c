@@ -39,6 +39,7 @@
 #include "asag_arena.h"
 #include "gula.h"
 #include "lamashtu.h"
+#include "anzu.h"
 #include "adapa.h"
 #include "vampire.h"
 #include "crate.h"
@@ -237,7 +238,8 @@ static Blade blade;
 #define BOSS_GULA      (1u << 2)
 #define BOSS_LAMASHTU  (1u << 3)
 #define BOSS_ADAPA     (1u << 4)
-#define BOSS_BOIL0     5            /* + boil index                              */
+#define BOSS_ANZU      (1u << 5)
+#define BOSS_BOIL0     6            /* + boil index                              */
 _Static_assert(BOSS_BOIL0 + ASAG_BOIL_COUNT <= 32, "boss bits");
 _Static_assert(MAX_DEMON_DOGS <= 32 && MAX_ZOMBIES <= 32 && MAX_SPIDERS <= 32 &&
                MAX_CRAWLERS <= 32 && MAX_TENTACLES <= 32 && MAX_RAFFLESIAS <= 32 &&
@@ -767,6 +769,14 @@ static void sharur_blade_hits(void) {
             blade.hit_boss |= BOSS_LAMASHTU;
             lamashtu_damage(BLADE_DMG);
         }
+    }
+    /* THE ANZU: any of its parts, once a blade. */
+    for (i = 0; i < ANZ_PARTS && !(blade.hit_boss & BOSS_ANZU); i++) {
+        AnzuPart ap;
+        if (!anzu_part(i, &ap)) break;
+        if (!blade_covers(ap.x, ap.cy, ap.z, ap.hw, ap.hh)) continue;
+        blade.hit_boss |= BOSS_ANZU;
+        anzu_damage(BLADE_DMG);
     }
     /* ADAPA: immune to everything but the lantern - and Sharur. */
     if (!(blade.hit_boss & BOSS_ADAPA) && adapa_burnable()) {

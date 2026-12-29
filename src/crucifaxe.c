@@ -41,6 +41,7 @@
 #include "sharur_tablet.h"
 #include "gula.h"
 #include "lamashtu.h"
+#include "anzu.h"
 
 static SMD  *crucifaxe_smd  = NULL;
 static void *crucifaxe_buff = NULL;
@@ -76,6 +77,7 @@ static int glm_hit_this_swing   = 0;
 static int col_hit_this_swing   = 0;
 static int gula_hit_this_swing  = 0;
 static int lms_hit_this_swing   = 0;
+static int anz_hit_this_swing   = 0;
 static int lst_hit_this_swing   = 0;
 static int had_hit_this_swing   = 0;
 static int crp_hit_this_swing   = 0;
@@ -151,6 +153,7 @@ void melee_start_swing(void) {
         col_hit_this_swing     = 0;
         gula_hit_this_swing    = 0;
         lms_hit_this_swing     = 0;
+        anz_hit_this_swing     = 0;
         lst_hit_this_swing     = 0;
         had_hit_this_swing     = 0;
         crp_hit_this_swing     = 0;
@@ -411,6 +414,12 @@ void melee_swing_tick(int step) {
         if (swing_timer <= SWING_DURATION && !lms_hit_this_swing) {
             if (lamashtu_try_hit())
                 lms_hit_this_swing = 1;
+        }
+
+        /* The Anzu (src/anzu.h): head, chest, belly or rump, to the surface. */
+        if (swing_timer <= SWING_DURATION && !anz_hit_this_swing) {
+            if (anzu_try_hit())
+                anz_hit_this_swing = 1;
         }
 
         /* Living Statue hit. Same shape as the mushroom's above, with two

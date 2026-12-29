@@ -45,6 +45,7 @@
 #include "gula.h"              /* ...and Gula, rooted in the Kennels         */
 #include "asag.h"              /* ...and Asag, solid at any pose OR position */
 #include "lamashtu.h"          /* ...and Lamashtu, solid at any pose         */
+#include "anzu.h"              /* ...and the Anzu, round its body parts      */
 
 CollisionRoom current_collision_room;
 
@@ -564,6 +565,37 @@ static void dbg_aabb_corners(int32_t x, int32_t z, int32_t hx, int32_t hz,
     cx[3] = x - hx; cz[3] = z + hz;
 }
 
+/* A box as its twelve edges, in front of the scene, so what is inside still
+   shows: for judging a hit box against the body it goes round. An edge with an
+   end behind the camera or far off screen is skipped (debug_fill_box's guard). */
+static void debug_wire_box(RenderContext *ctx, const int32_t *cx, const int32_t *cz,
+                           int32_t y_top, int32_t y_bot,
+                           uint8_t r, uint8_t g, uint8_t b) {
+    uint8_t *buf_end = ctx->buffers[ctx->active_buffer].buffer + BUFFER_LENGTH;
+    DVECTOR sv[8];
+    int32_t sz[8];
+    for (int i = 0; i < 8; i++) {
+        SVECTOR v;
+        v.vx = (int16_t)cx[i & 3]; v.vz = (int16_t)cz[i & 3]; v.pad = 0;
+        v.vy = (int16_t)(i < 4 ? y_bot : y_top);
+        gte_ldv0(&v); gte_rtps(); gte_stsxy(&sv[i]); gte_stsz(&sz[i]);
+        if (sv[i].vx <= -1023 || sv[i].vx >= 1023 ||
+            sv[i].vy <= -1023 || sv[i].vy >= 1023) sz[i] = 0;
+    }
+    for (int i = 0; i < 12; i++) {
+        int a = i < 8 ? i : i - 8;                       /* rings, then uprights */
+        int e = i < 8 ? ((i & 4) | ((i + 1) & 3)) : i - 4;
+        if (sz[a] == 0 || sz[e] == 0) continue;
+        if (ctx->next_packet + sizeof(LINE_F2) > buf_end) return;
+        LINE_F2 *ln = (LINE_F2 *)ctx->next_packet;
+        setLineF2(ln);
+        setRGB0(ln, r, g, b);
+        setXY2(ln, sv[a].vx, sv[a].vy, sv[e].vx, sv[e].vy);
+        addPrim(&ctx->buffers[ctx->active_buffer].ot[16], ln);  /* past the UI's 0..15 */
+        ctx->next_packet += sizeof(LINE_F2);
+    }
+}
+
 /* Draw every shot-blocking prop as a purple box, matching each prop's
    *_point_solid volume exactly (real footprint + SHOT_PROP_SLACK, real height,
    world-space Y). Keep in lock-step with the point-solid tests in the prop
@@ -689,6 +721,17 @@ void debug_draw_walls(RenderContext *ctx) {
     /* Props that stop a shot, drawn as purple boxes matching the gun's solid
        tests. */
     debug_draw_shot_props(ctx);
+
+    /* The Anzu's targets, green: what a shot has to be on (src/anzu.h). Each is
+       a flat rectangle facing the camera, so a box of no depth. */
+    for (i = 0; i < ANZ_PARTS; i++) {
+        AnzuPart ap;
+        if (!anzu_part(i, &ap)) break;
+        int32_t rx = (ap.hw * icos(cam_rot)) >> 12, rz = -((ap.hw * isin(cam_rot)) >> 12);
+        int32_t cx[4] = { ap.x - rx, ap.x + rx, ap.x + rx, ap.x - rx };
+        int32_t cz[4] = { ap.z - rz, ap.z + rz, ap.z + rz, ap.z - rz };
+        debug_wire_box(ctx, cx, cz, ap.cy - ap.hh, ap.cy + ap.hh, 0, 255, 0);
+    }
 }
 
 static void debug_draw_digit(RenderContext *ctx, int digit, int sx, int sy) {
@@ -1107,6 +1150,9 @@ void apply_collision_reception(void) {
        the crucifaxe still reaches the spot on her back from where the push
        stops the player. */
     lamashtu_collide(&cam_x, cam_y, &cam_z, 75);
+    /* The Anzu Emergent: the Rabisu's round push-out, once for each of its five
+       body parts, on this frame's pose (src/anzu.h). Gated inside. */
+    anzu_collide(&cam_x, &cam_z, ANZ_COLLIDE_RADIUS);
     /* The Hatch's two pit doors; area-tagged like the props above, so this is a
        no-op everywhere else and in every room where they are not even loaded.
        PROP radius rather than the 195 wall standoff: the open leaves lie flat on

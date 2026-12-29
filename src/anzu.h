@@ -8,8 +8,8 @@
    ANZU EMERGENT - the Anzu fight's FIRST STAGE, in the Bird Cage.
    =========================================================================
    >>> TODAY THIS IS A MODEL AND FOUR LOOPING CLIPS, NOTHING ELSE. <<< It stands
-   in the middle of the cage playing them in turn forever: no health, no
-   attacks, no collision, no encounter. The fight goes on top of it later -
+   in the middle of the cage playing them in turn forever: solid and hittable
+   (THE BODY, below), but no health, no attacks, no encounter. The fight goes on top of it later -
    tools/ADDING_A_3D_ENEMY.txt STEPS 6-8 (solidity, weapons, persistence) and
    then tools/ADDING_A_BOSS_ENCOUNTER.txt. The model half is src/lamashtu.c's,
    whose shape this copies: one block of WORLD vertices rebuilt per frame, no
@@ -104,6 +104,27 @@
 #define ANZ_FOOT_OFF        (-205)    /* -(lowest vertex): paws on the floor  */
 #define ANZ_HEIGHT           586
 #define ANZ_HALF_LEN         461      /* along the facing                     */
+/* ---- THE BODY: SOLID AND SHOOTABLE, THE RABISU'S WAY ---------------------------
+   (29 Dec 2026. One box round the widest pose was tried first and was wrong: 79%
+   of what could be shot was empty air.) The Rabisu's two shapes, a round
+   push-out and a target trimmed INSIDE the silhouette (RBS_BODY_RADIUS and
+   RBS_HIT_* in src/rabisu.h), but four of each along the spine, because a lion
+   is three times as long as it is wide: HEAD (with the mane), CHEST, BELLY, RUMP.
+     - They are read off THIS FRAME'S POSE, so they rear and crouch with it.
+     - A target is the part's own rectangle as seen from the camera, drawn in by
+       ANZ_HIT_INSET each side. Measured over every clip from twelve angles:
+       6-8% of it is air.
+     - A SHOT THROUGH THE LEGS OR THE TAIL DOES NOTHING. The tail is a fifth
+       part that is solid only, or the player stands inside its flame.
+   Which vertices make a part: tools/gen_anzu_hit_parts.py. */
+#define ANZ_PARTS              4      /* what a weapon can hit                 */
+#define ANZ_SOLID_PARTS        5      /* ...and the tail, for the push-out     */
+#define ANZ_HIT_INSET         20      /* 256ths of the rectangle, each side     */
+/* The push-out: each part's radius, and the Rabisu's standoff on top. */
+#define ANZ_PART_RADII  { 90, 92, 70, 72, 60 }
+#define ANZ_COLLIDE_RADIUS    75
+#define ANZ_PUSH_MARGIN       30
+
 /* The whole-body side cull's radius about (ANZ_X, ANZ_Z): the half-length
    plus headroom for the run clip's stride. Too small pops the Anzu out at the
    screen edge; too big only costs a turn's worth of wasted draws. */
@@ -142,6 +163,23 @@ void anzus_free_model(void);
 
 /* The show back to its first clip and frame (reset_game). */
 void anzu_reset(void);
+
+/* Part i's target as the camera sees it: centre, half-extents, and `front`, how
+   far its near side stands toward the camera from that centre. 0 when the Anzu
+   is not here (another area, or the model did not load). */
+typedef struct { int32_t x, cy, z, hw, hh, front; } AnzuPart;
+int  anzu_part(int i, AnzuPart *p);
+/* The nearest part in a weapon's field (weapon_aim_in_box's arguments), moved
+   to its near side so the impact lands on the hide. ONE part a shot, whatever
+   the field covers: a Scattershot must not hit four times. 0 if none. */
+int  anzu_aim_part(int32_t fx, int32_t fz, int32_t rx, int32_t ry,
+                   int32_t range, AnzuPart *out);
+/* The player's push-out, from apply_collision_reception. */
+void anzu_collide(int32_t *px, int32_t *pz, int32_t radius);
+/* EVERY weapon's hit lands here. >>> IT DOES NOTHING YET: there is no health
+   to take from. <<< The encounter gives it some. */
+void anzu_damage(int dmg);
+int  anzu_try_hit(void);         /* the crucifaxe; 1 if it landed            */
 
 /* The clip clock. Area-gated: a no-op outside the Bird Cage. */
 void anzu_update(void);

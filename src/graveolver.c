@@ -26,6 +26,7 @@
 #include "column.h"
 #include "gula.h"
 #include "lamashtu.h"     /* the one spot on her back that can be hurt */
+#include "anzu.h"         /* ...and the Anzu, by its body parts             */
 #include "creep.h"
 #include "lms_creep.h"
 #include "maggot.h"
@@ -288,6 +289,9 @@ static void gun_hit(int kind, int idx) {
         /* A LAMASHTU CREEP: the Creep's one hit point, so any round. */
         lms_creep_damage(&lms_creeps[idx],
                          lms_creep_scale_damage(GUN_DAMAGE, dmg_type));
+    } else if (kind == 22) {
+        /* The Anzu: 1 from any round, whichever part it struck. */
+        anzu_damage(GUN_DAMAGE);
     } else if (kind == 16) {
         /* Lamashtu's spot: 1 from any round, no weakness table - every weapon
            is 1x against her (src/lamashtu.h), so ten rounds. */
@@ -543,6 +547,12 @@ static void graveolver_fire(void) {
         int32_t lx, ly, lz, lw, lh;
         if (lamashtu_anus_target(&lx, &ly, &lz, &lw, &lh))
             consider(16, 0, lx, ly, lz, lw, lh, GUN_RANGE, CLR_LINE);
+    }
+    /* THE ANZU (src/anzu.h): one part of it, the nearest in the field. */
+    {
+        AnzuPart ap;
+        if (anzu_aim_part(shot_fx, shot_fz, shot_rx, shot_ry, GUN_RANGE, &ap))
+            consider(22, 0, ap.x, ap.cy, ap.z, ap.hw, ap.hh, GUN_RANGE, CLR_LINE);
     }
     /* NO ADAPA LOOP, AND THAT IS THE DESIGN, NOT AN OVERSIGHT. Only the
        Helluminator can hurt him (src/adapa.h), so a round goes through him as
