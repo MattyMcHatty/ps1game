@@ -91,6 +91,8 @@ TEXMGR REGISTRATIONS  (bytes READ at a door - since Nov 2026 texmgr streams
   sharur_tablet.c          2         20480
   wings_tablet.c           2         20480
   anzu.c                   1         18432
+  anzu_enraged.c           1         18432
+  caged_pillars.c          1         18432
   column.c                 1         18432
   destiny_tablet.c         1         18432
   incinerator.c            1         18432
@@ -135,8 +137,8 @@ TEXMGR REGISTRATIONS  (bytes READ at a door - since Nov 2026 texmgr streams
   lms_creep.c              1          6144
   maggot.c                 1          6144
   creep.c                  1          4096
-  TOTAL                    141     1744896
-  TEXMGR_MAX               144               <- src/texmgr.c; 3 spare, checked at build time
+  TOTAL                    143     1781760
+  TEXMGR_MAX               144               <- src/texmgr.c; 1 spare, checked at build time
 
 DEFERRED REGISTRATIONS  (registered at startup, NOT read until a chapter door)
   none
@@ -191,39 +193,41 @@ ROOM-SCOPED LOADS  (read on entry, freed again - NOT permanent)
   anzu.c                   ANZBRTH.PVA       39612  -> anzus_free_model()
   anzu.c                   ANZRUN.PVA        31692  -> anzus_free_model()
   asag.c                   ASGHSLAM.PVA      24012  -> asags_free_model()
+  anzu_enraged.c           ANZUENRG.SMD      22620  -> anzu_enraged_free_model()
   asag.c                   ASGHLAS.PVA       20652  -> asags_free_model()
   rabisu.c                 RABISU.SMD        20480  -> rabisu_buff
   asag.c                   ASGHVOM.PVA       19212  -> asags_free_model()
   asag.c                   ASGHFNT.PVA       19212  -> asags_free_model()
   anzu.c                   ANZUEMRG.SMD      17436  -> anzus_free_model()
   anzu.c                   ANZUEMRG.TIM      16928  -> anzus_free_model()
+  anzu_enraged.c           ANZUENRG.TIM      16928  -> anzu_enraged_free_model()
   chainlink_door.c         CHNLNK.TIM         8256  -> tim
   fatdoor.c                WDDR.TIM           8256  -> tim_buf
   fatdoor.c                WDDRCRK.TIM        8256  -> crk_buf
   asag.c                   ASGHIDLE.PVA       4812  -> asags_free_model()
   grinder.c                GRINDER.TIM        4640  -> tbuf
   asag.c                   ASGBODY.SMD        3196  -> asags_free_model()
-  TOTAL                                     404340   <- PEAK, not a resting cost
+  TOTAL                                     443888   <- PEAK, not a resting cost
 
   These cost nothing at rest and everything at the moment they are in.
   The transition that loads them is the peak this heap has to survive,
   so FREE AT REST must stay comfortably above the largest of them.
 
 THE HEAP
-  _end (heap start)   0x801814D8
+  _end (heap start)   0x801880C0
   heap top            0x801FFFF8   <- InitHeap; the STACK starts at 0x801FFF00
-  heap size             370792 bytes (362 KB)
+  heap size             343168 bytes (335 KB)
   stack floor         0x801DBD40   <- MEASURED $sp; main()'s RenderContext
   stack reserve         148152 bytes (145 KB)  <- NOT usable heap
 
-  texmgr peak held       36864 bytes (36 KB)   9.9%   <- ATTIC_EXIT (largest PINNED set)
+  texmgr peak held       36864 bytes (36 KB)  10.7%   <- ATTIC_EXIT (largest PINNED set)
   (streamed, not held: largest room set 260096 bytes, CHAMBER_OF_DESTINY; one TIM at a
    time, so the door's transient is the largest TIM, 18432 bytes)
-  kept buffers           19500 bytes (19 KB)   5.3%
-  chapter-scoped         18816 bytes (18 KB)   5.1%
-  PERMANENT TOTAL        75180 bytes (73 KB)  20.3%
-  FREE AT REST          295612 bytes (289 KB)  79.7%   <- STACK ALREADY SUBTRACTED
-                                  (was 443764 before the stack was counted;
+  kept buffers           19500 bytes (19 KB)   5.7%
+  chapter-scoped         18816 bytes (18 KB)   5.5%
+  PERMANENT TOTAL        75180 bytes (73 KB)  21.9%
+  FREE AT REST          267988 bytes (262 KB)  78.1%   <- STACK ALREADY SUBTRACTED
+                                  (was 416140 before the stack was counted;
                                    THAT figure is what the old cliff was measured in)
 
   >>> THIS IS A RESTING TOTAL AND IT DOES NOT MODEL A TRANSITION'S PEAK.
@@ -282,7 +286,7 @@ THE HEAP
   hand: permanent, plus everything live at that one instant.
   MEASURED at the tightest door in the game (Asag's arena, where the
   boss model is read): about 101 KB contiguous under the stack, 93 KB
-  once read_file's margin comes off - against the 288 KB printed above.
+  once read_file's margin comes off - against the 261 KB printed above.
   The difference is other transients and holes too small to reuse.
   Treat anything under 128 KB free at rest as already in trouble.
 

@@ -269,6 +269,9 @@ TexBank area_bank_of(GameState area) {
     /* THE BIRD CAGE owns one (the hay); Stairway to Heaven's bars and anzu
        gate halves come through a narrow uploader. */
     case STATE_BIRD_CAGE:
+    /* CAGED PILLARS owns one (the pillar), and its boss's skin; the volcanic
+       rock comes through a narrow uploader. */
+    case STATE_CAGED_PILLARS:
         return TEXBANK_UNDERWORLD;
 
     default:
@@ -341,7 +344,8 @@ int area_is_underworld(GameState area) {
            area == STATE_THE_TUBE ||
            area == STATE_DESTINYS_CABIN ||
            area == STATE_STAIRWAY_TO_HEAVEN ||
-           area == STATE_BIRD_CAGE;
+           area == STATE_BIRD_CAGE ||
+           area == STATE_CAGED_PILLARS;
 }
 
 /* ---- The prop models -------------------------------------------------------

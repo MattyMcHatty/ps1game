@@ -5,7 +5,6 @@
 #include <psxgte.h>
 #include <psxcd.h>
 #include <inline_c.h>
-#include <smd/smd.h>
 #include "render.h"
 #include "camera.h"
 #include "collision.h"     /* DEBUG_CULL_DIST */
@@ -19,6 +18,9 @@
 #include "player.h"        /* player_hurt, game_over */
 #include "sound.h"
 #include "rabisu.h"        /* rbs_glow_pulse: the bosses' fire colours */
+#include "gte_matrix.h"    /* gte_load_matrix */
+#include "tim_slots.h"
+#include "anzu_model.h"
 #include "anzu.h"
 
 /* ANZU EMERGENT - see anzu.h: the body, its clips and its fight. The opening
@@ -47,32 +49,14 @@ static const int8_t clip_ticks[ANZ_CLIP_COUNT] = {
 static int anz_tex = -1;
 
 /* ---- Loaded state - ALL OF IT FREED BY anzus_free_model() ----------------- */
-static void    *mesh_buff;
-static SMD     *mesh_smd;
+static AnzuModel body;          /* src/anzu_model.h                           */
 static struct {
     void    *buff;
     int16_t *data;              /* first vertex of frame 0                    */
     int8_t   stride;            /* int16s per vertex: 4 (PVA1) or 3 (PVA2)    */
     int16_t  count;             /* 0 = rejected or absent: its turn is skipped */
 } clips[ANZ_CLIP_COUNT];
-static SVECTOR *pose_buf;       /* this clip frame, in the body's OWN space   */
-static int      pose_n3;        /* n_verts rounded up to a multiple of 3      */
-static uint32_t *scr_xy;        /* each vertex projected once: SXY ...        */
-static int32_t  *scr_z;         /* ... and SZ, 0 = unusable (see anzu_draw)   */
-
-/* ---- THE PACKETS, BUILT ONCE (anzu_draw's fast path) ------------------------
-   One POLY_FT3 per triangle per frame buffer, with the code, UVs, tpage and
-   CLUT filled in at load: none of them ever changes. A frame writes only the
-   colour, the three screen points and the OT link of each triangle it keeps.
-   Two sets, one per buffer, as the packet buffer is two - the GPU may still be
-   reading last frame's set while this frame's is written. NULL (the generic
-   loop draws) when any prim is not a textured triangle. The tpage and CLUT
-   are re-stamped whenever texmgr's answer differs from the one they hold. */
-static POLY_FT3 *pk_set[2];
-static uint16_t *pk_idx;        /* 3 vertex indices per triangle, same block  */
-static int32_t   pk_col[3];     /* the one source colour every prim shares    */
-static uint16_t  pk_tpage, pk_clut;
-/* What pose_buf holds (body_verts). */
+/* What body.pose holds (body_verts). */
 static int16_t  pose_key = -1;  /* clip << 8 | frame; -1 = nothing            */
 static uint32_t pose_serial;    /* bumped by every rebuild                    */
 static int      model_loaded = 0;
@@ -103,7 +87,6 @@ typedef enum { ATK_RUSH = 0, ATK_SLAM, ATK_FIRE, ATK_COUNT } AnzAttack;
 static AnzAi   ai;
 static int32_t ai_t;            /* frames left, or frames in (POISE_FIRE)     */
 static int8_t  next_atk, last_atk = -1;
-static int8_t  visible;
 static int32_t anz_x, anz_z, anz_yaw;     /* yaw: cam_rot's own convention    */
 static int16_t anz_health, anz_flash, bar_t;
 
@@ -125,6 +108,10 @@ static int32_t fb_yaw;                    /* where the next ball goes         */
 static int32_t fb_step;                   /* signed: which way the arc sweeps */
 static int8_t  fb_left;
 
+/* The death's (anzu_death_look), and the room's light. */
+static int8_t  frozen;
+static int16_t burn, fade = 256, shake, glow, room_light = 256;
+
 /* ---- read_file, src/lamashtu.c's (itself src/asag.c's): exact-size buffer,
    the tail sector through one shared scratch, and the $sp guard - a read that
    would cross the stack is REFUSED, and the Anzu stands in its bind pose (or,
@@ -133,7 +120,17 @@ static int8_t  fb_left;
 #define ANZ_STACK_MARGIN 2048
 static uint8_t *tail_scratch;
 
-static void *read_file(const char *name) {
+void anzu_read_begin(void) {
+    cdaudio_suspend();
+    tail_scratch = (uint8_t *)malloc(2048);
+}
+
+void anzu_read_end(void) {
+    if (tail_scratch) { free(tail_scratch); tail_scratch = NULL; }
+    cdaudio_resume();
+}
+
+void *anzu_read_file(const char *name) {
     CdlFILE file;
     if (!CdSearchFile(&file, (char *)name)) return NULL;
     int size  = (int)file.size;
@@ -174,8 +171,7 @@ static void *read_file(const char *name) {
    leaves a motionless lion rather than exploded garbage
    (tools/ANIMATING_A_3D_MODEL.txt mistake 5). */
 static void load_clip(int c) {
-    if (!mesh_smd) return;
-    uint8_t *p = (uint8_t *)read_file(clip_file[c]);
+    uint8_t *p = (uint8_t *)anzu_read_file(clip_file[c]);
     if (!p) return;
     int stride;
     if (p[0] == 'P' && p[1] == 'V' && p[2] == 'A' && p[3] == '1')      stride = 4;
@@ -183,102 +179,25 @@ static void load_clip(int c) {
     else { free(p); return; }
     int n_verts  = p[4] | (p[5] << 8);
     int n_frames = p[6] | (p[7] << 8);
-    if (n_verts != mesh_smd->n_verts || n_frames <= 0) { free(p); return; }
+    if (n_verts != body.nv || n_frames <= 0) { free(p); return; }
     clips[c].buff   = p;
     clips[c].data   = (int16_t *)(p + PVA_HEADER_SIZE);
     clips[c].stride = (int8_t)stride;
     clips[c].count  = (int16_t)n_frames;
 }
 
-/* See pk_set. One allocation for both sets and the index list; refused
-   (pk_set stays NULL and the generic loop draws) for a mesh with any quad,
-   Gouraud, untextured or no-cull prim, or with more than one source colour -
-   the fast path assumes all of those away. */
-static void build_packets(void) {
-    if (!mesh_smd) return;
-    int n = mesh_smd->n_prims;
-    if (n <= 0) return;
-    uint8_t *p = (uint8_t *)mesh_smd->p_prims;
-    for (int k = 0; k < n; k++) {
-        SMD_PRI_TYPE *pt = (SMD_PRI_TYPE *)p;
-        if (pt->type >= 2 || pt->c_type || !pt->texture || pt->nocull) return;
-        if (p[16] != ((uint8_t *)mesh_smd->p_prims)[16] ||
-            p[17] != ((uint8_t *)mesh_smd->p_prims)[17] ||
-            p[18] != ((uint8_t *)mesh_smd->p_prims)[18]) return;
-        p += pt->len;
-    }
-    POLY_FT3 *set = (POLY_FT3 *)malloc(2 * n * sizeof(POLY_FT3) + n * 3 * sizeof(uint16_t));
-    if (!set) return;
-    pk_idx = (uint16_t *)(set + 2 * n);
-    p = (uint8_t *)mesh_smd->p_prims;
-    pk_col[0] = p[16];
-    pk_col[1] = p[17];
-    pk_col[2] = p[18];
-    for (int k = 0; k < n; k++) {
-        uint16_t *vi = (uint16_t *)(p + 4);
-        pk_idx[k * 3 + 0] = vi[0];
-        pk_idx[k * 3 + 1] = vi[1];
-        pk_idx[k * 3 + 2] = vi[2];
-        p += ((SMD_PRI_TYPE *)p)->len;
-    }
-    pk_tpage = 0;
-    pk_clut  = 0;
-    for (int b = 0; b < 2; b++) {
-        POLY_FT3 *q = set + b * n;
-        p = (uint8_t *)mesh_smd->p_prims;
-        for (int k = 0; k < n; k++, q++) {
-            uint8_t *uv = p + 20;
-            setPolyFT3(q);
-            q->u0 = uv[0]; q->v0 = uv[1];
-            q->u1 = uv[2]; q->v1 = uv[3];
-            q->u2 = uv[4]; q->v2 = uv[5];
-            q->tpage = 0;
-            q->clut  = 0;
-            q->pad   = 0;
-            p += ((SMD_PRI_TYPE *)p)->len;
-        }
-    }
-    pk_set[0] = set;
-    pk_set[1] = set + n;
-}
-
 void anzus_load_model(void) {
     if (model_loaded) return;
-    cdaudio_suspend();
-    tail_scratch = (uint8_t *)malloc(2048);
-    mesh_buff = read_file(ANZ_MESH_FILE);
-    mesh_smd  = mesh_buff ? smdInitData(mesh_buff) : NULL;
-    if (mesh_smd) {
-        /* ONE BLOCK: the pose, then its screen points, then their depths,
-           each n3 long so RTPT can take the vertices three at a time (the
-           pad vertices are zeroed, projected, and never indexed). */
-        pose_n3  = (mesh_smd->n_verts + 2) / 3 * 3;
-        pose_buf = (SVECTOR *)malloc(pose_n3 * (sizeof(SVECTOR) + 8));
-        if (pose_buf) {
-            memset(pose_buf, 0, pose_n3 * sizeof(SVECTOR));
-            scr_xy = (uint32_t *)(pose_buf + pose_n3);
-            scr_z  = (int32_t *)(scr_xy + pose_n3);
-        }
-        pose_key = -1;              /* a fresh buffer holds nothing */
-        /* The packets BEFORE the clips: build_packets has no $sp guard and
-           read_file does, so if the heap ever runs out it is a clip that is
-           refused, not a packet block handed out over the stack. */
-        build_packets();
+    anzu_read_begin();
+    pose_key = -1;                  /* a fresh pose holds no clip's frame */
+    if (anzu_model_load(&body, ANZ_MESH_FILE, TIM_TPAGE_ANZUEMRG, TIM_CLUT_ANZUEMRG))
         for (int c = 0; c < ANZ_CLIP_COUNT; c++) load_clip(c);
-    }
-    if (tail_scratch) { free(tail_scratch); tail_scratch = NULL; }
-    cdaudio_resume();
+    anzu_read_end();
     model_loaded = 1;
 }
 
 void anzus_free_model(void) {
-    if (mesh_buff) { free(mesh_buff); mesh_buff = NULL; }
-    mesh_smd = NULL;
-    if (pose_buf) { free(pose_buf); pose_buf = NULL; }
-    scr_xy  = NULL;
-    scr_z   = NULL;
-    pose_n3 = 0;
-    if (pk_set[0]) { free(pk_set[0]); pk_set[0] = pk_set[1] = NULL; pk_idx = NULL; }
+    anzu_model_free(&body);
     pose_key = -1;
     for (int c = 0; c < ANZ_CLIP_COUNT; c++) {
         if (clips[c].buff) free(clips[c].buff);
@@ -317,7 +236,6 @@ static void attacks_clear(void) {
 /* The opening's first picture: at the far end, facing the gate, in the poise. */
 void anzu_reset(void) {
     ai         = AI_DORMANT;
-    visible    = 1;
     anz_x      = ANZ_START_X;
     anz_z      = ANZ_START_Z;
     anz_yaw    = ANZ_START_YAW;
@@ -327,14 +245,17 @@ void anzu_reset(void) {
     touch_t    = 0;
     ghost_t    = 0;
     last_atk   = -1;
+    frozen     = 0;
+    burn = shake = glow = 0;
+    fade = room_light = 256;
     attacks_clear();
     anzu_play_poise();
 }
 
-int anzu_model_loaded(void) { return model_loaded && mesh_smd && pose_buf; }
+int anzu_model_loaded(void) { return body.block != NULL; }
 
 static int anz_here(void) {
-    return current_area == STATE_BIRD_CAGE && visible && anzu_model_loaded();
+    return current_area == STATE_BIRD_CAGE && anzu_model_loaded();
 }
 
 /* ---- The director's API (anzu.h) -------------------------------------------- */
@@ -364,10 +285,21 @@ void anzu_fight_begin(void) {
     else              begin_circle();
 }
 
-void anzu_remove(void) {
-    ai      = AI_DORMANT;
-    visible = 0;
+void anzu_death_begin(void) {
+    ai     = AI_DORMANT;
+    frozen = 1;
+    bar_t  = 0;
     attacks_clear();
+}
+
+void anzu_death_look(int32_t b, int32_t f, int32_t s, int32_t g) {
+    burn = (int16_t)b; fade = (int16_t)f; shake = (int16_t)s; glow = (int16_t)g;
+}
+
+void anzu_set_room_light(int32_t light) { room_light = (int16_t)light; }
+
+void anzu_where(int32_t *x, int32_t *z, int32_t *yaw) {
+    *x = anz_x; *z = anz_z; *yaw = anz_yaw;
 }
 
 /* ---- Small sums ---------------------------------------------------------------- */
@@ -414,8 +346,8 @@ static int32_t wall_gap(int i, int32_t x, int32_t z) {
 }
 
 /* ---- The pose ------------------------------------------------------------------
-   This clip frame, unpacked into pose_buf in the body's own space - the loop
-   has to exist to expand PVA2's triples anyway. Falls back to the .smd's bind
+   This clip frame, unpacked into body.pose in the body's own space - the loop
+   has to exist to expand PVA2's triples anyway. Falls back to the mesh's bind
    pose when the clip is absent. ANZ_FOOT_OFF is applied HERE AND NOWHERE ELSE
    (tools/ADDING_A_3D_ENEMY.txt mistake 2).
 
@@ -431,7 +363,7 @@ static void to_world(int32_t lx, int32_t lz, int32_t fx, int32_t fz,
 }
 
 static SVECTOR *body_verts(void) {
-    int nv = mesh_smd->n_verts;
+    int nv = body.nv;
     int16_t *src;
     int      stride;
     int      key = -2;                  /* the bind pose's key */
@@ -444,21 +376,21 @@ static SVECTOR *body_verts(void) {
         stride = clips[c].stride;
         src    = clips[c].data + (int32_t)f * nv * stride;
     } else {
-        src    = (int16_t *)mesh_smd->p_verts;
+        src    = (int16_t *)body.bind;
         stride = 4;
     }
-    if (pose_key == key) return pose_buf;
+    if (pose_key == key) return body.pose;
     pose_key = (int16_t)key;
     pose_serial++;
 
-    SVECTOR *d = pose_buf;
+    SVECTOR *d = body.pose;
     for (int v = 0; v < nv; v++, d++) {
         d->vx = src[0];
         d->vy = (int16_t)(ANZ_FLOOR_Y + ANZ_FOOT_OFF + src[1]);
         d->vz = src[2];
         src += stride;
     }
-    return pose_buf;
+    return body.pose;
 }
 
 /* ---- The body (anzu.h) ------------------------------------------------------- */
@@ -914,6 +846,7 @@ void anzu_update(void) {
     if (bar_t     > 0) bar_t--;
     if (touch_t   > 0) touch_t--;
     if (ghost_t   > 0) ghost_t--;
+    if (frozen) return;             /* dying: the director has it from here */
     clip_tick();
     ai_tick();
     if (ai != AI_RUSH && fire_level > 0) {
@@ -924,38 +857,47 @@ void anzu_update(void) {
     balls_tick();
 }
 
-/* gte_SetRotMatrix/gte_SetTransMatrix, saying what they really overwrite: the
-   SDK's leave $t0 and $t1 out of their clobber lists. */
-static void load_matrix(const MATRIX *m) {
-    __asm__ volatile (
-        "lw $8, 0(%0);  lw $9, 4(%0);  ctc2 $8, $0; ctc2 $9, $1;"
-        "lw $8, 8(%0);  lw $9, 12(%0); lhu $10, 16(%0); nop;"
-        "ctc2 $8, $2; ctc2 $9, $3; ctc2 $10, $4;"
-        "lw $8, 20(%0); lw $9, 24(%0); lw $10, 28(%0); nop;"
-        "ctc2 $8, $5; ctc2 $9, $6; ctc2 $10, $7; nop;"
-        : : "r"(m) : "$8", "$9", "$10", "memory");
-}
-
 /* The body's own space straight to the camera's: `view` after to_world. */
 static void load_body_matrix(const MATRIX *view) {
     MATRIX  m;
     int32_t fx = isin(anz_yaw), fz = icos(anz_yaw);
+    int32_t ax = anz_x, az = anz_z;
+    if (shake > 0) {
+        ax += rand() % (2 * shake + 1) - shake;
+        az += rand() % (2 * shake + 1) - shake;
+    }
     for (int i = 0; i < 3; i++) {
         int32_t a = view->m[i][0], c = view->m[i][2];
         m.m[i][0] = (int16_t)((c * fx - a * fz) >> 12);
         m.m[i][1] = view->m[i][1];
         m.m[i][2] = (int16_t)(-(a * fx + c * fz) >> 12);
-        m.t[i]    = view->t[i] + ((a * anz_x + c * anz_z) >> 12);
+        m.t[i]    = view->t[i] + ((a * ax + c * az) >> 12);
     }
-    load_matrix(&m);
+    gte_load_matrix(&m);
 }
 
-/* ---- The draw: src/lamashtu.c's prim loop on the body's own pose, under
-   load_body_matrix; anzu_draw puts the room's view back. The SMD's
-   prims are FLAT textured triangles: colour +16, UVs +20 (tools/export_anzu.py
-   exports flat for exactly this layout). */
+/* ---- The draw, under load_body_matrix; anzu_draw puts the room's view back. */
+/* The body's one shade: 128, the bake's, fogged by ff, then whatever is being
+   done to it. The death: red, by lifting red and dropping the others; then
+   everything down to black. */
+static uint32_t body_rgb(int32_t ff) {
+    static const uint8_t fog[3] = { UW_FOG_R, UW_FOG_G, UW_FOG_B };
+    int32_t c[3];
+    for (int i = 0; i < 3; i++)
+        c[i] = (128 * ff + ((fog[i] * room_light) >> 8) * (256 - ff)) >> 8;
+    /* Hit: red, by dropping green and blue to a quarter (Lamashtu's). */
+    if (anz_flash > 0) { c[1] >>= 2; c[2] >>= 2; }
+    if (burn > 0) {
+        c[0] += ((255 - c[0]) * burn) >> 8;
+        c[1] -= (c[1] * burn * 7) >> 11;
+        c[2] -= (c[2] * burn * 7) >> 11;
+    }
+    if (fade < 256) for (int i = 0; i < 3; i++) c[i] = (c[i] * fade) >> 8;
+    return (uint32_t)c[0] | (uint32_t)c[1] << 8 | (uint32_t)c[2] << 16;
+}
+
 static void draw_body(RenderContext *ctx, const MATRIX *view) {
-    SMD *smd = mesh_smd;
+    if (fade <= 0) return;
 
     /* Well behind the camera: nothing of it can be on screen. */
     int32_t cdx = anz_x - cam_x, cdz = anz_z - cam_z;
@@ -997,241 +939,9 @@ static void draw_body(RenderContext *ctx, const MATRIX *view) {
     int32_t ff   = ((cull - fog) << 8) / (cull - fog_start);   /* 256 = clear */
     if (ff <= 0) return;                                       /* all fog     */
 
-    SVECTOR *vp = body_verts();
+    body_verts();
     load_body_matrix(view);
-
-    /* >>> EVERY VERTEX PROJECTED ONCE, NOT ONCE PER TRIANGLE THAT USES IT. <<<
-       434 triangles share 440 vertices, and the room loops' per-triangle RTPT
-       projected each vertex about three times: 1302 projections and 2604
-       vertex-word loads a frame, for 440 points. Projected here three at a
-       time (147 RTPTs) into scr_xy/scr_z; the triangle loop then only gathers
-       them and hands them back to the GTE for NCLIP and AVSZ3.
-       A vertex past the +-1023 guard, or with no depth, gets scr_z 0, which
-       the loop's sz==0 rejection drops - the edge guard paid once per vertex,
-       not once per corner.
-       >>> AND ONLY ON A TRIPLE THE GTE SAYS OVERFLOWED. <<< A separate pass
-       testing all 441 points measured 9 hblanks, twice the projection itself.
-       RTPT raises FLAG bits 14/13 (SX2/SY2 saturated to -1024..1023) when
-       any of its three points leaves the range, so a clean triple - nearly
-       all of them, with the Anzu across a room - skips the test. A clean
-       point can still sit at -1024/-1023/1023, which the old per-corner guard
-       refused: one pixel inside the GPU's limit, and harmless to draw. */
-    {
-        SVECTOR  *s3 = vp;
-        uint32_t *xy = scr_xy;
-        int32_t  *zz = scr_z;
-        for (int v = 0; v < pose_n3; v += 3) {
-            uint32_t flg;
-            gte_ldv3c(s3);
-            gte_rtpt();
-            gte_stsxy3c(xy);
-            gte_stsz3c(zz);
-            __asm__ volatile ("cfc2 %0, $31\n\tnop" : "=r"(flg));
-            if (flg & ((1u << 14) | (1u << 13))) {
-                DVECTOR *d = (DVECTOR *)xy;
-                for (int j = 0; j < 3; j++)
-                    if (d[j].vx <= -1023 || d[j].vx >= 1023 ||
-                        d[j].vy <= -1023 || d[j].vy >= 1023) zz[j] = 0;
-            }
-            s3 += 3; xy += 3; zz += 3;
-        }
-    }
-
-    /* ---- THE FAST PATH: the packets built once (pk_set). Same tests, same
-       order, same depth as the generic loop below, less the floor far-sort
-       (a body has no floors) and every per-packet write that never changes.
-       These packets live outside the frame's packet buffer, so the perf
-       meter's B/p no longer counts the Anzu. */
-    if (pk_set[0]) {
-        uint16_t tp = texmgr_tpage(anz_tex), cl = texmgr_clut(anz_tex);
-        if (tp != pk_tpage || cl != pk_clut) {
-            POLY_FT3 *q = pk_set[0];
-            for (int k = 0; k < 2 * smd->n_prims; k++, q++) { q->tpage = tp; q->clut = cl; }
-            pk_tpage = tp;
-            pk_clut  = cl;
-        }
-        uint32_t rgbc = (uint32_t)((pk_col[0] * ff + UW_FOG_R * (256 - ff)) >> 8)
-                      | (uint32_t)((pk_col[1] * ff + UW_FOG_G * (256 - ff)) >> 8) << 8
-                      | (uint32_t)((pk_col[2] * ff + UW_FOG_B * (256 - ff)) >> 8) << 16
-                      | (0x24u << 24);
-        /* Hit: red, by dropping green and blue to a quarter (Lamashtu's). */
-        if (anz_flash > 0)
-            rgbc = (rgbc & 0xFF0000FFu) | ((rgbc >> 2) & 0x003F3F00u);
-        uint32_t       *ot = ctx->buffers[ctx->active_buffer].ot;
-        uint32_t       *q  = (uint32_t *)pk_set[ctx->active_buffer];
-        const uint16_t *ix = pk_idx;
-        const uint32_t *sxy = scr_xy;
-        const int32_t  *szz = scr_z;
-        int n = smd->n_prims;
-        for (int k = 0; k < n; k++, q += 8, ix += 3) {
-            int i0 = ix[0], i1 = ix[1], i2 = ix[2];
-            uint32_t xy0 = sxy[i0], xy1 = sxy[i1], xy2 = sxy[i2];
-            int32_t nclip, otz;
-            gte_ldsxy3(xy0, xy1, xy2);
-            gte_nclip();
-            gte_stopz(&nclip);
-            if (nclip <= 0) continue;
-            int32_t z0 = szz[i0], z1 = szz[i1], z2 = szz[i2];
-            if (z0 == 0 || z1 == 0 || z2 == 0) continue;
-            gte_ldsz3(z0, z1, z2);
-            gte_avsz3();
-            gte_stotz(&otz);
-            if (otz <= 0) continue;
-            otz += 38;   /* two nearer than the room's +40: Asag's tie-break */
-            if (otz >= UW_SKY_OT) otz = UW_SKY_OT - 1;
-            q[1] = rgbc;
-            q[2] = xy0;
-            q[4] = xy1;
-            q[6] = xy2;
-            uint32_t link = ot[otz];
-            q[0]    = (7u << 24) | (link & 0x00FFFFFF);
-            ot[otz] = (link & 0xFF000000) | ((uint32_t)q & 0x00FFFFFF);
-        }
-        return;
-    }
-
-    int      textured = anz_tex >= 0;
-    uint16_t tpage    = textured ? texmgr_tpage(anz_tex) : 0;
-    uint16_t clut     = textured ? texmgr_clut(anz_tex)  : 0;
-
-    uint8_t  *buf_end = ctx->buffers[ctx->active_buffer].buffer + BUFFER_LENGTH;
-    uint32_t *ot      = ctx->buffers[ctx->active_buffer].ot;
-    uint8_t  *p       = (uint8_t *)smd->p_prims;
-    int n = smd->n_prims;
-
-    /* >>> THE SHADE, ONCE PER COLOUR, NOT ONCE PER POLYGON (STEP 3G, the
-       Rabisu's draw_rbs_model). <<< Every term but the source colour is fixed
-       for the frame, and the source colour is 128,128,128 on every prim of
-       this skinned model, so the blend below arrived at the same three bytes
-       434 times. Keyed on the source colour, so a prim of another colour just
-       misses and pays what it always paid. -1 is no colour: the first misses. */
-    int32_t fog_r = UW_FOG_R * (256 - ff);
-    int32_t fog_g = UW_FOG_G * (256 - ff);
-    int32_t fog_b = UW_FOG_B * (256 - ff);
-    int32_t shade_key = -1;
-    uint8_t r = 0, g = 0, b = 0;
-
-    for (int k = 0; k < n; k++) {
-        SMD_PRI_TYPE *pt = (SMD_PRI_TYPE *)p;
-        int is_quad = (pt->type >= 2);
-        int stride  = pt->len;
-
-        uint16_t *vi = (uint16_t *)(p + 4);
-        int i0 = vi[0], i1 = vi[1], i2 = vi[2];
-        uint32_t xy0 = scr_xy[i0], xy1 = scr_xy[i1], xy2 = scr_xy[i2];
-
-        int32_t otz, nclip;
-
-        /* KEEP THE BACKFACE CULL: the welded body is closed and consistently
-           wound (check_model_winding.py --weld). The points are already
-           projected (above), so NCLIP just takes them back: about 250 of the
-           434 face away on any frame and stop here, before their depths are
-           even read. */
-        if (!pt->nocull) {
-            gte_ldsxy3(xy0, xy1, xy2);
-            gte_nclip();
-            gte_stopz(&nclip);
-            if (nclip <= 0) { p += stride; continue; }
-        }
-
-        /* scr_z 0 = no depth OR past the +-1023 edge guard (see above). */
-        int32_t z0 = scr_z[i0], z1 = scr_z[i1], z2 = scr_z[i2], z3 = 0;
-        if (z0 == 0 || z1 == 0 || z2 == 0) { p += stride; continue; }
-
-        DVECTOR sv[4];
-        *(uint32_t *)&sv[0] = xy0;
-        *(uint32_t *)&sv[1] = xy1;
-        *(uint32_t *)&sv[2] = xy2;
-
-        SVECTOR *v3 = 0;
-        if (is_quad) {
-            int i3 = vi[3];
-            z3 = scr_z[i3];
-            if (z3 == 0) { p += stride; continue; }
-            *(uint32_t *)&sv[3] = scr_xy[i3];
-            v3 = &vp[i3];
-            gte_ldsz4(z0, z1, z2, z3);
-            gte_avsz4();
-        } else {
-            gte_ldsz3(z0, z1, z2);
-            gte_avsz3();
-        }
-
-        gte_stotz(&otz);
-        if (poly_is_flat_y(&vp[i0], &vp[i1], &vp[i2], v3))
-            otz = is_quad ? otz_far4(z0, z1, z2, z3)
-                          : otz_far3(z0, z1, z2);
-        if (otz <= 0) { p += stride; continue; }
-        otz += 38;   /* two nearer than the room's +40: Asag's tie-break */
-        if (otz >= UW_SKY_OT) otz = UW_SKY_OT - 1;   /* in front of the sky */
-
-        uint8_t *col = p + 16;
-        int32_t ckey = ((int32_t)col[0] << 16) | ((int32_t)col[1] << 8) | col[2];
-        if (ckey != shade_key) {
-            r = (uint8_t)(((int32_t)col[0] * ff + fog_r) >> 8);
-            g = (uint8_t)(((int32_t)col[1] * ff + fog_g) >> 8);
-            b = (uint8_t)(((int32_t)col[2] * ff + fog_b) >> 8);
-            if (anz_flash > 0) { g >>= 2; b >>= 2; }
-            shade_key = ckey;
-        }
-
-        uint8_t *uv = p + 20;
-        if (textured && is_quad) {
-            if (ctx->next_packet + sizeof(POLY_FT4) > buf_end) { p += stride; continue; }
-            POLY_FT4 *poly = (POLY_FT4 *)ctx->next_packet;
-            setPolyFT4(poly);
-            setRGB0(poly, r, g, b);
-            poly->tpage = tpage;
-            poly->clut  = clut;
-            poly->u0 = uv[0]; poly->v0 = uv[1];
-            poly->u1 = uv[2]; poly->v1 = uv[3];
-            poly->u2 = uv[4]; poly->v2 = uv[5];
-            poly->u3 = uv[6]; poly->v3 = uv[7];
-            poly->x0 = sv[0].vx; poly->y0 = sv[0].vy;
-            poly->x1 = sv[1].vx; poly->y1 = sv[1].vy;
-            poly->x2 = sv[2].vx; poly->y2 = sv[2].vy;
-            poly->x3 = sv[3].vx; poly->y3 = sv[3].vy;
-            addPrim(&ot[otz], poly);
-            ctx->next_packet += sizeof(POLY_FT4);
-        } else if (textured) {
-            if (ctx->next_packet + sizeof(POLY_FT3) > buf_end) { p += stride; continue; }
-            POLY_FT3 *poly = (POLY_FT3 *)ctx->next_packet;
-            setPolyFT3(poly);
-            setRGB0(poly, r, g, b);
-            poly->tpage = tpage;
-            poly->clut  = clut;
-            poly->u0 = uv[0]; poly->v0 = uv[1];
-            poly->u1 = uv[2]; poly->v1 = uv[3];
-            poly->u2 = uv[4]; poly->v2 = uv[5];
-            poly->x0 = sv[0].vx; poly->y0 = sv[0].vy;
-            poly->x1 = sv[1].vx; poly->y1 = sv[1].vy;
-            poly->x2 = sv[2].vx; poly->y2 = sv[2].vy;
-            addPrim(&ot[otz], poly);
-            ctx->next_packet += sizeof(POLY_FT3);
-        } else if (is_quad) {
-            if (ctx->next_packet + sizeof(POLY_F4) > buf_end) { p += stride; continue; }
-            POLY_F4 *poly = (POLY_F4 *)ctx->next_packet;
-            setPolyF4(poly);
-            setRGB0(poly, r, g, b);
-            poly->x0 = sv[0].vx; poly->y0 = sv[0].vy;
-            poly->x1 = sv[1].vx; poly->y1 = sv[1].vy;
-            poly->x2 = sv[2].vx; poly->y2 = sv[2].vy;
-            poly->x3 = sv[3].vx; poly->y3 = sv[3].vy;
-            addPrim(&ot[otz], poly);
-            ctx->next_packet += sizeof(POLY_F4);
-        } else {
-            if (ctx->next_packet + sizeof(POLY_F3) > buf_end) { p += stride; continue; }
-            POLY_F3 *poly = (POLY_F3 *)ctx->next_packet;
-            setPolyF3(poly);
-            setRGB0(poly, r, g, b);
-            poly->x0 = sv[0].vx; poly->y0 = sv[0].vy;
-            poly->x1 = sv[1].vx; poly->y1 = sv[1].vy;
-            poly->x2 = sv[2].vx; poly->y2 = sv[2].vy;
-            addPrim(&ot[otz], poly);
-            ctx->next_packet += sizeof(POLY_F3);
-        }
-        p += stride;
-    }
+    anzu_model_draw(ctx, &body, body_rgb(ff) | (0x24u << 24), NULL);
 }
 
 /* ==== THE FIRE AND THE WAVE ====================================================
@@ -1486,10 +1196,20 @@ void anzu_draw(RenderContext *ctx, const MATRIX *view) {
     int i;
     if (!anz_here()) return;
     draw_body(ctx, view);
-    load_matrix(view);
+    gte_load_matrix(view);
     if (bar_t > 0)      draw_bar(ctx);
     if (fire_level > 0) draw_fire(ctx);
     if (wave_t > 0)     draw_wave(ctx);
+    if (glow > 0) {
+        /* The death's lights: a flame in each part, growing with it. Not the
+           other bosses' rbs_glow_point: its squares, soft enough in a lit room,
+           are hard boxes against this one's black. */
+        part_centres();
+        for (i = 0; i < ANZ_PARTS; i++)
+            draw_flame(ctx, part_x[i], (part_y0[i] + part_y1[i]) / 2, part_z[i],
+                       40 + (glow * 90) / 256, 120 + (glow * 230) / 256,
+                       (glow * 200) >> 8, 12, i * 900);
+    }
     for (i = 0; i < ANZ_FB_COUNT; i++)
         if (balls[i].life > 0)
             draw_flame(ctx, balls[i].x, balls[i].y, balls[i].z,

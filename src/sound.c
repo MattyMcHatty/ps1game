@@ -234,6 +234,7 @@ static const uint16_t sfx_bank[SFX_COUNT] = {   /* eleven banks: 16 bits */
        defended and where it cost a crash to find. */
     [SFX_EXPLODE]    = SND_BANK_BOSS | SND_BANK_ASAG |
                        SND_BANK_LAMASHTU |  /* ...and Lamashtu's death */
+                       SND_BANK_ANZU |      /* ...and the Anzu's */
                        SND_BANK_SEAL,       /* ...and the Seal's blasts */
     /* ...and THE SEAL's lines lighting (src/seal.c), in that room's own bank:
        70 KB did not fit Lamashtu's. */

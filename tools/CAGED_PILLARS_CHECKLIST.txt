@@ -1,0 +1,56 @@
+THE ANZU FIGHT, PART TWO: CAGED PILLARS AND THE ANZU ENRAGED - CHECKLIST
+========================================================================
+29 Dec 2026. Room: src/caged_pillars.c. Body: src/anzu_enraged.c. Pillars:
+src/anzu_pillars.c. Director: src/anzu_boss2.c. The first stage's death:
+src/anzu_boss.c. The two arenas' shared draw loop: src/cage_mesh.c; the
+two bodies': src/anzu_model.c.
+
+ASSETS
+  [x] Arena mesh; its walls are the Bird Cage's (gen_caged_pillars_collision.py)
+  [x] Anzu Pillar: place read off the model, four sides solid, corners rounded
+  [x] Anzu Enraged: no clips yet, two-sided where the wings and tail are open
+
+THE EMERGENT'S DEATH
+  [x] Final blow: music stops, camera goes to it, it freezes
+  [x] Goes red, shakes, burns from inside, SFX_EXPLODE, fades out
+  [x] Bars, floor, sky and clear colour fade to black round it, then not drawn
+  [x] Its 226 KB is freed before anything of the second stage loads
+
+THE SECOND STAGE'S OPENING
+  [x] Loads in the black; the boss music starts; the black holds 2 s more
+      (THE LOAD IS FIRST AND SILENT: the drive cannot play a track and read)
+  [x] Wide shot; the arena fades in over 4 s, black to the garden's purple
+  [x] First pillar rises out of the floor
+  [x] From the middle, one unbroken turn through the other three: the
+      turn takes 8 s, never pauses, and each starts up (2.5 s) as it comes into view
+  [x] The pillar re-exported smaller (200 x 200 x 600), collision to match
+  [x] Back to near the middle looking down: the Enraged in out of red, hovering
+  [x] Camera to the start point; the player has control
+
+NO LAG
+  [x] Bird Cage's cell cull, side cull and prebuilt packets, all three models
+  [x] Measured in play from 12 places: 135 of 262 hblanks at worst, never a
+      dropped frame. In the scene: 200, never a dropped frame.
+  [x] The Emergent's fight again, 695 frames: 151 at worst, none dropped
+  [x] Memory: about 175 KB free in one block with the Enraged in, for its clips
+      and attacks (headless Redux, less the test code's own share)
+  [x] The bodies' mesh files are no longer kept (src/anzu_model.c). With this
+      stage's code in, the Emergent's slam clip was 1.5 KB from being refused;
+      it is about 18 KB clear again
+  [x] A new game or a load after it frees it all (main.c's two teardowns)
+
+NOT TESTED BY HAND: how the scene feels, the sound, real hardware.
+
+DECIDED ALONG THE WAY - each is one constant
+  - The Enraged is baked at 400 (tools/export_anzu_enraged.py), hovers 250 up
+    and bobs 20 (ANR_HOVER, ANR_BOB).
+  - In the scene the fog is pushed out so the whole arena shows; it comes in to
+    the chapter's 800/3500 as the camera returns, as the Bird Cage plays.
+  - The pillars rise in silence: no sound was asked for.
+  - If the player dies on the frame they kill it, they are dead.
+  - Never saved, no save slot: existing saves are untouched.
+
+NEXT
+  [ ] The Enraged's animations
+  [ ] Its fight: health, attacks, being solid and hittable (B2_FIGHT)
+  [ ] The new music track

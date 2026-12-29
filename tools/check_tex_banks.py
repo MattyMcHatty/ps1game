@@ -305,6 +305,9 @@ AREAS = {
                   # THE BIRD CAGE, behind Stairway's anzu gate: owns the hay;
                   # borrows Stairway's bars and anzu gate halves.
                   "bird_cage_upload_textures",
+                  # CAGED PILLARS, its second arena: owns the pillar; borrows
+                  # volcanic; uploads the Anzu Enraged's skin itself.
+                  "caged_pillars_upload_textures",
                   # ...and NESSIE (src/nessie.c), which main.c uploads on entry
                   # to the rooms nessie_room_has_sheet() names - Sharur's Trial
                   # today. Underworld rooms only.

@@ -1653,6 +1653,37 @@ KNOWN_STREAM_PAIRS = [
     ("heavens stairs.tim"                             , "anzu emergent.tim"),
     ("ninurta tablet top right.tim"                   , "anzu emergent.tim"),
     ("rocks.tim"                                      , "anzu emergent.tim"),
+    #   CAGED PILLARS (src/caged_pillars.h), Dec 2026: the Anzu Enraged's skin at the
+    # Emergent's own place, and the pillar - the mansion's column art, 8bpp - on
+    # the hay's page (x768 y0) with Destiny's Door's CLUT (672,483). That room
+    # draws none of these, and every one is re-uploaded by its own on entry.
+    ("Boss Wall.tim"                                   , "anzu enraged.tim"),
+    ("anzu emergent.tim"                               , "anzu enraged.tim"),
+    ("anzu enraged.tim"                                , "cuneiform _symbols.tim"),
+    ("anzu enraged.tim"                                , "dresser.tim"),
+    ("anzu enraged.tim"                                , "grdn_gte.tim"),
+    ("anzu enraged.tim"                                , "kchn_wl.tim"),
+    ("anzu enraged.tim"                                , "loculus.tim"),
+    ("anzu enraged.tim"                                , "destinys door frame top right.tim"),
+    ("anzu enraged.tim"                                , "heavens stairs.tim"),
+    ("anzu enraged.tim"                                , "ninurta tablet top right.tim"),
+    ("anzu enraged.tim"                                , "rocks.tim"),
+    ("anzu pillar.tim"                                 , "hay.tim"),
+    ("anzu pillar.tim"                                 , "bed.tim"),
+    ("anzu pillar.tim"                                 , "brick_wall.tim"),
+    ("anzu pillar.tim"                                 , "fountain.tim"),
+    ("anzu pillar.tim"                                 , "grss.tim"),
+    ("anzu pillar.tim"                                 , "gula codes.tim"),
+    ("anzu pillar.tim"                                 , "lamashtu arm.tim"),
+    ("anzu pillar.tim"                                 , "lamashtu tablet.tim"),
+    ("anzu pillar.tim"                                 , "pipe.tim"),
+    ("anzu pillar.tim"                                 , "plinth_diamond.tim"),
+    ("anzu pillar.tim"                                 , "destinys door.tim"),
+    ("anzu pillar.tim"                                 , "lightning tablet ninurta.tim"),
+    ("anzu pillar.tim"                                 , "sharur tablet cracked.tim"),
+    ("anzu pillar.tim"                                 , "wings tablet question and answers.tim"),
+    ("anzu pillar.tim"                                 , "xt_dr_cmplt.tim"),
+    ("anzu pillar.tim"                                 , "xt_dr_lckd.tim"),
 ]
 
 # VRAM the hardware or the SDK owns, which no TIM may be placed in. Checked, not

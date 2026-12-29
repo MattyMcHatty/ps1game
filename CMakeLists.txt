@@ -126,6 +126,13 @@ add_executable(horror_game
     src/stairway_to_heaven.c
     src/bird_cage.c
     src/anzu.c
+    src/anzu_cam.c
+    src/anzu_model.c
+    src/cage_mesh.c
+    src/caged_pillars.c
+    src/anzu_pillars.c
+    src/anzu_enraged.c
+    src/anzu_boss2.c
     src/anzu_gate_menu.c
     src/destinys_cabin.c
     src/destiny_plinths.c

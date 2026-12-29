@@ -27,7 +27,7 @@ ATTACKS
 
 DAMAGE
   [x] 20 HP; 1 from the axe, gun and lantern; Sharur 2 a swing, 4 a blade
-  [x] At 0 HP it is removed (death sequence: later)
+  [x] At 0 HP it dies: tools/CAGED_PILLARS_CHECKLIST.txt
 
 BUILD AND VERIFY
   [x] SPU budget re-run with the bank's two clips
@@ -55,11 +55,10 @@ DECIDED ALONG THE WAY - each is one constant or one line
     centred, its 24 degree gaps passed both sides of anyone standing still.
   - Never the same attack twice running. No room to rush = it slams.
   - "Half the arena" = a wave radius of 2400, half the 4800 across.
-  - The music plays on after the kill.
+  - The music stops on the kill.
 
 NEXT
-  [ ] The death sequence (ABS_FIGHT in src/anzu_boss.c)
-  [ ] What follows: the cage has no way out once it is dead
+  [x] The death sequence, and what follows: tools/CAGED_PILLARS_CHECKLIST.txt
 
 ADJUSTMENTS (the user's second pass, Dec 2026)
 [x] Opening: a dark strip behind the two lines, the Wingscape tablet's

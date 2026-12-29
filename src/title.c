@@ -296,6 +296,7 @@ static const char *const level_names[] = {
     "DESTINY CABIN",
     "STAIRWAY HVN",
     "BIRD CAGE",
+    "CAGED PILLARS",
 };
 #define LEVEL_SELECT_COUNT ((int)(sizeof(level_names) / sizeof(level_names[0])))
 
@@ -380,6 +381,7 @@ static const GameState level_states[LEVEL_SELECT_COUNT] = {
     STATE_LOADING,        /* DESTINYS CABIN */
     STATE_LOADING,        /* STAIRWAY TO HEAVEN */
     STATE_LOADING,        /* BIRD CAGE */
+    STATE_LOADING,        /* CAGED PILLARS */
 };
 
 /* For STATE_LOADING entries, the area STATE_LOADING should switch to. */
@@ -462,6 +464,7 @@ static const GameState level_pending[LEVEL_SELECT_COUNT] = {
     STATE_DESTINYS_CABIN,
     STATE_STAIRWAY_TO_HEAVEN,
     STATE_BIRD_CAGE,
+    STATE_CAGED_PILLARS,
 };
 
 /* ---- Collapsible groups, used by both columns -----------------------------

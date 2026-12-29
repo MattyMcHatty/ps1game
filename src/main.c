@@ -141,7 +141,11 @@
 #include "stairway_to_heaven.h" /* ...and the stairs behind Heavens Gate's gate */
 #include "bird_cage.h"         /* ...and the Anzu's arena behind its anzu gate */
 #include "anzu.h"              /* ...and the Anzu Emergent in it */
-#include "anzu_boss.h"         /* ...and its opening scene */
+#include "anzu_boss.h"         /* ...and its opening scene and its death */
+#include "caged_pillars.h"     /* ...and the arena its second stage is in */
+#include "anzu_enraged.h"      /* ...the Anzu Enraged */
+#include "anzu_pillars.h"      /* ...the four it rises between */
+#include "anzu_boss2.h"        /* ...and that one's opening scene */
 #include "anzu_gate_menu.h"    /* ...and that gate's "no turning back" prompt */
 #include "lightning_tablet.h" /* ...and the tablet standing against its north wall */
 #include "destiny_tablet.h"   /* ...and the tablet inside Destinys Cabin */
@@ -394,6 +398,7 @@ void reset_game(RenderContext *ctx) {
     gula_reset();          /* ...and Gula, the Kennels' one-off, and her howl  */
     lamashtu_reset();      /* ...and Lamashtu's health and clip                */
     anzu_boss_reset();     /* ...and the Anzu Emergent, and its opening        */
+    anzu_boss2_reset();    /* ...and its second stage's */
     lamashtu_boss_reset(); /* ...and any half-played encounter of hers         */
     seal_reset();          /* ...and the Seal she leaves behind, and its scene */
     descent_to_hell_reset();/* ...and the fall it ends in, and the tube's RAM */
@@ -586,6 +591,7 @@ static void load_area_geometry(GameState area) {
         case STATE_DESTINYS_CABIN:   destinys_cabin_load_geometry(); break;
         case STATE_STAIRWAY_TO_HEAVEN: stairway_to_heaven_load_geometry(); break;
         case STATE_BIRD_CAGE:        bird_cage_load_geometry(); break;
+        case STATE_CAGED_PILLARS:    caged_pillars_load_geometry(); break;
         default: break;   /* title, menu, transitions: no room to build */
     }
 }
@@ -875,6 +881,24 @@ static void update_current_area(GameState area) {
     if (area == STATE_BIRD_CAGE && anzu_boss_cutscene()) {
         anzu_boss_update();
         anzu_update();
+        player_status_update();
+        update_particles();
+        /* THE HAND-OFF INTO CAGED PILLARS, its second stage. The death has
+           faded the arena and the body to black and held it; the next room is
+           loaded behind that black (the arena -> Seal hand-off's silent
+           transition), which is also what frees everything this stage held. */
+        if (anzu_boss_leaving()) {
+            pending_area      = STATE_CAGED_PILLARS;
+            cdaudio_stop();
+            silent_transition = 1;
+            game_state        = STATE_LOADING;
+        }
+        return;
+    }
+    /* ...and CAGED PILLARS' opening (src/anzu_boss2.h): the pillars, and the
+       Anzu Enraged. Nothing in the room can touch the player yet. */
+    if (area == STATE_CAGED_PILLARS && anzu_boss2_cutscene()) {
+        anzu_boss2_update();
         player_status_update();
         update_particles();
         return;
@@ -4115,6 +4139,15 @@ static void update_current_area(GameState area) {
         anzu_boss_update();
         anzu_update();
         item_pickups_update();
+    } else if (area == STATE_CAGED_PILLARS) {
+        /* CAGED PILLARS - the Anzu's second arena (src/caged_pillars.h): the
+           Bird Cage's walls, four pillars, one flat floor zone, no doors. Its
+           fight goes in anzu_boss2_update(). */
+        apply_collision_reception();
+        anzu_pillars_collide(&cam_x, &cam_z);
+        apply_height();
+        anzu_boss2_update();
+        item_pickups_update();
     } else if (area == STATE_ROOM_OF_TORSOS) {
         /* THE ROOM OF TORSOS - Chapter 3's eighteenth room: the shared wall
            routine, ONE flat floor zone and one door, the Room of Bones' shape.
@@ -4713,6 +4746,8 @@ static void draw_current_area(RenderContext *ctx, GameState area) {
         stairway_to_heaven_draw(ctx);
     else if (area == STATE_BIRD_CAGE)
         bird_cage_draw(ctx);
+    else if (area == STATE_CAGED_PILLARS)
+        caged_pillars_draw(ctx);
     else if (area == STATE_REAR_GATE)
         rear_gate_draw(ctx);
     else if (area == STATE_WEST_CORRIDOR)
@@ -5291,6 +5326,9 @@ int main(int argc, const char **argv) {
                                      registrations + TIM_SLOTs. */
     bird_cage_load_assets();      /* ...and the Bird Cage: ONE registration
                                      (the hay) + TIM_SLOTs. */
+    caged_pillars_load_assets();  /* ...and its second arena: ONE (the pillar)
+                                     + a TIM_SLOT. */
+    anzu_enraged_load_assets();   /* ...and that stage's skin. */
     anzu_load_assets();           /* ...and its boss's skin: ONE deferred
                                      registration, header only. Its mesh and
                                      clip are ROOM-SCOPED, read on the way
@@ -5807,6 +5845,7 @@ int main(int argc, const char **argv) {
             if (pending_area != STATE_ASAG_ARENA)       asags_free_model();
             if (pending_area != STATE_LAMASHTU_ARENA)   lamashtus_free_model();
             if (pending_area != STATE_BIRD_CAGE)        anzus_free_model();
+            if (pending_area != STATE_CAGED_PILLARS)    anzu_enraged_free_model();
             loading_screen_pump(&ctx);
 
             /* THE CHAPTER BOUNDARY, and it goes HERE for the reason the boss
@@ -5933,7 +5972,8 @@ int main(int argc, const char **argv) {
                    every global sound (weapons, menus, steps) resident.
                    SND_BANK_ANZU in src/sound.h. Before the chapter test,
                    which it would otherwise match. */
-                (pending_area == STATE_BIRD_CAGE) ? SND_BANK_ANZU :
+                (pending_area == STATE_BIRD_CAGE ||
+                 pending_area == STATE_CAGED_PILLARS) ? SND_BANK_ANZU :
                 area_is_underworld(pending_area) ? SND_BANK_UNDERWORLD :
                 area_is_catacombs(pending_area) ? SND_BANK_CATACOMBS :
                 SND_BANK_HOUSE);
@@ -6505,6 +6545,12 @@ int main(int argc, const char **argv) {
                    Lamashtu's are, with the free up above the bank swap: free
                    early, load late. ~226 KB (src/anzu.h). */
                 anzus_load_model();
+            } else if (pending_area == STATE_CAGED_PILLARS) {
+                /* CAGED PILLARS. Owns one (the pillar); Hell Hath No Fury's
+                   volcanic through its narrow uploader. Then the ANZU ENRAGED,
+                   after the textures as every boss is. */
+                caged_pillars_upload_textures();
+                anzu_enraged_load_model();
             } else if (pending_area == STATE_TOMB) {
                 /* THE TOMB. The two pages the two branches above stamp, plus a
                    THIRD - the loculus - through a third narrow uploader added
@@ -7617,6 +7663,11 @@ int main(int argc, const char **argv) {
                    the init's spawn, and where a debug jump lands. NO MUSIC
                    LINE: the chapter's block below names this room. */
                 bird_cage_init();
+            } else if (pending_area == STATE_CAGED_PILLARS) {
+                /* ONE ARRIVAL, out of the first stage's black - and where a
+                   debug jump lands. The spawn is where the scene puts the
+                   player back; the scene has the camera from here. */
+                caged_pillars_init();
             } else if (pending_area == STATE_ASAG_ARENA) {
                 asag_arena_init();   /* one arrival — the drop — so its spawn is
                                         not a default but the only one. Nothing
@@ -7798,7 +7849,9 @@ int main(int argc, const char **argv) {
                (CDAUDIO_DESTINY_TRACK, src/cdaudio.h). */
             /* THE BIRD CAGE: silent until the Anzu's opening starts the bosses'
                track (src/anzu_boss.c), the other three arenas' rule. */
-            if (pending_area == STATE_BIRD_CAGE)
+            /* ...and CAGED PILLARS the same: its scene starts the track again. */
+            if (pending_area == STATE_BIRD_CAGE ||
+                pending_area == STATE_CAGED_PILLARS)
                 cdaudio_stop();
             else if (pending_area == STATE_CHAMBER_OF_DESTINY)
                 cdaudio_play(CDAUDIO_DESTINY_TRACK, 1);
@@ -8132,7 +8185,8 @@ int main(int argc, const char **argv) {
                    game_state == STATE_THE_TUBE ||
                    game_state == STATE_DESTINYS_CABIN ||
                    game_state == STATE_STAIRWAY_TO_HEAVEN ||
-                   game_state == STATE_BIRD_CAGE) {
+                   game_state == STATE_BIRD_CAGE ||
+                   game_state == STATE_CAGED_PILLARS) {
             if (game_over) {
                 draw_lose_screen(&ctx);
             } else if (trial_end_active()) {
@@ -8267,9 +8321,12 @@ int main(int argc, const char **argv) {
                                /* ...and Lamashtu's opening and death. */
                                (area == STATE_LAMASHTU_ARENA &&
                                 lamashtu_boss_cutscene()) ||
-                               /* ...and the Anzu's opening. */
+                               /* ...and the Anzu's opening and death, and its
+                                  second stage's opening. */
                                (area == STATE_BIRD_CAGE &&
                                 anzu_boss_cutscene()) ||
+                               (area == STATE_CAGED_PILLARS &&
+                                anzu_boss2_cutscene()) ||
                                /* ...and the Seal's scene. */
                                (area == STATE_SEAL && seal_cutscene()) ||
                                /* ...and Descent to Hell, which is nothing
@@ -8474,7 +8531,8 @@ int main(int argc, const char **argv) {
                    left behind. Idempotent, so a cold boot does nothing. */
                 asags_free_model();
                 lamashtus_free_model();   /* ...and Lamashtu's, the same way */
-                anzus_free_model();       /* ...and the Anzu's */
+                anzus_free_model();       /* ...and the Anzu's, both stages */
+                anzu_enraged_free_model();
                 loading_screen_pump(&ctx);
                 /* COLLISION, for the same "the arena may hold any room at all"
                    reason as the geometry above. These two install the delivery
@@ -8600,6 +8658,7 @@ int main(int argc, const char **argv) {
             asags_free_model();
             lamashtus_free_model();
             anzus_free_model();
+            anzu_enraged_free_model();
             /* Put the opening sequence's voice back in the shared SPU region,
                the way it was at boot. Doing it HERE — while the player is
                looking at the title with the drive idle — is what keeps the

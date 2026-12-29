@@ -43,6 +43,8 @@ static int sky_gen_uv = 0;
 #define UW_SKY_SPIN_SHIFT  3
 static int     sky_spin       = 0;     /* set per draw: this model turns   */
 static int32_t sky_spin_clock = 0;
+static int32_t sky_light = 256;         /* underworld_sky_set_light */
+void underworld_sky_set_light(int32_t light) { sky_light = light; }
 static int32_t spin_cx = 0, spin_cz = 0;
 static int32_t spin_s = 0, spin_c = 4096;
 
@@ -308,7 +310,8 @@ static void draw_face(RenderContext *ctx, uint8_t *p, uint8_t *buf_end,
             if (ctx->next_packet + sizeof(POLY_FT4) > buf_end) return;
             POLY_FT4 *poly = (POLY_FT4 *)ctx->next_packet;
             setPolyFT4(poly);
-            setRGB0(poly, col[0], col[1], col[2]);
+            setRGB0(poly, (col[0] * sky_light) >> 8, (col[1] * sky_light) >> 8,
+                    (col[2] * sky_light) >> 8);
             poly->tpage = sky_tpage;
             poly->clut  = sky_clut;
             poly->u0 = g_u[a]; poly->v0 = g_v[a];
@@ -402,7 +405,8 @@ static void draw_upright_face(RenderContext *ctx, const uint8_t *p, uint8_t *buf
     uint32_t *ot  = &ctx->buffers[ctx->active_buffer].ot[UW_SKY_OT];
     uint32_t *q   = (uint32_t *)ctx->next_packet;
     uint32_t *qe  = (uint32_t *)(buf_end - sizeof(POLY_FT4));
-    uint32_t  rgb = (*(const uint32_t *)(p + 16) & 0x00FFFFFF) | (0x2Cu << 24);
+    uint32_t  rgb = (uint32_t)((p[16] * sky_light) >> 8) | (uint32_t)((p[17] * sky_light) >> 8) << 8 |
+                    (uint32_t)((p[18] * sky_light) >> 8) << 16 | (0x2Cu << 24);
     uint32_t  cl  = (uint32_t)sky_clut << 16, tp = (uint32_t)sky_tpage << 16;
     uint32_t  ul = 0;
     for (s = 0; s <= UW_SKY_SUB; s++) {

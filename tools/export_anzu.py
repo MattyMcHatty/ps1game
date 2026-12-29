@@ -199,4 +199,5 @@ def main():
     print("\n@@@ TOTAL PVA %d bytes (%.1f KB)" % (total, total / 1024.0))
 
 
-main()
+if __name__ == "__main__":      # tools/export_anzu_enraged.py imports this file
+    main()

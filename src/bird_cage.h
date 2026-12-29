@@ -27,12 +27,14 @@
    THE MUSIC is the bosses' (CDAUDIO_COURTYARD_TRACK, the Rabisu's, Asag's
    and Lamashtu's). The room loads SILENT; the Anzu's opening starts it.
 
-   THE SOUND BANK is its own, SND_BANK_ANZU (src/sound.h): only the
+   THE SOUND BANK is its own, SND_BANK_ANZU (src/sound.h), shared
+   with Caged Pillars: only the
    fight's clips, since everything the player makes a noise with is resident.
 
    Textures: four, one owned - see bird_cage.c. Chapter rules (the fog, the
    sky): src/underworld.h. THE BOSS: the Anzu Emergent, src/anzu.h (the body
-   and its fight) and src/anzu_boss.h (the opening). */
+   and its fight) and src/anzu_boss.h (the opening and the death, which leads on
+   to CAGED PILLARS, src/caged_pillars.h). */
 
 void bird_cage_load_assets(void);     /* startup: one registration + TIM_SLOTs */
 void bird_cage_load_geometry(void);   /* ROOM ENTRY: mesh + the sky            */

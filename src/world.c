@@ -263,8 +263,9 @@ static const GameState room_areas[WORLD_NUM_ROOMS] = {
     STATE_BIRD_CAGE,
 };
 
-/* A room with NO SLOT in room_areas[]: today only DESCENT TO HELL, Chapter 4's
-   opening cutscene. The player never has control there, never saves there, and
+/* A room with NO SLOT in room_areas[]: DESCENT TO HELL, Chapter 4's opening
+   cutscene, and CAGED PILLARS, the Anzu's second arena (sealed, no save point,
+   left only by dying or by what comes after it). The player never has control there, never saves there, and
    leaves only for the title, so there is nothing about it to persist - and
    giving it a slot would grow WorldDelta and reject every existing save for
    nothing. world_enter() and world_leave() skip their snapshot/restore for it
@@ -272,7 +273,7 @@ static const GameState room_areas[WORLD_NUM_ROOMS] = {
    be written over the DELIVERY AREA's state (see world_room_index in
    world.h). */
 static int area_untracked(GameState area) {
-    return area == STATE_DESCENT_TO_HELL;
+    return area == STATE_DESCENT_TO_HELL || area == STATE_CAGED_PILLARS;
 }
 
 static int room_index(GameState area) {

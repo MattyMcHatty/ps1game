@@ -1,0 +1,453 @@
+#include <stdint.h>
+#include <psxgpu.h>
+#include <psxgte.h>
+#include <inline_c.h>
+#include <smd/smd.h>
+#include "render.h"
+#include "cull_arena.h"
+#include "camera.h"
+#include "collision.h"          /* DEBUG_CULL_DIST */
+#include "room_data.h"
+#include "underworld_sky.h"     /* UW_SKY_OT */
+#include "bird_cage_tex_map.h"
+#include "caged_pillars_tex_map.h"
+#include "cage_mesh.h"
+
+/* THE CAGE'S MESH - see cage_mesh.h. Built for the Bird Cage and tuned there
+   (tools/DIAGNOSING_FRAME_RATE.txt STEP 3J, third fix); every measurement below
+   is that room's. */
+
+#define CAGE_MESH_PRIMS  962
+_Static_assert(BIRD_CAGE_PRIM_COUNT <= CAGE_MESH_PRIMS &&
+               CAGED_PILLARS_PRIM_COUNT <= CAGE_MESH_PRIMS, "raise CAGE_MESH_PRIMS");
+
+static SMD *bc_smd = NULL;
+static int  bc_tex_count = 0;
+static const uint16_t *tex_tpage, *tex_clut;    /* the room's own tables      */
+
+/* ---- The cull key, and its RADIUS ------------------------------------------
+   stw_build_cull_keys() verbatim (src/stairway_to_heaven.c, itself Heavens
+   Gate's; tools/DIAGNOSING_FRAME_RATE.txt STEP 3I for why the radius). Built
+   on the same call that reloads the mesh it describes, and nowhere else. */
+static int     bc_key_count = 0;
+static int32_t bc_y_lo = 0, bc_y_hi = 0;
+
+/* ---- THE CELL CULL: A WHOLE PATCH OF THE CAGE REJECTED BY ONE TEST ----------
+   Measured (Dec 2026, force-booted at the gate facing the Anzu): of the 962
+   primitives, 774 were rejected ONE AT A TIME by the distance, behind and side
+   tests (37 hblanks of the mesh's 126) to keep 188. The mesh's own order is
+   no help - smxlink writes it by texture, so a run of 16 consecutive prims
+   spans the whole cage (tried: 1 run in 61 ever rejected, and slower).
+   So at load every primitive is bucketed by its key point into a BC_GRID x
+   BC_GRID grid over the cage, and each cell keeps one XZ box (centre cx/cz,
+   half-extents hx/hz) holding its primitives' KEY POINTS, plus their largest
+   cull radius. Key points, not vertices: the per-prim distance and behind
+   tests read only the key, and the side test the key plus its radius, so
+   that is all a cell must bound - a vertex box was tried first and the long
+   walls and bars stretched every cell over the cage (nothing rejected).
+   The draw tests a cell's box against each of the three
+   per-primitive tests at its WORST case over the box; a cell that fails one
+   holds only primitives that would each have failed it, and is skipped
+   whole. A cell that passes is walked prim by prim through the SAME tests as
+   before, so the drawn set is unchanged. (The draw ORDER within one OT slot
+   changes, which matters only to two polys at exactly the same depth.)
+
+   THE TABLES BORROW cull_boxes. That array is the arena's per-primitive box
+   for the side test, and this room (Stairway's draw) never builds or reads
+   it, so its 16 KB sit idle here; the bucket order, each prim's byte offset
+   (in words) and the cells take ~4.6 KB of it. cull_arena.h's one rule holds:
+   built in cage_mesh_bind with the keys, nowhere else.
+
+   >>> AND THE CELLS' PRIMS CARRY ALL THE LOOP NEEDS TO REJECT ONE. <<< BcPrim
+   is the key, the radius, the offset and the per-prim answers that never
+   change (texture, flat, no-cull, triangle), in draw order: two word reads
+   and no table lookups. bc_shade is the fogged colour for each fog factor. All
+   of it (~10 KB) fits the same idle array. */
+#define BC_GRID   8
+#define BC_CELLS  (BC_GRID * BC_GRID)
+typedef struct {
+    int16_t  cx, cz, hx, hz;    /* the cell's key-point box               */
+    uint16_t start, count;      /* its run in bc_order / bc_off4             */
+    int16_t  rmax;              /* largest cull_keys[].pad among them        */
+    int16_t  spare;
+} BcCell;
+typedef struct {
+    int16_t  x, z;              /* the key point                          */
+    uint16_t off4;              /* byte offset into p_prims, /4           */
+    uint8_t  rad;               /* cull_keys[].pad: 255 = unbounded       */
+    uint8_t  fl;                /* BCF_*                                  */
+} BcPrim;
+#define BCF_TEX     0x03
+#define BCF_FLAT    0x04
+#define BCF_NOCULL  0x08
+#define BCF_TRI     0x10
+static BcCell   *bc_cells;
+static uint32_t *bc_shade;      /* 257: fog factor -> packed RGB             */
+static BcPrim   *bc_prims;      /* cell by cell                              */
+static int       bc_cells_ok = 0;
+_Static_assert(CAGE_MESH_PRIMS * (sizeof(BcPrim) + 1) +
+               BC_CELLS * sizeof(BcCell) + 257 * 4 <= sizeof(cull_boxes),
+               "the cage's draw tables outgrew cull_boxes");
+
+/* Every prim of an smxlink mesh is 128,128,128, so the shade depends on the fog
+   factor alone. Rebuilt only when the colours or the light move, which in play
+   is never. */
+static CageLook shade_look;
+static void bc_build_shade(const CageLook *l) {
+    int i;
+    if (l->light == shade_look.light && l->r == shade_look.r &&
+        l->g == shade_look.g && l->b == shade_look.b) return;
+    shade_look = *l;
+    for (i = 0; i <= 256; i++) {
+        uint32_t r = (uint32_t)((128 * i + l->r * (256 - i)) >> 8);
+        uint32_t g = (uint32_t)((128 * i + l->g * (256 - i)) >> 8);
+        uint32_t b = (uint32_t)((128 * i + l->b * (256 - i)) >> 8);
+        bc_shade[i] = (r * l->light) >> 8 | ((g * l->light) >> 8) << 8 |
+                      ((b * l->light) >> 8) << 16;
+    }
+}
+
+static void bc_build_cells(int n) {
+    bc_cells_ok = 0;
+    uint8_t *arena = (uint8_t *)cull_boxes;
+    bc_cells = (BcCell *)arena;
+    bc_shade = (uint32_t *)(bc_cells + BC_CELLS);
+    bc_prims = (BcPrim *)(bc_shade + 257);
+    uint8_t *cell_of = (uint8_t *)(bc_prims + n);   /* scratch, for the fill */
+
+    /* The grid spans the key points. */
+    int32_t kx0 = 32767, kx1 = -32768, kz0 = 32767, kz1 = -32768;
+    int i;
+    for (i = 0; i < n; i++) {
+        if (cull_keys[i].x < kx0) kx0 = cull_keys[i].x;
+        if (cull_keys[i].x > kx1) kx1 = cull_keys[i].x;
+        if (cull_keys[i].z < kz0) kz0 = cull_keys[i].z;
+        if (cull_keys[i].z > kz1) kz1 = cull_keys[i].z;
+    }
+    int32_t sx = (kx1 - kx0) / BC_GRID + 1, sz = (kz1 - kz0) / BC_GRID + 1;
+
+    /* Each cell's vertex box and radius, and how many prims it holds. */
+    int32_t lo_x[BC_CELLS], hi_x[BC_CELLS], lo_z[BC_CELLS], hi_z[BC_CELLS];
+    for (i = 0; i < BC_CELLS; i++) {
+        lo_x[i] = lo_z[i] = 32767;
+        hi_x[i] = hi_z[i] = -32768;
+        bc_cells[i].count = 0;
+        bc_cells[i].rmax  = 0;
+    }
+    for (i = 0; i < n; i++) {
+        int32_t kx = cull_keys[i].x, kz = cull_keys[i].z;
+        int c = ((kz - kz0) / sz) * BC_GRID + (kx - kx0) / sx;
+        if (kx < lo_x[c]) lo_x[c] = kx;
+        if (kx > hi_x[c]) hi_x[c] = kx;
+        if (kz < lo_z[c]) lo_z[c] = kz;
+        if (kz > hi_z[c]) hi_z[c] = kz;
+        if (cull_keys[i].pad > bc_cells[c].rmax) bc_cells[c].rmax = cull_keys[i].pad;
+        bc_cells[c].count++;
+        cell_of[i] = (uint8_t)c;
+    }
+    int start = 0;
+    for (i = 0; i < BC_CELLS; i++) {
+        BcCell *e = &bc_cells[i];
+        e->start = (uint16_t)start;
+        start += e->count;
+        if (e->count) {
+            e->cx = (int16_t)((lo_x[i] + hi_x[i]) >> 1);
+            e->cz = (int16_t)((lo_z[i] + hi_z[i]) >> 1);
+            e->hx = (int16_t)(hi_x[i] - e->cx + 1);   /* +1: the >>1 rounding */
+            e->hz = (int16_t)(hi_z[i] - e->cz + 1);
+        }
+        e->spare = 0;
+    }
+
+    /* Fill: a counting sort. */
+    uint16_t fill[BC_CELLS];
+    for (i = 0; i < BC_CELLS; i++) fill[i] = bc_cells[i].start;
+    uint8_t *p0 = (uint8_t *)bc_smd->p_prims, *p = p0;
+    for (i = 0; i < n; i++) {
+        SMD_PRI_TYPE *pt = (SMD_PRI_TYPE *)p;
+        uint16_t     *vi = (uint16_t *)(p + 4);
+        SVECTOR      *vt = bc_smd->p_verts;
+        BcPrim       *e  = &bc_prims[fill[cell_of[i]]++];
+        int quad = pt->type >= 2, tex = room_tex_map[i];
+        if (pt->len & 3) return;                /* not word-sized: no draw */
+        e->x    = cull_keys[i].x;
+        e->z    = cull_keys[i].z;
+        e->rad  = cull_keys[i].pad;
+        e->off4 = (uint16_t)((p - p0) >> 2);
+        /* A poly the exporter left untextured shows as slot 0: plainly wrong. */
+        e->fl   = (uint8_t)(tex < bc_tex_count ? tex : 0);
+        if (!quad) e->fl |= BCF_TRI;
+        if (pt->nocull || room_nocull(i)) e->fl |= BCF_NOCULL;
+        if (poly_is_flat_y(&vt[vi[0]], &vt[vi[1]], &vt[vi[2]], quad ? &vt[vi[3]] : 0))
+            e->fl |= BCF_FLAT;
+        p += pt->len;
+    }
+
+    shade_look.light = -1;              /* the arena held another room's */
+    bc_cells_ok = 1;
+}
+
+void cage_mesh_bind(SMD *smd, int n_tex, const uint16_t *tpage, const uint16_t *clut) {
+    bc_smd       = smd;
+    bc_tex_count = n_tex;
+    tex_tpage    = tpage;
+    tex_clut     = clut;
+    bc_key_count = 0;
+    bc_cells_ok  = 0;
+    if (!bc_smd) return;
+    uint8_t *p = (uint8_t *)bc_smd->p_prims;
+    int i, n = bc_smd->n_prims;
+    if (n > CAGE_MESH_PRIMS) n = CAGE_MESH_PRIMS;
+    bc_y_lo = bc_y_hi = 0;
+    for (i = 0; i < n; i++) {
+        SMD_PRI_TYPE *pt = (SMD_PRI_TYPE *)p;
+        uint16_t     *vi = (uint16_t *)(p + 4);
+        SVECTOR      *v0 = &bc_smd->p_verts[vi[0]];
+        int nv = (pt->type >= 2) ? 4 : 3;
+        int16_t lo_x = v0->vx, hi_x = v0->vx;
+        int16_t lo_z = v0->vz, hi_z = v0->vz;
+        int k;
+        for (k = 0; k < nv; k++) {
+            SVECTOR *vk = &bc_smd->p_verts[vi[k]];
+            if (vk->vx < lo_x) lo_x = vk->vx;
+            if (vk->vx > hi_x) hi_x = vk->vx;
+            if (vk->vz < lo_z) lo_z = vk->vz;
+            if (vk->vz > hi_z) hi_z = vk->vz;
+            if (vk->vy < bc_y_lo) bc_y_lo = vk->vy;
+            if (vk->vy > bc_y_hi) bc_y_hi = vk->vy;
+        }
+        cull_keys[i].x      = v0->vx;
+        cull_keys[i].z      = v0->vz;
+        cull_keys[i].stride = pt->len;
+        {
+            int32_t rad = (hi_x - lo_x) + (hi_z - lo_z);   /* >= any |v - v0| */
+            rad = (rad + 3) >> 2;
+            cull_keys[i].pad = (uint8_t)(rad >= 255 ? 255 : rad);
+        }
+        p += pt->len;
+    }
+    bc_key_count = n;
+    bc_build_cells(n);
+}
+
+/* ---- The mesh --------------------------------------------------------------
+   cage_mesh_draw() is Stairway to Heaven's draw_stw_smd() verbatim (itself
+   Heavens Gate's): the caller's fog (CageLook),
+   the key-point-and-radius side cull, and far primitives clamped one OT slot
+   in front of the sky.
+
+   >>> THE PICTURE IS THAT LOOP'S; THE WORK IS NOT (STEP 3J, third fix). <<<
+   The generic loop cost ~1000 cycles a drawn poly: byte-wide stores, three
+   fog multiplies, two table lookups and twelve edge compares, for a mesh with
+   one colour and no untextured poly. Here the constant answers are in BcPrim,
+   the shade is one table read, the GTE writes its points straight into the
+   packet (which is only claimed once the poly is kept), and its FLAG register
+   answers the edge and depth guards in one test. */
+void cage_mesh_draw(RenderContext *ctx, const CageLook *look) {
+    if (!bc_smd || !bc_cells_ok || look->light <= 0) return;
+    bc_build_shade(look);
+
+    /* HOISTED OUT OF THE LOOP (STEP 3C fix 1): none of these can change while
+       a frame is being queued. */
+    int32_t cull = DEBUG_CULL_DIST();
+    if (!cull) cull = look->far_d;
+    int32_t fog_start = look->near_d < cull ? look->near_d : cull / 2;
+    int32_t fog_inv   = ((256 << 16) + (cull - fog_start) - 1) / (cull - fog_start);
+    int32_t sn = isin(cam_rot), cs = icos(cam_rot);
+    uint8_t *buf_end = ctx->buffers[ctx->active_buffer].buffer + BUFFER_LENGTH;
+
+    /* ---- THE SIDE-PLANE CULL'S PER-FRAME TERMS ------------------------------
+       Hell Hath No Fury's, unchanged: see draw_hhnf_smd for the derivation
+       (the pitch bound, the 10*R radius term and the arithmetic). */
+#define BC_SIDE_MARGIN  (8 << 12)
+    int     no_frustum = (DEBUG_EXPERIMENT() == DBG_EXP_NO_FRUSTUM);
+    int     pitched    = (cam_pitch != 0);
+    int32_t pc = icos(cam_pitch);
+    int32_t pslack = 0;
+    if (pc < 0) no_frustum = 1;
+    if (pitched) {
+        int32_t ps   = isin(cam_pitch);
+        int32_t dylo = bc_y_lo - cam_y, dyhi = bc_y_hi - cam_y;
+        if (ps   < 0) ps   = -ps;
+        if (dylo < 0) dylo = -dylo;
+        if (dyhi < 0) dyhi = -dyhi;
+        pslack = ps * (dylo > dyhi ? dylo : dyhi) + 512;
+    }
+
+    /* The cell cull's per-frame terms (BcCell). Its side test is the per-prim
+       one rearranged: a prim goes when 8*sd - 5*f (or -8*sd - 5*f) exceeds
+       BC_SIDE_MARGIN + its radius term, and both forms are linear in dx/dz.
+       Worked in sixteenths so nothing overflows across a 32k-unit world: the
+       coefficients are floored (>>4) and every rounding is charged AGAINST
+       the reject, so a cell is only ever dropped when the exact test agrees.
+       Pitched, the side test is left to the prims (as their f changes). */
+    int32_t a1 = (8 * cs - 5 * sn) >> 4,  b1 = (-8 * sn - 5 * cs) >> 4;
+    int32_t a2 = (-8 * cs - 5 * sn) >> 4, b2 = (8 * sn - 5 * cs) >> 4;
+    int32_t aa1 = (a1 < 0 ? -a1 : a1) + 1, ab1 = (b1 < 0 ? -b1 : b1) + 1;
+    int32_t aa2 = (a2 < 0 ? -a2 : a2) + 1, ab2 = (b2 < 0 ? -b2 : b2) + 1;
+    int32_t asn = sn < 0 ? -sn : sn, acs = cs < 0 ? -cs : cs;
+    int     cell_sides = !no_frustum && !pitched;
+    int32_t side0 = BC_SIDE_MARGIN;
+    int     c;
+
+    const uint8_t *p0 = (const uint8_t *)bc_smd->p_prims;
+    const SVECTOR *vt = bc_smd->p_verts;
+    uint32_t *ot = ctx->buffers[ctx->active_buffer].ot;
+    uint32_t *q  = (uint32_t *)ctx->next_packet;
+    uint32_t *qend = (uint32_t *)(buf_end - sizeof(POLY_FT4));
+    const int32_t cx = cam_x, cz = cam_z;
+
+    for (c = 0; c < BC_CELLS; c++) {
+        /* >>> A CELL WHOLLY OUT IS SKIPPED WHOLE (BcCell). <<< Each test is
+           the per-primitive one below at its worst over the cell's box. */
+        const BcCell *e = &bc_cells[c];
+        if (!e->count) continue;
+        {
+            int32_t cdx = (int32_t)e->cx - cx;
+            int32_t cdz = (int32_t)e->cz - cz;
+            int32_t adx = cdx < 0 ? -cdx : cdx, adz = cdz < 0 ? -cdz : cdz;
+            int32_t mx = adx - e->hx, mz = adz - e->hz;
+            if ((mx > 0 ? mx : 0) + (mz > 0 ? mz : 0) > cull) continue;
+            if (cdx * sn + cdz * cs + e->hx * asn + e->hz * acs < -(700 << 12)) continue;
+            if (cell_sides && e->rmax != 255) {
+                int32_t lim = ((BC_SIDE_MARGIN + ((e->rmax * 40) << 12)) >> 4) + 1;
+                int32_t m1 = cdx * a1 + cdz * b1 - e->hx * aa1 - e->hz * ab1 - adx - adz;
+                int32_t m2 = cdx * a2 + cdz * b2 - e->hx * aa2 - e->hz * ab2 - adx - adz;
+                if (m1 > lim || m2 > lim) continue;
+            }
+        }
+
+        const BcPrim *pr = &bc_prims[e->start], *pe = pr + e->count;
+        for (; pr < pe; pr++) {
+            int32_t dx = (int32_t)pr->x - cx;
+            int32_t dz = (int32_t)pr->z - cz;
+            if ((dx < 0 ? -dx : dx) + (dz < 0 ? -dz : dz) > cull) continue;
+            int32_t f = dx * sn + dz * cs;
+            if (f < -(700 << 12)) continue;
+            /* The side planes, off the key point and its radius. */
+            if (!no_frustum && pr->rad != 255) {
+                int32_t sd = dx * cs - dz * sn;
+                if (pitched) f = (((f >> 8) * pc) >> 4) + pslack;
+                f = f * 5 + side0 + (((int32_t)pr->rad * 40) << 12);   /* >= 10R */
+                if (sd * 8 > f || -sd * 8 > f) continue;
+            }
+
+            const uint32_t *pw = (const uint32_t *)(p0 + ((uint32_t)pr->off4 << 2));
+            int      fl  = pr->fl;
+            uint32_t i01 = pw[1], i23 = pw[2];
+            const SVECTOR *v0 = &vt[i01 & 0xFFFF], *v2 = &vt[i23 & 0xFFFF];
+            int32_t  otz, nclip;
+            uint32_t flg;
+
+            gte_ldv3(v0, &vt[i01 >> 16], v2);
+            gte_rtpt();
+            /* FLAG 18: a depth at or behind the eye. 14/13: a point past
+               +-1024, where the GPU could not draw it anyway. */
+            __asm__ volatile ("cfc2 %0, $31\n\tnop" : "=r"(flg));
+            if (flg & ((1u << 18) | (1u << 14) | (1u << 13))) continue;
+            if (!(fl & BCF_NOCULL)) {
+                gte_nclip();
+                gte_stopz(&nclip);
+                if (nclip <= 0) continue;
+            }
+            if (q > qend) goto full;
+            gte_stsxy3(q + 2, q + 4, q + 6);
+
+            if (fl & BCF_TRI) {
+                if (fl & BCF_FLAT) {
+                    int32_t sz[3];
+                    gte_stsz3c(sz);
+                    otz = otz_far3(sz[0], sz[1], sz[2]);
+                } else {
+                    gte_avsz3();
+                    gte_stotz(&otz);
+                }
+            } else {
+                gte_ldv0(&vt[i23 >> 16]);
+                gte_rtps();
+                __asm__ volatile ("cfc2 %0, $31\n\tnop" : "=r"(flg));
+                if (flg & ((1u << 18) | (1u << 14) | (1u << 13))) continue;
+                gte_stsxy(q + 8);
+                /* Horizontal polys sort by their farthest corner, not their
+                   average, so floors stay behind whatever stands on them. */
+                if (fl & BCF_FLAT) {
+                    int32_t sz[4];
+                    gte_stsz4c(sz);
+                    otz = otz_far4(sz[0], sz[1], sz[2], sz[3]);
+                } else {
+                    gte_avsz4();
+                    gte_stotz(&otz);
+                }
+            }
+            if (otz <= 0) continue;
+            otz += 40;
+            if (otz >= UW_SKY_OT) otz = UW_SKY_OT - 1;   /* in front of the sky */
+
+            dx = (((int32_t)v0->vx + v2->vx) / 2) - cx;
+            dz = (((int32_t)v0->vz + v2->vz) / 2) - cz;
+            int32_t dist = (dx < 0 ? -dx : dx) + (dz < 0 ? -dz : dz);
+            int32_t fog  = dist < fog_start ? fog_start : (dist > cull ? cull : dist);
+            /* The per-poly DIVIDE as a multiply by the frame's reciprocal: a
+               1/256 shade out at worst, and never past 256. */
+            uint32_t rgb = bc_shade[((cull - fog) * fog_inv) >> 16];
+
+            int      ti  = fl & BCF_TEX;
+            uint32_t u01 = pw[5], u23 = pw[6], link = ot[otz];
+            q[3] = (u01 & 0xFFFF) | ((uint32_t)tex_clut[ti]  << 16);
+            q[5] = (u01 >> 16)    | ((uint32_t)tex_tpage[ti] << 16);
+            q[7] = u23 & 0xFFFF;
+            ot[otz] = (link & 0xFF000000) | ((uint32_t)q & 0x00FFFFFF);
+            if (fl & BCF_TRI) {
+                q[1] = rgb | (0x24u << 24);
+                q[0] = (7u << 24) | (link & 0x00FFFFFF);
+                q += 8;
+            } else {
+                q[1] = rgb | (0x2Cu << 24);
+                q[9] = u23 >> 16;
+                q[0] = (9u << 24) | (link & 0x00FFFFFF);
+                q += 10;
+            }
+        }
+    }
+full:
+    ctx->next_packet = (uint8_t *)q;
+}
+
+/* ---- For what stands in the cage (cage_mesh.h) ------------------------------------- */
+int cage_visible(int32_t x, int32_t z, int32_t y_lo, int32_t y_hi, int32_t radius) {
+    int32_t dx = x - cam_x, dz = z - cam_z;
+    int32_t sn = isin(cam_rot), cs = icos(cam_rot);
+    int32_t f  = dx * sn + dz * cs;
+    int32_t pc = icos(cam_pitch);
+    if (f < -((700 + radius) << 12)) return 0;
+    if (DEBUG_EXPERIMENT() == DBG_EXP_NO_FRUSTUM || pc < 0) return 1;
+    int32_t sd = dx * cs - dz * sn;
+    if (cam_pitch != 0) {
+        int32_t ps = isin(cam_pitch), dylo = y_lo - cam_y, dyhi = y_hi - cam_y;
+        if (ps   < 0) ps   = -ps;
+        if (dylo < 0) dylo = -dylo;
+        if (dyhi < 0) dyhi = -dyhi;
+        f = (((f >> 8) * pc) >> 4) + ps * (dylo > dyhi ? dylo : dyhi) + 512;
+    }
+    f = f * 5 + BC_SIDE_MARGIN + ((radius * 10) << 12);
+    return sd * 8 <= f && -sd * 8 <= f;
+}
+
+int32_t cage_clear(const CageLook *l, int32_t x, int32_t z) {
+    int32_t cull = DEBUG_CULL_DIST();
+    if (!cull) cull = l->far_d;
+    int32_t start = l->near_d < cull ? l->near_d : cull / 2;
+    int32_t dx = x - cam_x, dz = z - cam_z;
+    int32_t dist = (dx < 0 ? -dx : dx) + (dz < 0 ? -dz : dz);
+    if (dist <= start) return 256;
+    if (dist >= cull)  return 0;
+    return ((cull - dist) << 8) / (cull - start);
+}
+
+uint32_t cage_rgb(const CageLook *l, int32_t r, int32_t g, int32_t b, int32_t clear) {
+    int32_t f = 256 - clear;
+    r = ((r * clear + l->r * f) >> 8) * l->light;
+    g = ((g * clear + l->g * f) >> 8) * l->light;
+    b = ((b * clear + l->b * f) >> 8) * l->light;
+    return (uint32_t)(r >> 8) | (uint32_t)(g >> 8) << 8 | (uint32_t)(b >> 8) << 16;
+}

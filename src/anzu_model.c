@@ -1,0 +1,142 @@
+#include <stdint.h>
+#include <stdlib.h>
+#include <string.h>
+#include <psxgpu.h>
+#include <psxgte.h>
+#include <inline_c.h>
+#include <smd/smd.h>
+#include "render.h"
+#include "underworld_sky.h"     /* UW_SKY_OT */
+#include "anzu.h"               /* anzu_read_file */
+#include "anzu_model.h"
+
+/* See anzu_model.h. */
+
+int anzu_model_load(AnzuModel *m, const char *file, uint16_t tpage, uint16_t clut) {
+    memset(m, 0, sizeof *m);
+    /* >>> READ TWICE, SO THE FILE ENDS UP ABOVE WHAT IS BUILT FROM IT. <<< The
+       first read is for its size; the block then takes its place at the bottom
+       of the heap, the second goes in after it, and freeing THAT leaves the room
+       on top, in one piece, for the clips. */
+    void *buf = anzu_read_file(file);
+    SMD  *smd = buf ? smdInitData(buf) : NULL;
+    if (!smd) return 0;
+    int nv = smd->n_verts, nt = smd->n_prims, n3 = (nv + 2) / 3 * 3, k, b;
+    free(buf);
+
+    int size = 2 * nt * sizeof(POLY_FT3) + (n3 + nv) * sizeof(SVECTOR) + n3 * 8 +
+               nt * 3 * sizeof(uint16_t);
+    uint8_t *p = (uint8_t *)malloc(size);
+    uint32_t sp;
+    __asm__ volatile("move %0, $sp" : "=r"(sp));
+    if (!p) return 0;
+    if ((uint32_t)p + size + 2048 > sp) { free(p); return 0; }  /* the stack's */
+    buf = anzu_read_file(file);
+    smd = buf ? smdInitData(buf) : NULL;
+    if (!smd) { free(p); return 0; }
+
+    m->block  = p;
+    m->nv = nv; m->nt = nt; m->n3 = n3;
+    m->set[0] = (POLY_FT3 *)p;
+    m->set[1] = m->set[0] + nt;
+    m->pose   = (SVECTOR *)(m->set[1] + nt);
+    m->bind   = m->pose + n3;
+    m->xy     = (uint32_t *)(m->bind + nv);
+    m->z      = (int32_t *)(m->xy + n3);
+    m->idx    = (uint16_t *)(m->z + n3);
+    memcpy(m->bind, smd->p_verts, nv * sizeof(SVECTOR));
+    memset(m->pose, 0, n3 * sizeof(SVECTOR));
+    memcpy(m->pose, smd->p_verts, nv * sizeof(SVECTOR));
+
+    const uint8_t *q = (const uint8_t *)smd->p_prims;
+    for (k = 0; k < nt; k++) {
+        const SMD_PRI_TYPE *pt = (const SMD_PRI_TYPE *)q;
+        const uint16_t *vi = (const uint16_t *)(q + 4);
+        const uint8_t  *uv = q + 20;
+        if (pt->type >= 2 || pt->c_type || !pt->texture) break;
+        for (b = 0; b < 3; b++) m->idx[k * 3 + b] = vi[b];
+        for (b = 0; b < 2; b++) {
+            POLY_FT3 *f = &m->set[b][k];
+            setPolyFT3(f);
+            f->u0 = uv[0]; f->v0 = uv[1];
+            f->u1 = uv[2]; f->v1 = uv[3];
+            f->u2 = uv[4]; f->v2 = uv[5];
+            f->tpage = tpage | getTPage(0, 1, 0, 0);
+            f->clut  = clut;
+            f->pad   = 0;
+        }
+        q += pt->len;
+    }
+    free(buf);
+    if (k < nt) { anzu_model_free(m); return 0; }
+    return 1;
+}
+
+void anzu_model_free(AnzuModel *m) {
+    if (m->block) free(m->block);
+    memset(m, 0, sizeof *m);
+}
+
+void anzu_model_draw(RenderContext *ctx, const AnzuModel *m, uint32_t code,
+                     const uint32_t *two_sided) {
+    /* >>> EVERY VERTEX PROJECTED ONCE, NOT ONCE PER TRIANGLE THAT USES IT. <<<
+       A vertex past the +-1023 guard, or with no depth, gets z 0, which the
+       triangle loop drops. AND THAT TEST ONLY ON A TRIPLE THE GTE SAYS
+       OVERFLOWED: RTPT raises FLAG bits 14/13 when any of its three points
+       leaves the range, and a separate pass over all of them measured 9
+       hblanks, twice the projection itself. */
+    {
+        const SVECTOR *s3 = m->pose;
+        uint32_t *xy = m->xy;
+        int32_t  *zz = m->z;
+        int v, j, n3 = m->n3;
+        for (v = 0; v < n3; v += 3, s3 += 3, xy += 3, zz += 3) {
+            uint32_t flg;
+            gte_ldv3c(s3);
+            gte_rtpt();
+            gte_stsxy3c(xy);
+            gte_stsz3c(zz);
+            __asm__ volatile ("cfc2 %0, $31\n\tnop" : "=r"(flg));
+            if (flg & ((1u << 14) | (1u << 13))) {
+                DVECTOR *d = (DVECTOR *)xy;
+                for (j = 0; j < 3; j++)
+                    if (d[j].vx <= -1023 || d[j].vx >= 1023 ||
+                        d[j].vy <= -1023 || d[j].vy >= 1023) zz[j] = 0;
+            }
+        }
+    }
+
+    /* These packets live outside the frame's packet buffer, so the perf meter's
+       B/p does not count them. */
+    uint32_t       *ot  = ctx->buffers[ctx->active_buffer].ot;
+    uint32_t       *q   = (uint32_t *)m->set[ctx->active_buffer];
+    const uint16_t *ix  = m->idx;
+    const uint32_t *sxy = m->xy;
+    const int32_t  *szz = m->z;
+    int k, n = m->nt;
+    for (k = 0; k < n; k++, q += 8, ix += 3) {
+        int i0 = ix[0], i1 = ix[1], i2 = ix[2];
+        uint32_t xy0 = sxy[i0], xy1 = sxy[i1], xy2 = sxy[i2];
+        int32_t nclip, otz;
+        gte_ldsxy3(xy0, xy1, xy2);
+        gte_nclip();
+        gte_stopz(&nclip);
+        if (nclip <= 0 && (nclip == 0 || !two_sided ||
+                           !(two_sided[k >> 5] >> (k & 31) & 1))) continue;
+        int32_t z0 = szz[i0], z1 = szz[i1], z2 = szz[i2];
+        if (z0 == 0 || z1 == 0 || z2 == 0) continue;
+        gte_ldsz3(z0, z1, z2);
+        gte_avsz3();
+        gte_stotz(&otz);
+        if (otz <= 0) continue;
+        otz += 38;   /* two nearer than the room's +40: Asag's tie-break */
+        if (otz >= UW_SKY_OT) otz = UW_SKY_OT - 1;
+        q[1] = code;
+        q[2] = xy0;
+        q[4] = xy1;
+        q[6] = xy2;
+        uint32_t link = ot[otz];
+        q[0]    = (7u << 24) | (link & 0x00FFFFFF);
+        ot[otz] = (link & 0xFF000000) | ((uint32_t)q & 0x00FFFFFF);
+    }
+}

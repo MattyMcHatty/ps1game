@@ -907,7 +907,8 @@ typedef enum {
        FIREBALL), the menus (CURSOR, SELECT, BACK), HURT, DIE, the footsteps,
        PICKUP, DOOR, UNLOCK and SLAM are SND_RESIDENT and play under every
        bank, so the bank holds only what the fight adds: DMNSPEAK (the
-       opening's two lines) and SLAM_ASAG (its paws landing). Tag any more
+       opening's two lines), SLAM_ASAG (its paws landing) and EXPLODE (its
+       death). CAGED PILLARS, its second arena, is on it too. Tag any more
        clips SND_BANK_ANZU as they are added, and re-run
        tools/spu_budget.py: free until it is the largest bank.
 

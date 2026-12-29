@@ -116,7 +116,7 @@ disc = disc_files()
 # is what bought back the 6,308 bytes its six files were wasting at the top of
 # the heap - the faint clip was being refused by 936 of them. See read_file()
 # there. Anything else added to this set must do the same thing in the source.
-EXACT_SIZE_MODULES = {'asag.c', 'anzu.c'}   # anzu.c: asag.c's read_file, via lamashtu.c
+EXACT_SIZE_MODULES = {'asag.c', 'anzu.c', 'anzu_enraged.c'}   # anzu.c: asag.c's read_file, via lamashtu.c
 # ...and since November 2026 every prop module whose read_file()/load_file() is
 # a wrapper round src/cd_file.c's cd_read_file(), which reads whole sectors and
 # then realloc()s the block down to the file (in place - see cd_file.h). Found
@@ -217,6 +217,7 @@ def _free_assets_body(src):
 # under-report this whole block exists to fix.
 TABLE_DRIVEN_SCOPED = {
     'asag.c': 'asags_free_model',   # 8 part meshes + 14 .pva clips
+    'anzu_enraged.c': 'anzu_enraged_free_model',
     'anzu.c': 'anzus_free_model',   # mesh + clip table (reads ONE clip;
                                     # counted as both, and the texmgr-streamed
                                     # .TIM too: over-reports ~77 KB, which

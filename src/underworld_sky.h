@@ -64,6 +64,11 @@ void underworld_sky_unload(void);            /* every transition               *
    AFTER the view matrix is loaded into the GTE; it leaves the view loaded. */
 void underworld_sky_draw(RenderContext *ctx, int32_t cx, int32_t cy, int32_t cz);
 
+/* How bright it is drawn, 256 (its own colours, the default) to 0. The Bird Cage
+   fades it out round its boss's death and PUTS IT BACK after every draw, so no
+   other room ever sees less than 256. */
+void underworld_sky_set_light(int32_t light);
+
 /* The OT slot the sky uses. A room's own mesh must clamp its far end to the
    slot in front of it, or a far poly could share the sky's slot and be drawn
    under it. */

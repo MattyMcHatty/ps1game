@@ -91,18 +91,19 @@
    Bird Cage, AFTER its texture upload; anzus_free_model() on every OTHER
    transition, with the other bosses' frees, and on the way to the title.
 
-       ANZUEMRG.SMD   440 verts, 434 tris (normals stripped)   ~21 KB
+       ANZUEMRG.SMD   440 verts, 434 tris: NOT KEPT (src/anzu_model.h)
        ANZIDLE.PVA    16 frames, PVA2, 10 fps                 42,252
        ANZRUN.PVA     12 frames, PVA2, 15 fps                 31,692
        ANZBRTH.PVA    15 frames, PVA2, 10 fps                 39,612
        ANZSLAM.PVA    22 frames, PVA2, 10 fps                 58,092
-       pose scratch   441 SVECTORs + projected points          7,056
-       packets        2 x 434 POLY_FT3 + indices              30,380
-   MEASURED 29 Dec 2026, with the fight built (headless Redux, force-booted):
+       the model      packets, pose, bind pose, one block     40,956
+   MEASURED 29 Dec 2026, with both stages built (headless Redux, force-booted):
    all four clips in, and the largest block left under the stack margin is
-   ~19.5 KB. It was 36,913 before the fight. THE NEXT PART OF THE FIGHT, AND
-   THE DEATH, COME OUT OF THAT, so re-measure as they grow; the first lever is
-   a clip's rate, not the heap.
+   ~18 KB. ALL CODE ADDED TO THE GAME COMES OUT OF THAT: below 0 the last clip,
+   the slam, is refused and it slides about instead. Re-measure as the game
+   grows; the first lever is a clip's rate, not the heap. The SECOND STAGE does not come out
+   of that: it is another room (src/caged_pillars.h), and all of this is freed
+   on the way into it.
 
    ---- THE SKIN ---------------------------------------------------------------
    textures/anzu/anzu emergent.tim, 128x128 8bpp at x512 y0 (rocks' page),
@@ -248,6 +249,13 @@ void anzus_load_model(void);
 /* Every other transition, and the title. Idempotent. */
 void anzus_free_model(void);
 
+/* The reader both stages load through (src/anzu_enraged.c): exact-size malloc,
+   NULL rather than a read over the stack. Between a begin and an end, in
+   STATE_LOADING only. */
+void  anzu_read_begin(void);
+void *anzu_read_file(const char *name);
+void  anzu_read_end(void);
+
 /* Full health, no attack in the air, and posed for the opening (reset_game, and
    the director on every arrival). */
 void anzu_reset(void);
@@ -283,6 +291,14 @@ int  anzu_clip_done(void);       /* the last once-only clip has played out    */
 int  anzu_slam_landed(void);     /* 1 from the slam's landing frame on        */
 void anzu_fight_begin(void);     /* it's yours: full health, start circling   */
 int  anzu_health(void);
-void anzu_remove(void);          /* gone, and everything it had in the air    */
+/* ---- Its death (the director's too): frozen where the blow landed, every
+   attack gone with it, then red, shaking and lit from inside, then black. ---- */
+void anzu_death_begin(void);
+/* burn 0..256 reddens it, fade 256..0 takes it to black, shake is in units,
+   glow 0..256 is the light pouring out of its body. */
+void anzu_death_look(int32_t burn, int32_t fade, int32_t shake, int32_t glow);
+/* The room's light, 256..0: the fog on the body goes dark with it. */
+void anzu_set_room_light(int32_t light);
+void anzu_where(int32_t *x, int32_t *z, int32_t *yaw);
 
 #endif

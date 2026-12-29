@@ -55,6 +55,10 @@
 #define TIM_TPAGE_ANZUEMRG 0x0088
 #define TIM_CLUT_ANZUEMRG  0x7d2a
 
+/* anzu enraged.tim  8bpp  VRAM ( 512,  0)  \TEXUNDW\ANZUENRG.TIM */
+#define TIM_TPAGE_ANZUENRG 0x0088
+#define TIM_CLUT_ANZUENRG  0x7d2a
+
 /* anzu gate bottom.tim  8bpp  VRAM ( 320,256)  \TEXUNDW\ANZUGTB.TIM */
 #define TIM_TPAGE_ANZUGTB  0x0095
 #define TIM_CLUT_ANZUGTB   0x7a90
@@ -62,6 +66,10 @@
 /* anzu gate top.tim  8bpp  VRAM ( 896,256)  \TEXUNDW\ANZUGTT.TIM */
 #define TIM_TPAGE_ANZUGTT  0x009e
 #define TIM_CLUT_ANZUGTT   0x7aaa
+
+/* anzu pillar.tim  8bpp  VRAM ( 768,  0)  \TEXUNDW\ANZUPLLR.TIM */
+#define TIM_TPAGE_ANZUPLLR 0x008c
+#define TIM_CLUT_ANZUPLLR  0x78ea
 
 /* anzu_tab.tim    4bpp  VRAM ( 832,  0)  \TEX\ANZUTAB.TIM */
 #define TIM_TPAGE_ANZUTAB  0x000d

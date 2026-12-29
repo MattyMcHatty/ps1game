@@ -40,6 +40,11 @@
       from the top of the ramp"); its near is still UW_FOG_NEAR. See
       src/chamber_of_destiny.h.
 
+      AND CAGED PILLARS (Dec 2026, also the user's brief), the Anzu's second
+      arena: no sky, and its clear colour and fog are the garden's purple,
+      SKY_FOG_*. It PLAYS at this file's two distances; only its opening
+      scene, with the camera far out, pushes them back (src/anzu_boss2.h).
+
    3. THE MUSIC. Every room but the Descent plays CDAUDIO_UNDERWORLD_TRACK
       (src/cdaudio.h), from main.c's Chapter 4 music block - no music line
       of a room's own.

@@ -389,6 +389,10 @@ typedef enum {
                                 STATE_SAVE_MENU, never a room and never saved.
                                 See src/anzu_gate_menu.h. Appended, not
                                 inserted. */
+    STATE_CAGED_PILLARS,     /* CAGED PILLARS, the Anzu's second arena, out of
+                                the first one's death - Chapter 4's sixteenth
+                                room. Not saved. See src/caged_pillars.h.
+                                Appended, not inserted. */
 } GameState;
 
 /* Is `a` one of the five Dead Ends? See the note on STATE_DEAD_END_BENJ. */
