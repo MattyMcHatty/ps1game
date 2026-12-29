@@ -701,7 +701,17 @@ typedef enum {
                    chime start. Loop flag on its last block, 1057 of 1058. */
     SFX_FUSE       = 73,  /* BANKED (underworld). fuse, 1.18 s, C-looped, v16 */
     SFX_LIGHTNING  = 74,  /* BANKED (underworld). lightning, 2.68 s, voice 21  */
-    SFX_COUNT      = 75,
+    /* THE ANZU ENRAGED'S TWO, both SND_BANK_ANZU and off the pool, for the
+       footsteps' sake (loop flags on their last blocks: neither poisons its voice).
+         CLMN_RUMBLE  a pillar rising. RE-KEYED FROM C every B2_RUMBLE_LOOP frames
+                      (src/anzu_boss2.c), never a hardware loop. sounds/
+                      make_rumble_column.py cut it to that length: 1.60 s of loop and
+                      0.1 s of its own start again. Voice 16, SFX_ZOMBIE's (HOUSE).
+         ROAR         into the dive, and into the spin before the shockwave.
+                      Voice 13, SFX_GAS's (GARDEN). */
+    SFX_CLMN_RUMBLE = 75, /* BANKED (anzu). rumble column, 1.70 s, C-looped, v16 */
+    SFX_ROAR       = 76,  /* BANKED (anzu). roar, 1.64 s, voice 13             */
+    SFX_COUNT      = 77,
 } SfxID;
 
 /* Which set of effects the shared SPU region currently holds.
@@ -907,8 +917,8 @@ typedef enum {
        FIREBALL), the menus (CURSOR, SELECT, BACK), HURT, DIE, the footsteps,
        PICKUP, DOOR, UNLOCK and SLAM are SND_RESIDENT and play under every
        bank, so the bank holds only what the fight adds: DMNSPEAK (the
-       opening's two lines), SLAM_ASAG (its paws landing) and EXPLODE (its
-       death). CAGED PILLARS, its second arena, is on it too. Tag any more
+       opening's two lines), SLAM_ASAG (its paws landing), EXPLODE (its
+       death), and the second stage's LASER, CLMN_RUMBLE and ROAR. CAGED PILLARS, its second arena, is on it too. Tag any more
        clips SND_BANK_ANZU as they are added, and re-run
        tools/spu_budget.py: free until it is the largest bank.
 

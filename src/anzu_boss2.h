@@ -9,9 +9,9 @@
    =========================================================================
    THE OPENING (a cutscene: no control, no HUD), from the room's first frame,
    which is black: the first stage's death ended in black and the load ran behind
-   it. The bosses' music starts in that black; the arena fades up out of it over
+   it. Its own music starts in that black; the arena fades up out of it over
    four seconds, the clear colour to the garden's purple (SKY_FOG_*) with it.
-   The first pillar rises; the camera cuts to the middle and turns through the
+   The first pillar rises (each rumbles for as long as it does); the camera cuts to the middle and turns through the
    other three corners without stopping, over eight seconds, each of those
    pillars starting as it comes into view; it draws back and looks down
    at the middle, and the Anzu Enraged comes up out of red light there, in the
@@ -26,14 +26,25 @@
    the shot. As the camera returns it comes in to the chapter's distances
    (UW_FOG_NEAR/FAR), which is what the Bird Cage plays at.
 
-   THE FIGHT: nothing yet. The state after the opening is free play with the
-   Anzu Enraged hovering in the middle, and the arena has no way out.
+   IT SPEAKS before the camera goes back: two lines, SFX_DMNSPEAK on each, over the
+   first stage's dark strip (anzu_speech).
+
+   THE FIGHT is src/anzu_enraged_fight.c's (src/anzu_enraged.h). The arena has no way
+   out.
+
+   THE DEATH (a cutscene again), from the blow that takes its last health. The music
+   stops and the camera goes to it and stays; it opens itself and pulses red, faster
+   and faster, until it is one red light; that turns white, and so does the screen.
+   The white is held, and main.c starts the sign-off screen out of it (src/trial_end.h).
+   If the player died on the same frame, they died.
    ========================================================================= */
 
 void anzu_boss2_reset(void);        /* new game / title                       */
 void anzu_boss2_enter(void);        /* the room's init, AFTER its spawn       */
 void anzu_boss2_update(void);
 int  anzu_boss2_cutscene(void);
+int  anzu_boss2_finished(void);     /* it is dead and the screen is white     */
+void anzu_boss2_draw_overlay(RenderContext *ctx);
 void anzu_boss2_look(CageLook *l);  /* the room's fog and light, this frame   */
 
 #endif

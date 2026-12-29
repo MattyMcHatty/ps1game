@@ -135,6 +135,10 @@
  * kulakovka-dark-synthwave's -11.1, 4.4 dB quieter, so it gets 4.4 dB more
  * mixer: 20 * 10^(4.44/20) = 33. Re-measure if either WAV is replaced. */
 #define CD_MIX_DESTINY     33   /* ~26% of CD_MIX_FULL                   */
+/* THE ANZU ENRAGED'S TRACK, matched to the other bosses' as it plays: RMS -15.0
+ * dBFS (the-final-hour) against -11.4 (the-vampires-monster), so 3.6 dB more
+ * mixer: 26 * 10^(3.55/20) = 39. Re-measure if either WAV is replaced. */
+#define CD_MIX_ENRAGED     39   /* ~30% of CD_MIX_FULL                   */
 
 static int           cd_audio_playing = 0;
 static int           cd_track_num     = 0;
@@ -367,6 +371,7 @@ void cdaudio_play(int track, int loop) {
                     (track == CDAUDIO_GAOL_TRACK)      ? CD_MIX_GAOL :
                     (track == CDAUDIO_UNDERWORLD_TRACK) ? CD_MIX_UNDERWORLD :
                     (track == CDAUDIO_DESTINY_TRACK)    ? CD_MIX_DESTINY :
+                    (track == CDAUDIO_ENRAGED_TRACK)    ? CD_MIX_ENRAGED :
                                                          CD_MIX_FULL;
         CdlATV mix = { v, 0, v, 0 };
         CdMix(&mix);

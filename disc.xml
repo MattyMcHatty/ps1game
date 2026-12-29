@@ -320,6 +320,8 @@
                      the bolt. SND_BANK_UNDERWORLD. -->
                 <file name="FUSE.VAG"     type="data" source="C:\Users\virtu\Documents\ps1game\sounds\fuse.vag"/>
                 <file name="LIGHTNG.VAG"  type="data" source="C:\Users\virtu\Documents\ps1game\sounds\lightning.vag"/>
+                <file name="CLMNRMBL.VAG" type="data" source="C:\Users\virtu\Documents\ps1game\sounds\rumble_column.vag"/>
+                <file name="ROAR.VAG"     type="data" source="C:\Users\virtu\Documents\ps1game\sounds\roar.vag"/>
             </dir>
             <!-- Room textures live in a subdirectory too (same reason as SND):
                  adding them to the ROOT pushed its directory records past one
@@ -2427,6 +2429,12 @@
          the reason Track 9 gives. 44100 Hz 16-bit stereo:
          ffmpeg -y -i megis-music-cinematic-heaven-430573.mp3 -ar 44100 -ac 2 -c:a pcm_s16le -->
     <track type="audio" source="C:\Users\virtu\Documents\ps1game\music\megis-music-cinematic-heaven-430573.wav"/>
+
+    <!-- Track 14: THE ANZU ENRAGED's fight, Caged Pillars. 250.0 s, in place of the
+         bosses' track 6 there and nowhere else (src/anzu_boss2.c). APPENDED, for the
+         reason Track 9 gives. 44100 Hz 16-bit stereo:
+         ffmpeg -y -i johnnybacon156-the-final-hour-467327.mp3 -ar 44100 -ac 2 -c:a pcm_s16le -->
+    <track type="audio" source="C:\Users\virtu\Documents\ps1game\music\johnnybacon156-the-final-hour-467327.wav"/>
 
 
 </iso_project>

@@ -9,7 +9,7 @@ Then convert the mesh (the skin must already be at textures/anzu/anzu enraged.ti
     smxlink -tp textures\\anzu -o assets\\bosses\\Anzu\\anzu_enraged.smd ^
             assets\\bosses\\Anzu\\anzu_enraged.smx
 
-tools/export_anzu.py's method (flat shading, clips baked PVA2) and its functions;
+tools/export_anzu.py's method (flat shading, clips baked PVA3) and its functions;
 read that file for the reasons.
 
 >>> BUT NOT ITS fix_winding(). <<< That needs a CLOSED body, and this one is four
@@ -33,7 +33,7 @@ short of the frame its loop repeats: 29 is 1, the dive's 39 is 23, the
 outstretched's 39 is 15. Change a range and re-read the frame numbers in
 src/anzu_enraged.h. Then: py tools/gen_anzu_enraged_nocull.py
 """
-import bpy, os, struct, sys
+import bpy, os, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import export_anzu as ea
@@ -46,26 +46,6 @@ CLIPS = [       # (pva basename, blender action, first, last, step)
     ("anzu_enr_dive", "dive",         1, 37, 2),
     ("anzu_enr_out",  "outstretched", 1, 37, 2),
 ]
-
-
-def pack32(path):
-    """PVA2 -> PVA3: a vertex in one 32-bit word, x 11 bits | y 11 | z 10, each
-    from the clip's own least (three int16 and a pad, after the 12-byte header).
-    NOTHING IS LOST: the body spans 1280 x 1044 x 820 whole units. It is what makes
-    the clips fit: 169 KB as PVA2, of about 175 free. src/anzu_enraged.c reads it."""
-    d = open(path, "rb").read()
-    assert d[:4] == b"PVA2"
-    n = struct.unpack_from("<H", d, 4)[0] * struct.unpack_from("<H", d, 6)[0]
-    v = [struct.unpack_from("<hhh", d, 12 + 6 * i) for i in range(n)]
-    lo = [min(p[i] for p in v) for i in range(3)]
-    for i, bits in enumerate((11, 11, 10)):
-        if max(p[i] for p in v) - lo[i] >= 1 << bits:
-            raise RuntimeError("%s: axis %d does not fit in %d bits" % (path, i, bits))
-    out = b"PVA3" + d[4:12] + struct.pack("<hhhh", *lo, 0) + b"".join(
-        struct.pack("<I", (x - lo[0]) | (y - lo[1]) << 11 | (z - lo[2]) << 22)
-        for x, y, z in v)
-    open(path, "wb").write(out)
-    return len(out)
 
 
 def main():
@@ -92,7 +72,7 @@ def main():
         ea.set_action(obj, action)
         out = os.path.join(ea.OUT_DIR, base + ".pva")
         ea.pva.export(obj, out, ENRAGED_SCALE, fs, fe, None, True, step=step, pack=True)
-        n = pack32(out)
+        n = ea.pack32(out)
         print("@@@ PVA %-14s %7d bytes" % (base, n))
 
 

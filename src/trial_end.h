@@ -6,10 +6,10 @@
 /* ============================================================================
    THE TRIAL-END SCREEN — where this build of the game stops
    ============================================================================
-   >>> NOTHING ARMS IT TODAY. <<< Until October 2026 the end of Descent to Hell
+   >>> THE ANZU ENRAGED'S DEATH ARMS IT (Dec 2026): <<< main.c, out of the white
+   src/anzu_boss2.c ends in. The rest of this is history. Until October 2026 the end of Descent to Hell
    called trial_end_start() out of its held white; it now hands off to Hell
-   Hath No Fury instead (src/descent_to_hell.h), so the screen is unreachable
-   again, kept compiling for whichever room ends the next build. Before
+   Hath No Fury instead (src/descent_to_hell.h). Before
    Chapter 4 the Seal called it at the end of its own white (src/seal.c). The
    game-state list in main.c's foot branch must include whichever room arms
    it, or this screen never gets the frame.

@@ -272,12 +272,14 @@ void anzu_boss_update(void) {
 }
 
 void anzu_boss_draw_overlay(RenderContext *ctx) {
-    if (state != ABS_LINE1 && state != ABS_LINE2) return;
-    const char *const *l = LINE[state - ABS_LINE1];
-    int i;
-    for (i = 0; i < 2; i++)
-        btn_prompt_draw(ctx, (SCREEN_XRES - (int)strlen(l[i]) * 8) / 2,
-                        i ? ABS_TEXT_Y1 : ABS_TEXT_Y0, l[i], ABS_TEXT_OT);
+    if (state == ABS_LINE1 || state == ABS_LINE2)
+        anzu_speech(ctx, LINE[state - ABS_LINE1][0], LINE[state - ABS_LINE1][1]);
+}
+
+void anzu_speech(RenderContext *ctx, const char *a, const char *b) {
+    btn_prompt_draw(ctx, (SCREEN_XRES - (int)strlen(a) * 8) / 2,
+                    b ? ABS_TEXT_Y0 : (ABS_TEXT_Y0 + ABS_TEXT_Y1) / 2, a, ABS_TEXT_OT);
+    if (b) btn_prompt_draw(ctx, (SCREEN_XRES - (int)strlen(b) * 8) / 2, ABS_TEXT_Y1, b, ABS_TEXT_OT);
 
     uint32_t *ot = ctx->buffers[ctx->active_buffer].ot;
     if (ctx->next_packet + sizeof(TILE) + sizeof(DR_TPAGE) >

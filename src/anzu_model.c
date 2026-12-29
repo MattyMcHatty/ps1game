@@ -8,6 +8,7 @@
 #include "render.h"
 #include "underworld_sky.h"     /* UW_SKY_OT */
 #include "anzu.h"               /* anzu_read_file */
+#include "anzu_fx.h"
 #include "anzu_model.h"
 
 /* See anzu_model.h. */
@@ -77,6 +78,33 @@ void anzu_model_free(AnzuModel *m) {
     memset(m, 0, sizeof *m);
 }
 
+AnzuClip3 *anzu_clip_load(const AnzuModel *m, const char *file) {
+    AnzuClip3 *p = (AnzuClip3 *)anzu_read_file(file);
+    if (p && (p->magic[0] != 'P' || p->magic[3] != '3' ||
+              p->n_verts != m->nv || p->n_frames == 0)) { free(p); p = NULL; }
+    return p;
+}
+
+void anzu_clip_pose(const AnzuModel *m, const AnzuClip3 *p, int f, int32_t dy) {
+    SVECTOR *d = m->pose;
+    int i, nv = m->nv;
+    if (!p) {
+        for (i = 0; i < nv; i++) {
+            d[i] = m->bind[i];
+            d[i].vy = (int16_t)(d[i].vy + dy);
+        }
+        return;
+    }
+    const uint32_t *s = p->v + f * nv;
+    int32_t x = p->lo[0], y = p->lo[1] + dy, z = p->lo[2];
+    for (i = 0; i < nv; i++, d++) {
+        uint32_t w = *s++;
+        d->vx = (int16_t)(x + (int32_t)(w & 2047));
+        d->vy = (int16_t)(y + (int32_t)((w >> 11) & 2047));
+        d->vz = (int16_t)(z + (int32_t)(w >> 22));
+    }
+}
+
 void anzu_model_draw(RenderContext *ctx, const AnzuModel *m, uint32_t code,
                      const uint32_t *two_sided) {
     /* >>> EVERY VERTEX PROJECTED ONCE, NOT ONCE PER TRIANGLE THAT USES IT. <<<
@@ -139,4 +167,34 @@ void anzu_model_draw(RenderContext *ctx, const AnzuModel *m, uint32_t code,
         q[0]    = (7u << 24) | (link & 0x00FFFFFF);
         ot[otz] = (link & 0xFF000000) | ((uint32_t)q & 0x00FFFFFF);
     }
+}
+
+void anzu_model_glow(RenderContext *ctx, const AnzuModel *m, uint32_t rgb,
+                     const uint32_t *two_sided) {
+    uint32_t *q    = (uint32_t *)ctx->next_packet;
+    uint32_t *qend = (uint32_t *)(ctx->buffers[ctx->active_buffer].buffer +
+                                  BUFFER_LENGTH - 16 * sizeof(uint32_t));
+    /* One node, nearer than all of the body: additive, so the order in it is
+       nothing, and one blend mode (linked last, so met first) does for all. */
+    uint32_t *ot   = &ctx->buffers[ctx->active_buffer].ot[SCENE_OT_MIN + 4];
+    const uint16_t *ix = m->idx;
+    int k, n = m->nt;
+    for (k = 0; k < n && q < qend; k++, ix += 3) {
+        uint32_t xy0 = m->xy[ix[0]], xy1 = m->xy[ix[1]], xy2 = m->xy[ix[2]];
+        int32_t nclip;
+        if (!m->z[ix[0]] || !m->z[ix[1]] || !m->z[ix[2]]) continue;
+        gte_ldsxy3(xy0, xy1, xy2);
+        gte_nclip();
+        gte_stopz(&nclip);
+        if (nclip <= 0 && (nclip == 0 || !(two_sided[k >> 5] >> (k & 31) & 1))) continue;
+        q[1] = rgb | (0x22u << 24);
+        q[2] = xy0;
+        q[3] = xy1;
+        q[4] = xy2;
+        anzu_ot_link(ot, q, 4);
+        q += 5;
+    }
+    q[1] = ANZU_GLOW_TPAGE;
+    anzu_ot_link(ot, q, 1);
+    ctx->next_packet = (uint8_t *)(q + 2);
 }

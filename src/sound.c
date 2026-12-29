@@ -107,6 +107,8 @@ static const char *sfx_files[SFX_COUNT] = {
     "\\SND\\SHARUR.VAG;1",
     "\\SND\\FUSE.VAG;1",
     "\\SND\\LIGHTNG.VAG;1",
+    "\\SND\\CLMNRMBL.VAG;1",
+    "\\SND\\ROAR.VAG;1",
 };
 
 /* Which bank(s) each effect belongs to — a MASK of SoundBank bits, so an effect
@@ -381,7 +383,8 @@ static const uint16_t sfx_bank[SFX_COUNT] = {   /* eleven banks: 16 bits */
        and stays well under the largest, so `spare` does not move (run
        tools/spu_budget.py). Voice 15: RUMBLE_4 (Sharur's Tablet's shatter) is
        its only other Underworld claimant, in a room with no Golem. */
-    [SFX_LASER]      = SND_BANK_ASAG | SND_BANK_UNDERWORLD,
+    [SFX_LASER]      = SND_BANK_ASAG | SND_BANK_UNDERWORLD |
+                       SND_BANK_ANZU,   /* ...and the Anzu Enraged's five */
     /* CHAPTER 3, and CHAPTER 4: Hell Hath No Fury stands an oil tank in
        its ruin, and the Underworld's bank is the only one loaded there.
        The second bit costs a second 4 KB copy in a bank that was nearly
@@ -454,6 +457,9 @@ static const uint16_t sfx_bank[SFX_COUNT] = {   /* eleven banks: 16 bits */
     /* The Lightning Tablet's scene: Lightnings Edge only (sound.h). */
     [SFX_FUSE]       = SND_BANK_UNDERWORLD,
     [SFX_LIGHTNING]  = SND_BANK_UNDERWORLD,
+    /* The Anzu Enraged's: Caged Pillars only (sound.h). */
+    [SFX_CLMN_RUMBLE] = SND_BANK_ANZU,
+    [SFX_ROAR]       = SND_BANK_ANZU,
 };
 
 /* Which SPU voice a sound plays on. Short one-shot effects share a small pool
@@ -865,6 +871,8 @@ static int sfx_channel(SfxID id) {
        return of control, clear of the footsteps' and the pickup's pool voices. */
     if (id == SFX_FUSE)        return 16;   /* SFX_ZOMBIE's   (HOUSE) one-shot */
     if (id == SFX_LIGHTNING)   return 21;   /* SFX_EXPLODE's  (BOSS)  one-shot */
+    if (id == SFX_CLMN_RUMBLE) return 16;   /* SFX_ZOMBIE's   (HOUSE) one-shot */
+    if (id == SFX_ROAR)        return 13;   /* SFX_GAS's     (GARDEN) one-shot */
     if (id == SFX_CURSOR)      return 10;
     if (id == SFX_SELECT)      return 11;
     if (id == SFX_BACK)        return 12;

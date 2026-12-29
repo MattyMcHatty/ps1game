@@ -132,6 +132,8 @@ add_executable(horror_game
     src/caged_pillars.c
     src/anzu_pillars.c
     src/anzu_enraged.c
+    src/anzu_enraged_fight.c
+    src/anzu_fx.c
     src/anzu_boss2.c
     src/anzu_gate_menu.c
     src/destinys_cabin.c
@@ -330,6 +332,13 @@ set_source_files_properties(
     src/hadad_library.c
     src/rabisu_boss.c
     src/trial_end.c
+    # THE ANZU'S TWO DIRECTORS AND TWO FIGHTS: a few hundred instructions a frame -
+    # the draws that loop are in anzu_model.c and anzu_fx.c, at -O2 - and every
+    # byte of them comes out of the Bird Cage's heap, the tightest there is (src/anzu.h).
+    src/anzu_boss.c
+    src/anzu_boss2.c
+    src/anzu.c
+    src/anzu_enraged_fight.c
     # ASAG'S ARENA's collision table. Init-only -- it fills a CollisionRoom once
     # on room entry and is never touched again -- so it belongs here for the
     # reason every other transition-time module does. At 12 walls (a perimeter with a

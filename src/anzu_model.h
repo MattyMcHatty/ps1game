@@ -34,9 +34,27 @@ typedef struct {
    bind pose. The packets are additive when a draw's code sets the STP bit. */
 int  anzu_model_load(AnzuModel *m, const char *file, uint16_t tpage, uint16_t clut);
 void anzu_model_free(AnzuModel *m);         /* idempotent */
+/* ---- A CLIP: PVA3 (pack32 in tools/export_anzu.py), as it is read. A vertex is one
+   word, x 11 bits | y 11 | z 10, each less its lo. NULL if it is not this mesh's or
+   will not fit; free() it. ---- */
+typedef struct {
+    char     magic[4];
+    uint16_t n_verts, n_frames, fps, pad;
+    int16_t  lo[4];
+    uint32_t v[1];
+} AnzuClip3;
+AnzuClip3 *anzu_clip_load(const AnzuModel *m, const char *file);
+/* Frame f of it, dropped by dy, into the pose; the bind pose when p is NULL. */
+void anzu_clip_pose(const AnzuModel *m, const AnzuClip3 *p, int f, int32_t dy);
+
 /* With the body's matrix in the GTE. `code` is the packed colour and the GP0
    command; bit k of `two_sided` keeps triangle k from behind (NULL: none). */
 void anzu_model_draw(RenderContext *ctx, const AnzuModel *m, uint32_t code,
+                     const uint32_t *two_sided);
+/* LIGHT ON TOP OF THE LAST DRAW: the same triangles again, flat and additive, in one
+   colour. White is a white silhouette. From the frame's packet buffer (20 bytes a
+   triangle seen); it stops when that is full. */
+void anzu_model_glow(RenderContext *ctx, const AnzuModel *m, uint32_t rgb,
                      const uint32_t *two_sided);
 
 #endif

@@ -10,6 +10,7 @@
 #include "texmgr.h"
 #include "tim_slots.h"
 #include "underworld_sky.h"     /* UW_SKY_OT */
+#include "anzu_fx.h"
 #include "anzu_pillars.h"
 
 /* See anzu_pillars.h. */
@@ -23,6 +24,8 @@ static SMD     *pil_smd;
 static int      pil_gen = -1;               /* room_arena_generation at load  */
 static int32_t  pil_cx, pil_cz, pil_hx, pil_hz, pil_h;
 static int32_t  rise[ANZU_PILLARS];
+static int      lit;                        /* the one with a light on it ... */
+static int32_t  glow;                       /* ... and how much, 0..256       */
 static SVECTOR  pil_v[PIL_MAX_VERTS];
 
 void anzu_pillars_load(void) {
@@ -48,6 +51,8 @@ void anzu_pillars_load(void) {
 }
 
 void anzu_pillars_set(int i, int32_t r) { rise[i] = r; }
+void anzu_pillars_glow(int i, int32_t l) { lit = i; glow = l; }
+int32_t anzu_pillars_top(void) { return PIL_FLOOR_Y - pil_h; }
 
 void anzu_pillars_where(int i, int32_t *x, int32_t *z) {
     *x = (i == 1 || i == 2) ? PIL_ARENA - pil_cx : pil_cx;
@@ -103,7 +108,14 @@ static void draw_one(RenderContext *ctx, const CageLook *look, int i) {
     anzu_pillars_where(i, &x, &z);
 
     int32_t clear = cage_clear(look, x, z);
-    if (clear <= 0) return;                 /* all fog, as the walls behind it */
+    uint32_t light = 0;
+    if (i == lit && glow > 0) {
+        /* A slow beat between two thirds and full. */
+        int32_t l = (glow * (213 + (isin((anzu_fx_clock * 90) & 4095) * 43) / 4096)) >> 8;
+        light = anzu_glow_level(255, 120, 30, l) | (0x2Au << 24);
+    }
+    /* All fog, as the walls behind it - but the light shows through it. */
+    if (clear <= 0 && !light) return;
     if (!cage_visible(x, z, PIL_FLOOR_Y - pil_h, PIL_FLOOR_Y, pil_hx + pil_hz)) return;
 
     /* Placed and projected once a corner, not once a face that has it. */
@@ -179,7 +191,15 @@ static void draw_one(RenderContext *ctx, const CageLook *look, int i) {
         if (otz <= 0) continue;
         otz += 38;
         if (otz >= UW_SKY_OT) otz = UW_SKY_OT - 1;
-        if (q > qend) break;
+        if (q + 8 > qend) break;
+        if (light) {                        /* over the face: linked first */
+            q[1] = ANZU_GLOW_TPAGE;
+            q[2] = light;
+            q[3] = c[0]; q[4] = c[1]; q[5] = c[2]; q[6] = c[3];
+            anzu_ot_link(&ot[otz], q, 6);
+            q += 7;
+            if (clear <= 0) continue;
+        }
         uint32_t link = ot[otz];
         q[0] = (9u << 24) | (link & 0x00FFFFFF);
         q[1] = rgb;

@@ -12,7 +12,7 @@ ASSETS
   [x] Its three clips, idle, dive, outstretched (tools/anim_anzu_enraged.py),
       packed to 113 KB with nothing lost (PVA3). It idles while it arrives, then
       plays all three round and round, 9.7 s a turn: anzu_enraged_perform(), for
-      show until there is a fight
+      show until there was a fight
 
 THE EMERGENT'S DEATH
   [x] Final blow: music stops, camera goes to it, it freezes
@@ -52,10 +52,48 @@ DECIDED ALONG THE WAY - each is one constant
     (ANR_HOVER). Its bob is in the idle clip.
   - In the scene the fog is pushed out so the whole arena shows; it comes in to
     the chapter's 800/3500 as the camera returns, as the Bird Cage plays.
-  - The pillars rise in silence: no sound was asked for.
   - If the player dies on the frame they kill it, they are dead.
   - Never saved, no save slot: existing saves are untouched.
 
-NEXT
-  [ ] Its fight: health, attacks, being solid and hittable (B2_FIGHT)
-  [ ] The new music track
+THE ENRAGED'S FIGHT (src/anzu_enraged_fight.c; what it does: src/anzu_enraged.h)
+  [x] Two lines of speech, 'demon speak' under each, on the Emergent's strip
+  [x] Solid like the Emergent; only the head and body can be hit, and only on
+      the lit pillar (from opening until it leaves) or while it is on fire
+  [x] Over the player's head, then the ring; a random pillar each time, never
+      before a full lap; lands in an arc, turns, waits 1 s
+  [x] Five beams over 100 degrees, 25 HP; pillars stop them
+  [x] The dive, a coin after each set of beams, on fire, 20 HP
+  [x] After three sets: the middle, the spin, the fire, the wave. 20 HP and
+      carried to the wall
+  [x] Death: red pulses quickening, white, the screen white, then the
+      'thank you' screen (src/trial_end.c). Start from there to the title is
+      that screen's own code, unchanged, and was not pressed in testing
+  [x] 20 HP, nothing it is weak to
+
+  CHECKED IN HEADLESS REDUX, no exceptions
+  [x] All of the above seen on screen; killed on a pillar and in mid-dive
+  [x] Every damage number, both ways; the real gun, flame rounds, lantern and
+      axe fired at it from 300 to 3000 away in each of its windows and out of
+      them. THAT FOUND ONE: anzu_aim_part gave up at the first part a body does
+      not have, so the gun and lantern could never hurt it. Fixed.
+  [x] 176 of 262 hblanks at worst (the beams); a few single frames in several
+      thousand took two vblanks
+  [x] Memory: 27 KB free in one block here, 40 KB in the Bird Cage, whose clips
+      were repacked (PVA3, every vertex compared) to make room for this code
+
+  DECIDED ALONG THE WAY - each is an F_ constant or one line
+  - The spin's fire opens it too, not only the dive's.
+  - The beams rake out from the pillar to 2/3 across; the middle one goes where
+    the player was half a second before.
+  - Nothing but the dive hurts to touch. It can be walked under.
+  - On the pillar its head and body are off the top of the screen from closer
+    than about 1700: the player has to stand back to shoot it.
+
+NOT TESTED BY HAND: how it feels, the sound, real hardware.
+
+ITS MUSIC AND TWO SOUNDS
+  [x] CD track 14, the-final-hour, here only; the Emergent keeps track 6. Set to
+      the same loudness as that one (CD_MIX_ENRAGED)
+  [x] 'rumble column' loops while a pillar is rising, and fades as each stands. Its
+      sub-bass is filtered out, and the rest louder: a TV could not play it
+  [x] 'roar' as it swoops up to dive, and as it starts to spin in the middle

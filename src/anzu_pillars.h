@@ -25,6 +25,9 @@
 void anzu_pillars_load(void);                       /* after room_data_bind   */
 void anzu_pillars_set(int i, int32_t rise);         /* 0 = under, 256 = stood */
 void anzu_pillars_where(int i, int32_t *x, int32_t *z);
+int32_t anzu_pillars_top(void);                     /* their height, y        */
+/* Light on ONE of them, 0..256: the Enraged stands there and can be hurt. */
+void anzu_pillars_glow(int i, int32_t level);
 /* The player's push-out, ROUND THE CORNERS. The baked walls only push square on:
    past the end of one there is none, and the eye could be put on a corner's very
    edge. After apply_collision_reception(). */

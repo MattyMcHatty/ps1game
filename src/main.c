@@ -895,12 +895,16 @@ static void update_current_area(GameState area) {
         }
         return;
     }
-    /* ...and CAGED PILLARS' opening (src/anzu_boss2.h): the pillars, and the
-       Anzu Enraged. Nothing in the room can touch the player yet. */
+    /* ...and CAGED PILLARS' opening and its boss's death (src/anzu_boss2.h).
+       Nothing in the room can touch the player in either. */
     if (area == STATE_CAGED_PILLARS && anzu_boss2_cutscene()) {
         anzu_boss2_update();
         player_status_update();
         update_particles();
+        /* THE END OF THE GAME AS IT STANDS: its death has gone to white and held
+           it, and the sign-off screen comes up out of that (src/trial_end.h). Its
+           branch at the foot of main() owns the frame from the next one on. */
+        if (anzu_boss2_finished() && !trial_end_active()) trial_end_start();
         return;
     }
     /* ...and THE SEAL's scene (src/seal.h): the camera rising off the player
@@ -1234,14 +1238,9 @@ static void update_current_area(GameState area) {
        because the descent never reaches it: hatch_puzzle_active() is true for
        the whole of the fall. It lands in STATE_ASAG_ARENA (src/asag_arena.h).
 
-       >>> AND THE SIGN-OFF SCREEN IS NOW THE THING THAT IS BOXED OUT. <<< For
-       one build this line armed src/trial_end.c instead, which ended the trial
-       at the bottom of the shaft. The Asag fight is back and that screen is
-       UNREACHABLE BY DESIGN: trial_end_start() is called from nowhere, so
-       trial_end_active() is false forever and the branch that owns the frame
-       further down this file is dead code. It is kept, it still compiles, and
-       src/trial_end.h says in as many words that arming it again is one line —
-       THIS one. Nothing else has to change to bring it back. */
+       For one build this line armed src/trial_end.c instead, which ended the
+       trial at the bottom of the shaft. That screen now follows the Anzu
+       Enraged's death (Caged Pillars, above). */
     if (area == STATE_THE_HATCH && hatch_puzzle_active()) {
         update_zombies();
         update_spiders();
@@ -1275,8 +1274,7 @@ static void update_current_area(GameState area) {
                only route back into the rest of the game.
 
                For one build this line armed the trial-end sign-off instead
-               (src/trial_end.h). That screen is still here and is now reachable
-               from nowhere; putting it back is this line and nothing else. */
+               (src/trial_end.h). That screen follows the Anzu Enraged's death now. */
             pending_area = STATE_ASAG_ARENA;
             /* >>> THE MUSIC STOPS BEFORE THE TRANSITION STARTS, NOT AFTER. <<<
                It used to be the other way round and could not stay that way:
@@ -4142,7 +4140,7 @@ static void update_current_area(GameState area) {
     } else if (area == STATE_CAGED_PILLARS) {
         /* CAGED PILLARS - the Anzu's second arena (src/caged_pillars.h): the
            Bird Cage's walls, four pillars, one flat floor zone, no doors. Its
-           fight goes in anzu_boss2_update(). */
+           fight runs from anzu_boss2_update(). */
         apply_collision_reception();
         anzu_pillars_collide(&cam_x, &cam_z);
         apply_height();

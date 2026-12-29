@@ -30,5 +30,8 @@ int  anzu_boss_cutscene(void);  /* 1 while the camera is the director's      */
 int  anzu_boss_leaving(void);   /* 1 once it is dead and the screen is black */
 int32_t anzu_boss_room_light(void);     /* 256, and to 0 round the death     */
 void anzu_boss_draw_overlay(RenderContext *ctx);    /* the two lines         */
+/* What the Anzu says, over its dark strip: one line, or two (b may be NULL). The
+   second stage's too (src/anzu_boss2.c). 40 characters a line at most. */
+void anzu_speech(RenderContext *ctx, const char *a, const char *b);
 
 #endif

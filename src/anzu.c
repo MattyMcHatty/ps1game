@@ -21,6 +21,7 @@
 #include "gte_matrix.h"    /* gte_load_matrix */
 #include "tim_slots.h"
 #include "anzu_model.h"
+#include "anzu_fx.h"
 #include "anzu.h"
 
 /* ANZU EMERGENT - see anzu.h: the body, its clips and its fight. The opening
@@ -42,20 +43,13 @@ static const int8_t clip_ticks[ANZ_CLIP_COUNT] = {
     /* SLAM   */ ANZ_SLAM_TICKS,
 };
 
-#define PVA_HEADER_SIZE  12
-
 /* ---- The skin: texmgr. -1 until registered, and the draw then falls back to
    flat polys rather than sampling tpage 0. ----------------------------------- */
 static int anz_tex = -1;
 
 /* ---- Loaded state - ALL OF IT FREED BY anzus_free_model() ----------------- */
 static AnzuModel body;          /* src/anzu_model.h                           */
-static struct {
-    void    *buff;
-    int16_t *data;              /* first vertex of frame 0                    */
-    int8_t   stride;            /* int16s per vertex: 4 (PVA1) or 3 (PVA2)    */
-    int16_t  count;             /* 0 = rejected or absent: its turn is skipped */
-} clips[ANZ_CLIP_COUNT];
+static AnzuClip3 *clips[ANZ_CLIP_COUNT];   /* NULL: absent, its turn is skipped */
 /* What body.pose holds (body_verts). */
 static int16_t  pose_key = -1;  /* clip << 8 | frame; -1 = nothing            */
 static uint32_t pose_serial;    /* bumped by every rebuild                    */
@@ -96,11 +90,8 @@ static int8_t  rush_hit;
 static int32_t fire_level;                /* the fire round the head, 0..256  */
 static int16_t touch_t;                   /* frames until contact hurts again */
 static int16_t ghost_t;                   /* frames the push-out is off for   */
-static int32_t fx_clock;
 
-static int16_t wave_t;                    /* 0 = none                         */
-static int8_t  wave_hit;
-static int32_t wave_x, wave_z;
+static AnzuWave wave;
 
 typedef struct { int32_t x, y, z, vx, vy, vz, ty; int16_t life; } AnzBall;
 static AnzBall balls[ANZ_FB_COUNT];
@@ -167,31 +158,15 @@ void *anzu_read_file(const char *name) {
     return buf;
 }
 
-/* Refuses a clip whose vertex count is not the mesh's: a stale bake then
+/* A clip whose vertex count is not the mesh's is refused: a stale bake then
    leaves a motionless lion rather than exploded garbage
    (tools/ANIMATING_A_3D_MODEL.txt mistake 5). */
-static void load_clip(int c) {
-    uint8_t *p = (uint8_t *)anzu_read_file(clip_file[c]);
-    if (!p) return;
-    int stride;
-    if (p[0] == 'P' && p[1] == 'V' && p[2] == 'A' && p[3] == '1')      stride = 4;
-    else if (p[0] == 'P' && p[1] == 'V' && p[2] == 'A' && p[3] == '2') stride = 3;
-    else { free(p); return; }
-    int n_verts  = p[4] | (p[5] << 8);
-    int n_frames = p[6] | (p[7] << 8);
-    if (n_verts != body.nv || n_frames <= 0) { free(p); return; }
-    clips[c].buff   = p;
-    clips[c].data   = (int16_t *)(p + PVA_HEADER_SIZE);
-    clips[c].stride = (int8_t)stride;
-    clips[c].count  = (int16_t)n_frames;
-}
-
 void anzus_load_model(void) {
     if (model_loaded) return;
     anzu_read_begin();
     pose_key = -1;                  /* a fresh pose holds no clip's frame */
     if (anzu_model_load(&body, ANZ_MESH_FILE, TIM_TPAGE_ANZUEMRG, TIM_CLUT_ANZUEMRG))
-        for (int c = 0; c < ANZ_CLIP_COUNT; c++) load_clip(c);
+        for (int c = 0; c < ANZ_CLIP_COUNT; c++) clips[c] = anzu_clip_load(&body, clip_file[c]);
     anzu_read_end();
     model_loaded = 1;
 }
@@ -200,8 +175,8 @@ void anzus_free_model(void) {
     anzu_model_free(&body);
     pose_key = -1;
     for (int c = 0; c < ANZ_CLIP_COUNT; c++) {
-        if (clips[c].buff) free(clips[c].buff);
-        memset(&clips[c], 0, sizeof clips[c]);
+        if (clips[c]) free(clips[c]);
+        clips[c] = NULL;
     }
     model_loaded = 0;
 }
@@ -228,7 +203,7 @@ static void play_seg(int clip, int first, int last, int loop) {
 
 static void attacks_clear(void) {
     int i;
-    wave_t = 0;
+    wave.t = 0;
     fire_level = 0;
     for (i = 0; i < ANZ_FB_COUNT; i++) balls[i].life = 0;
 }
@@ -302,52 +277,9 @@ void anzu_where(int32_t *x, int32_t *z, int32_t *yaw) {
     *x = anz_x; *z = anz_z; *yaw = anz_yaw;
 }
 
-/* ---- Small sums ---------------------------------------------------------------- */
-static int32_t anz_isqrt(int32_t n) {
-    int32_t r = 0, b = 1 << 30;
-    while (b > n) b >>= 2;
-    while (b) {
-        if (n >= r + b) { n -= r + b; r = (r >> 1) + b; } else r >>= 1;
-        b >>= 2;
-    }
-    return r;
-}
-
-/* (dx, dz) to a 4096 unit vector; returns its length, 0 if it had none. */
-static int32_t unit(int32_t dx, int32_t dz, int32_t *ux, int32_t *uz) {
-    int32_t d = anz_isqrt(dx * dx + dz * dz);
-    if (d <= 0) return 0;
-    *ux = (dx * 4096) / d;
-    *uz = (dz * 4096) / d;
-    return d;
-}
-
-/* Turn the yaw toward the unit vector (ux, uz) by at most `rate`, and return
-   the cosine (4096ths) of what was left BEFORE the turn. No arctangent in
-   this SDK: the cross product gives the side and, for a small error, the angle
-   itself (4096 / 2pi = 652). */
-static int32_t turn_toward(int32_t ux, int32_t uz, int32_t rate) {
-    int32_t fx = isin(anz_yaw), fz = icos(anz_yaw);
-    int32_t sn = (ux * fz - uz * fx) >> 12;
-    int32_t cs = (ux * fx + uz * fz) >> 12;
-    if (cs <= 0 || sn > isin(rate) || sn < -isin(rate))
-        anz_yaw += (sn < 0) ? -rate : rate;
-    else
-        anz_yaw += (sn * 652) / 4096;
-    anz_yaw &= 4095;
-    return cs;
-}
-
-/* How far inside wall i's plane a point is. The cage is convex, so "inside
-   every plane" is "inside the cage". */
-static int32_t wall_gap(int i, int32_t x, int32_t z) {
-    const Wall *w = &current_collision_room.walls[i];
-    return ((x - w->x1) * w->nx + (z - w->z1) * w->nz) >> 12;
-}
-
 /* ---- The pose ------------------------------------------------------------------
    This clip frame, unpacked into body.pose in the body's own space - the loop
-   has to exist to expand PVA2's triples anyway. Falls back to the mesh's bind
+   has to exist to expand PVA3's packed words anyway. Falls back to the mesh's bind
    pose when the clip is absent. ANZ_FOOT_OFF is applied HERE AND NOWHERE ELSE
    (tools/ADDING_A_3D_ENEMY.txt mistake 2).
 
@@ -355,40 +287,15 @@ static int32_t wall_gap(int i, int32_t x, int32_t z) {
    built in WORLD space at first, so a running Anzu paid to turn and place 440
    vertices on the CPU on every frame, 14-19 hblanks of a rush (STEP 3J, third
    fix). draw_body now folds the placement into its matrix, and whoever wants a
-   point in the world asks to_world. */
-static void to_world(int32_t lx, int32_t lz, int32_t fx, int32_t fz,
-                     int32_t *x, int32_t *z) {
-    *x = anz_x - ((lx * fz + lz * fx) >> 12);
-    *z = anz_z + ((lx * fx - lz * fz) >> 12);
-}
-
+   point in the world asks anzu_place_parts. */
 static SVECTOR *body_verts(void) {
-    int nv = body.nv;
-    int16_t *src;
-    int      stride;
-    int      key = -2;                  /* the bind pose's key */
-    int      c   = cur_clip;
-
-    if (clips[c].count > 0) {
-        int f = anim_frame;
-        if (f < 0 || f >= clips[c].count) f = 0;
-        key    = (c << 8) | f;
-        stride = clips[c].stride;
-        src    = clips[c].data + (int32_t)f * nv * stride;
-    } else {
-        src    = (int16_t *)body.bind;
-        stride = 4;
-    }
-    if (pose_key == key) return body.pose;
-    pose_key = (int16_t)key;
-    pose_serial++;
-
-    SVECTOR *d = body.pose;
-    for (int v = 0; v < nv; v++, d++) {
-        d->vx = src[0];
-        d->vy = (int16_t)(ANZ_FLOOR_Y + ANZ_FOOT_OFF + src[1]);
-        d->vz = src[2];
-        src += stride;
+    const AnzuClip3 *p = clips[cur_clip];
+    int f   = p && anim_frame >= 0 && anim_frame < p->n_frames ? anim_frame : 0;
+    int key = p ? (cur_clip << 8) | f : -2;         /* -2: the bind pose's */
+    if (pose_key != key) {
+        pose_key = (int16_t)key;
+        pose_serial++;
+        anzu_clip_pose(&body, p, f, ANZ_FLOOR_Y + ANZ_FOOT_OFF);
     }
     return body.pose;
 }
@@ -397,129 +304,28 @@ static SVECTOR *body_verts(void) {
 #include "anzu_hit_parts.h"
 static const int16_t part_radius[ANZ_SOLID_PARTS] = ANZ_PART_RADII;
 
-int anzu_part(int i, AnzuPart *p) {
-    if (!anz_here()) return 0;
-    const SVECTOR *v = body_verts();
-    int32_t sn = isin(cam_rot), cs = icos(cam_rot);
-    int32_t fx = isin(anz_yaw), fz = icos(anz_yaw);
-    int32_t r0 = 0x7FFFFFFF, r1 = -0x7FFFFFFF, d0 = r0, d1 = r1, y0 = r0, y1 = r1;
-    for (int k = anz_part_first[i]; k < anz_part_first[i + 1]; k++) {
-        const SVECTOR *q = &v[anz_part_vert[k]];
-        int32_t dx, dz, y = q->vy;
-        to_world(q->vx, q->vz, fx, fz, &dx, &dz);
-        dx -= anz_x;
-        dz -= anz_z;
-        int32_t r = dx * cs - dz * sn, d = dx * sn + dz * cs;    /* across, along */
-        if (r < r0) r0 = r;
-        if (r > r1) r1 = r;
-        if (d < d0) d0 = d;
-        if (d > d1) d1 = d;
-        if (y < y0) y0 = y;
-        if (y > y1) y1 = y;
-    }
-    r0 >>= 12; r1 >>= 12; d0 >>= 12; d1 >>= 12;
-    int32_t r = (r0 + r1) / 2, d = (d0 + d1) / 2;
-    p->x     = anz_x + ((r * cs + d * sn) >> 12);
-    p->z     = anz_z + ((d * cs - r * sn) >> 12);
-    p->cy    = (y0 + y1) / 2;
-    p->hw    = ((r1 - r0) * (128 - ANZ_HIT_INSET)) >> 8;
-    p->hh    = ((y1 - y0) * (128 - ANZ_HIT_INSET)) >> 8;
-    p->front = (d1 - d0) / 2;
-    return 1;
+/* This stage as something to hit (src/anzu_fx.h); NULL when it is not here. */
+const AnzuBody *anzu_body(void) {
+    static AnzuBody b;
+    if (!anz_here()) return NULL;
+    b.v      = body_verts();
+    b.serial = pose_serial;
+    b.x = anz_x; b.y = 0; b.z = anz_z; b.yaw = anz_yaw;
+    b.first  = anz_part_first;
+    b.vert   = anz_part_vert;
+    b.radius = part_radius;
+    b.parts  = ANZ_PARTS;
+    b.solid  = ANZ_SOLID_PARTS;
+    b.ghost  = ghost_t > 0;
+    return &b;
 }
 
-int anzu_aim_part(int32_t fx, int32_t fz, int32_t rx, int32_t ry,
-                  int32_t range, AnzuPart *out) {
-    int32_t best = 0x7FFFFFFF;
-    for (int i = 0; i < ANZ_PARTS; i++) {
-        AnzuPart p;
-        int32_t depth;
-        if (!anzu_part(i, &p)) return 0;
-        if (!weapon_aim_in_box(p.x, p.cy, p.z, p.hw, p.hh, fx, fz, rx, ry,
-                               range, &depth) || depth >= best) continue;
-        best = depth;
-        /* To the near side ALONG THE LINE FROM THE EYE, the rectangle shrunk to
-           match, so it covers the same pixels there and the caller's own test of
-           it agrees with this one. Never past halfway to the camera. */
-        int32_t keep = depth - (p.front < depth / 2 ? p.front : depth / 2);
-        p.x  = cam_x + ((p.x  - cam_x) * keep) / depth;
-        p.cy = cam_y + ((p.cy - cam_y) * keep) / depth;
-        p.z  = cam_z + ((p.z  - cam_z) * keep) / depth;
-        p.hw = (p.hw * keep) / depth;
-        p.hh = (p.hh * keep) / depth;
-        *out = p;
-    }
-    return best != 0x7FFFFFFF;
-}
+static void part_centres(void) { anzu_place_parts(anzu_body()); }
 
-/* Each part's middle on the ground and its height: the box measured in the
-   body's own space once per clip frame, its middle placed whenever it moves. */
-static uint32_t part_serial;    /* the pose_serial these were read off */
-static int32_t part_lx[ANZ_SOLID_PARTS], part_lz[ANZ_SOLID_PARTS];
-static int32_t part_x[ANZ_SOLID_PARTS], part_z[ANZ_SOLID_PARTS],
-               part_y0[ANZ_SOLID_PARTS], part_y1[ANZ_SOLID_PARTS];
-static void part_centres(void) {
-    const SVECTOR *v = body_verts();
-    int32_t fx = isin(anz_yaw), fz = icos(anz_yaw);
-    int i;
-    if (part_serial != pose_serial) {
-        part_serial = pose_serial;
-        for (i = 0; i < ANZ_SOLID_PARTS; i++) {
-            int32_t x0 = 32767, x1 = -32768, z0 = x0, z1 = x1, y0 = x0, y1 = x1;
-            for (int k = anz_part_first[i]; k < anz_part_first[i + 1]; k++) {
-                const SVECTOR *q = &v[anz_part_vert[k]];
-                if (q->vx < x0) x0 = q->vx;
-                if (q->vx > x1) x1 = q->vx;
-                if (q->vy < y0) y0 = q->vy;
-                if (q->vy > y1) y1 = q->vy;
-                if (q->vz < z0) z0 = q->vz;
-                if (q->vz > z1) z1 = q->vz;
-            }
-            part_lx[i] = (x0 + x1) / 2;
-            part_lz[i] = (z0 + z1) / 2;
-            part_y0[i] = y0;
-            part_y1[i] = y1;
-        }
-    }
-    for (i = 0; i < ANZ_SOLID_PARTS; i++)
-        to_world(part_lx[i], part_lz[i], fx, fz, &part_x[i], &part_z[i]);
-}
-
-/* rabisus_collide's radial push, once per part and twice over, since leaving one
-   circle can enter the next. No height gate: nothing here can be walked under.
-
-   >>> THEN BACK INSIDE THE CAGE. <<< The wall test ran before this and only
-   pushes from a wall's front, so a player shoved through the bars by the body
-   would be out for good. The cage is convex: eight plane tests settle it. */
-void anzu_collide(int32_t *px, int32_t *pz, int32_t radius) {
-    if (!anz_here()) return;
-    int32_t ax = *px - anz_x, az = *pz - anz_z;
-    if (ghost_t <= 0 && ax <= 700 && ax >= -700 && az <= 700 && az >= -700) {
-        part_centres();
-        for (int n = 0; n < 2 * ANZ_SOLID_PARTS; n++) {
-            int i = n % ANZ_SOLID_PARTS;
-            int32_t need = part_radius[i] + radius + ANZ_PUSH_MARGIN;
-            int32_t dx = *px - part_x[i], dz = *pz - part_z[i];
-            if (dx >= need || -dx >= need || dz >= need || -dz >= need) continue;
-            int32_t d = anz_isqrt(dx * dx + dz * dz);
-            if (d >= need) continue;
-            if (d == 0) { *px = part_x[i] + need; continue; }
-            *px = part_x[i] + (dx * need) / d;
-            *pz = part_z[i] + (dz * need) / d;
-        }
-    }
-    for (int i = 0; i < current_collision_room.wall_count; i++) {
-        int32_t in = ANZ_PLAYER_WALL - wall_gap(i, *px, *pz);
-        if (in <= 0) continue;
-        *px += (current_collision_room.walls[i].nx * in) / 4096;
-        *pz += (current_collision_room.walls[i].nz * in) / 4096;
-    }
-}
-
-/* EVERY weapon lands here with its own damage in swing units; the numbers are
-   in anzu.h. The director sees the health reach 0 and removes the body. */
-void anzu_damage(int dmg) {
-    if (dmg <= 0 || ai == AI_DORMANT || anz_health <= 0) return;
+/* EVERY weapon's hit (anzu_damage), in swing units; the numbers are in anzu.h.
+   The director sees the health reach 0 and removes the body. */
+void anzu_emergent_damage(int dmg) {
+    if (ai == AI_DORMANT || anz_health <= 0) return;
     anz_health -= dmg;
     if (anz_health < 0) anz_health = 0;
     anz_flash = ANZ_FLASH_FRAMES;
@@ -527,55 +333,11 @@ void anzu_damage(int dmg) {
     sound_play(SFX_AXEHIT);
 }
 
-/* The axe: the gap to a part's SURFACE, the same circles the push uses
-   (tools/ADDING_A_3D_ENEMY.txt STEP 7). */
-int anzu_try_hit(void) {
-    if (!anz_here()) return 0;
-    part_centres();
-    for (int i = 0; i < ANZ_PARTS; i++) {
-        int32_t dx = part_x[i] - cam_x, dz = part_z[i] - cam_z;
-        if (dx > 700 || dx < -700 || dz > 700 || dz < -700) continue;
-        int32_t gh = anz_isqrt(dx * dx + dz * dz) - part_radius[i], gv = 0;
-        if (gh < 0) gh = 0;
-        if (cam_y < part_y0[i]) gv = part_y0[i] - cam_y;
-        if (cam_y > part_y1[i]) gv = cam_y - part_y1[i];
-        if (gh + gv >= SWING_RANGE) continue;
-        if (dx * isin(cam_rot) + dz * icos(cam_rot) <= 0) continue;
-        anzu_damage(melee_damage);
-        return 1;
-    }
-    return 0;
-}
-
 /* ==== THE FIGHT ================================================================
    EVERYTHING HERE TARGETS player_x/y/z(), never cam_* (camera.h); only the
    shoves move the camera, through player_knockback. */
 
-static void hurt_player(int dmg) {
-    player_hurt(dmg);
-    sound_play(SFX_HURT);
-    if (player_health <= 0) {
-        player_health = 0;
-        game_over     = 1;
-        flash_timer   = 90;
-        sound_play(SFX_DIE);
-    }
-}
-
-/* Is the player against the body? The push-out's own circles, so what stops
-   the player is what hits them, plus a little for the rounding. */
-static int touching_player(void) {
-    int32_t px = player_x(), pz = player_z();
-    int32_t ax = px - anz_x, az = pz - anz_z;
-    if (ax > 700 || ax < -700 || az > 700 || az < -700) return 0;
-    part_centres();
-    for (int i = 0; i < ANZ_SOLID_PARTS; i++) {
-        int32_t need = part_radius[i] + ANZ_COLLIDE_RADIUS + ANZ_PUSH_MARGIN + 8;
-        int32_t dx = px - part_x[i], dz = pz - part_z[i];
-        if (dx * dx + dz * dz < need * need) return 1;
-    }
-    return 0;
-}
+static int touching_player(void) { return anzu_touching(anzu_body(), 8); }
 
 static void step_forward(int32_t speed) {
     anz_x += (isin(anz_yaw) * speed) / 4096;
@@ -587,11 +349,11 @@ static void step_forward(int32_t speed) {
    from the centre the tangent is (-uz, ux). */
 static void circle_tick(void) {
     int32_t ux = 4096, uz = 0, wx, wz;
-    int32_t r    = unit(anz_x - ANZ_X, anz_z - ANZ_Z, &ux, &uz);
+    int32_t r    = anzu_unit(anz_x - ANZ_X, anz_z - ANZ_Z, &ux, &uz);
     int32_t lean = (ANZ_RING_RADIUS - r) * ANZ_RING_PULL;
     if (lean >  4096) lean =  4096;
     if (lean < -4096) lean = -4096;
-    unit(-uz + (ux * lean) / 4096, ux + (uz * lean) / 4096, &wx, &wz);
+    anzu_unit(-uz + (ux * lean) / 4096, ux + (uz * lean) / 4096, &wx, &wz);
     /* >>> A BIG TURN GOES THROUGH THE MIDDLE OF THE CAGE. <<< A rush that ends
        pointing the wrong way round the ring has the bars on its short side:
        turning that way put 205 units of lion through them (measured). So more
@@ -602,15 +364,15 @@ static void circle_tick(void) {
        turn. */
     int32_t cs = (isin(anz_yaw) * wx + icos(anz_yaw) * wz) >> 12;
     int32_t out = (isin(anz_yaw) * ux + icos(anz_yaw) * uz) >> 12;
-    if (cs < -711 && out > -512) turn_toward(-ux, -uz, ANZ_TURN_RUN);
-    else                         turn_toward(wx, wz, ANZ_TURN_RUN);
+    if (cs < -711 && out > -512) anzu_turn(&anz_yaw, -ux, -uz, ANZ_TURN_RUN);
+    else                         anzu_turn(&anz_yaw, wx, wz, ANZ_TURN_RUN);
     step_forward(cs >= 2896 ? ANZ_RUN_SPEED : cs >= 0 ? ANZ_RUN_SPEED / 2 : ANZ_RUN_SPEED / 3);
 
     if (touch_t == 0 && !game_over && touching_player()) {
         /* Knocked toward the CENTRE, whichever side they were on - so the body
            has to let them through for a moment (ghost_t). player_knockback
            pushes away from a point: the one as far behind them. */
-        hurt_player(ANZ_TOUCH_DAMAGE);
+        anzu_hurt_player(ANZ_TOUCH_DAMAGE);
         player_knockback(2 * cam_x - ANZ_X, 2 * cam_z - ANZ_Z, ANZ_TOUCH_KNOCK);
         touch_t = ANZ_TOUCH_AGAIN;
         ghost_t = ANZ_GHOST_FRAMES;
@@ -622,13 +384,13 @@ static void circle_tick(void) {
 static int rush_begin(void) {
     rush_dx = isin(anz_yaw);
     rush_dz = icos(anz_yaw);
-    unit(player_x() - anz_x, player_z() - anz_z, &rush_dx, &rush_dz);
+    anzu_unit(player_x() - anz_x, player_z() - anz_z, &rush_dx, &rush_dz);
     int32_t best = 0x7FFFFFFF;
-    for (int i = 0; i < current_collision_room.wall_count; i++) {
+    for (int i = 0; i < anzu_cage_walls(); i++) {
         const Wall *w = &current_collision_room.walls[i];
         int32_t in = -((rush_dx * w->nx + rush_dz * w->nz) >> 12);
         if (in <= 64) continue;                 /* along it or away from it */
-        int32_t gap = wall_gap(i, anz_x, anz_z) - ANZ_RUSH_CLEAR;
+        int32_t gap = anzu_wall_gap(i, anz_x, anz_z) - ANZ_RUSH_CLEAR;
         int32_t len = (gap * 4096) / in - ANZ_HALF_LEN;
         if (len < best) best = len;
     }
@@ -643,7 +405,7 @@ static int rush_begin(void) {
 }
 
 static void rush_tick(void) {
-    turn_toward(rush_dx, rush_dz, ANZ_TURN_RUSH);
+    anzu_turn(&anz_yaw, rush_dx, rush_dz, ANZ_TURN_RUSH);
     anz_x += (rush_dx * ANZ_RUSH_SPEED) / 4096;
     anz_z += (rush_dz * ANZ_RUSH_SPEED) / 4096;
     rush_gone += ANZ_RUSH_SPEED;
@@ -660,7 +422,7 @@ static void rush_tick(void) {
             side = (ANZ_X - anz_x) * rush_dz / 4096 - (ANZ_Z - anz_z) * rush_dx / 4096;
         int32_t s = side < 0 ? -1 : 1;
         rush_hit = 1;
-        hurt_player(ANZ_RUSH_DAMAGE);
+        anzu_hurt_player(ANZ_RUSH_DAMAGE);
         player_knockback(cam_x - s * rush_dz, cam_z + s * rush_dx, ANZ_RUSH_KNOCK);
         ghost_t = ANZ_GHOST_FRAMES;
         touch_t = ANZ_TOUCH_AGAIN;
@@ -675,16 +437,16 @@ static void ball_fire(void) {
     if (!b) return;
     part_centres();
     int32_t fx = isin(anz_yaw), fz = icos(anz_yaw);
-    b->x  = part_x[0] + (fx * ANZ_FB_MOUTH) / 4096;
-    b->z  = part_z[0] + (fz * ANZ_FB_MOUTH) / 4096;
-    b->y  = (part_y0[0] + part_y1[0]) / 2;
+    b->x  = anzu_px[0] + (fx * ANZ_FB_MOUTH) / 4096;
+    b->z  = anzu_pz[0] + (fz * ANZ_FB_MOUTH) / 4096;
+    b->y  = (anzu_py0[0] + anzu_py1[0]) / 2;
     b->vx = (isin(fb_yaw & 4095) * ANZ_FB_SPEED) / 4096;
     b->vz = (icos(fb_yaw & 4095) * ANZ_FB_SPEED) / 4096;
     /* Down (or up) to the player's chest by the time it is as far out as they
        are, then level: six balls at one height, none into the hay. */
     b->ty = player_y() + ANZ_FB_AIM_DROP;
     int32_t dx = player_x() - b->x, dz = player_z() - b->z;
-    int32_t n  = anz_isqrt(dx * dx + dz * dz) / ANZ_FB_SPEED;
+    int32_t n  = anzu_isqrt(dx * dx + dz * dz) / ANZ_FB_SPEED;
     if (n < 6) n = 6;
     b->vy = (b->ty - b->y) / n;
     if (b->vy == 0) b->y = b->ty;
@@ -713,12 +475,8 @@ static void balls_tick(void) {
         if (hx > 400 || hx < -400 || hz > 400 || hz < -400) continue;
         if (hx * hx + hy * hy + hz * hz > ANZ_FB_HIT_RADIUS * ANZ_FB_HIT_RADIUS) continue;
         b->life = 0;
-        hurt_player(ANZ_FB_DAMAGE);
+        anzu_hurt_player(ANZ_FB_DAMAGE);
     }
-}
-
-static int32_t wave_reach(void) {
-    return ANZ_WAVE_START + ((ANZ_WAVE_RADIUS - ANZ_WAVE_START) * wave_t) / ANZ_WAVE_FRAMES;
 }
 
 /* The front paws' landing: ANZ_SLAM_HIT, in the opening as in the fight. Only
@@ -726,23 +484,20 @@ static int32_t wave_reach(void) {
 static void slam_lands(void) {
     sound_play(SFX_SLAM_ASAG);
     if (ai != AI_SLAM) return;
-    wave_t   = 1;
-    wave_hit = 0;
-    wave_x   = anz_x + (isin(anz_yaw) * ANZ_WAVE_AHEAD) / 4096;
-    wave_z   = anz_z + (icos(anz_yaw) * ANZ_WAVE_AHEAD) / 4096;
+    wave.t = 1;
+    wave.hit = 0;
+    wave.frames = ANZ_WAVE_FRAMES;
+    wave.start  = ANZ_WAVE_START;
+    wave.radius = ANZ_WAVE_RADIUS;
+    wave.x = anz_x + (isin(anz_yaw) * ANZ_WAVE_AHEAD) / 4096;
+    wave.z = anz_z + (icos(anz_yaw) * ANZ_WAVE_AHEAD) / 4096;
 }
 
 /* Ticked whatever the body has gone on to do: a wave let out is let out. */
 static void wave_tick(void) {
-    if (wave_t <= 0) return;
-    if (++wave_t > ANZ_WAVE_FRAMES) { wave_t = 0; return; }
-    if (wave_hit || game_over) return;
-    int32_t dx = player_x() - wave_x, dz = player_z() - wave_z;
-    int32_t d  = anz_isqrt(dx * dx + dz * dz), reach = wave_reach();
-    if (d > reach || d < reach - ANZ_WAVE_HIT_BAND) return;
-    wave_hit = 1;
-    hurt_player(ANZ_WAVE_DAMAGE);
-    player_knockback(wave_x, wave_z, ANZ_WAVE_KNOCK);
+    if (!anzu_wave_tick(&wave)) return;
+    anzu_hurt_player(ANZ_WAVE_DAMAGE);
+    player_knockback(wave.x, wave.z, ANZ_WAVE_KNOCK);
 }
 
 static void attack_begin(void) {
@@ -761,8 +516,8 @@ static void attack_begin(void) {
 
 static void face_player(void) {
     int32_t ux, uz;
-    if (unit(player_x() - anz_x, player_z() - anz_z, &ux, &uz))
-        turn_toward(ux, uz, ANZ_TURN_IDLE);
+    if (anzu_unit(player_x() - anz_x, player_z() - anz_z, &ux, &uz))
+        anzu_turn(&anz_yaw, ux, uz, ANZ_TURN_IDLE);
 }
 
 static void ai_tick(void) {
@@ -841,7 +596,7 @@ static void clip_tick(void) {
 
 void anzu_update(void) {
     if (!anz_here()) return;
-    fx_clock++;
+    anzu_fx_clock++;
     if (anz_flash > 0) anz_flash--;
     if (bar_t     > 0) bar_t--;
     if (touch_t   > 0) touch_t--;
@@ -857,7 +612,7 @@ void anzu_update(void) {
     balls_tick();
 }
 
-/* The body's own space straight to the camera's: `view` after to_world. */
+/* The body's own space straight to the camera's: `view` after the body's place. */
 static void load_body_matrix(const MATRIX *view) {
     MATRIX  m;
     int32_t fx = isin(anz_yaw), fz = icos(anz_yaw);
@@ -949,111 +704,6 @@ static void draw_body(RenderContext *ctx, const MATRIX *view) {
    nothing: the bosses' fire (rbs_glow_pulse) without a hard outline. Packets
    are written a word at a time, several primitives to one OT node (never more
    than the GPU FIFO's 16 words). */
-#define GLOW_TPAGE  (0xE1000000u | getTPage(0, 1 /* ABR=1: additive */, 320, 0))
-#define GLOW_G3     (0x32u << 24)
-#define GLOW_G4     (0x3Au << 24)
-#define XY(x, y)    (((uint32_t)(x) & 0xFFFF) | (uint32_t)(y) << 16)
-
-static inline void ot_link(uint32_t *ot, uint32_t *q, uint32_t words) {
-    uint32_t link = *ot;
-    q[0] = words << 24 | (link & 0x00FFFFFF);
-    *ot  = (link & 0xFF000000) | ((uint32_t)q & 0x00FFFFFF);
-}
-
-/* The unit circle, in the steps a flame's 8 or 12 points and the wave's 36
-   need: the SDK's isin/icos are calls, and these were most of both draws. */
-static int16_t circ24[25][2], circ36[ANZ_WAVE_SEGS + 1][2];     /* sin, cos */
-static void circles_build(void) {
-    int i;
-    if (circ24[0][1]) return;
-    for (i = 0; i <= 24; i++) {
-        circ24[i][0] = (int16_t)isin((i * 4096) / 24);
-        circ24[i][1] = (int16_t)icos((i * 4096) / 24);
-    }
-    for (i = 0; i <= ANZ_WAVE_SEGS; i++) {
-        circ36[i][0] = (int16_t)isin((i * 4096) / ANZ_WAVE_SEGS);
-        circ36[i][1] = (int16_t)icos((i * 4096) / ANZ_WAVE_SEGS);
-    }
-}
-
-static uint32_t glow_rgb(int32_t clock, int32_t level) {
-    uint8_t r, g, b;
-    rbs_glow_pulse(clock, level, &r, &g, &b);
-    return r | (uint32_t)g << 8 | (uint32_t)b << 16;
-}
-
-static uint32_t glow_level(int32_t r, int32_t g, int32_t b, int32_t level) {
-    return (uint32_t)((r * level) >> 8) | (uint32_t)((g * level) >> 8) << 8 |
-           (uint32_t)((b * level) >> 8) << 16;
-}
-
-/* FIRE: a disc facing the camera at one point, hot in the middle, orange at
-   `core` and out to nothing at `edge`, whose rim is tongues - each point of it
-   on its own clock, the upper ones licking higher. No outline from any side.
-
-   >>> ONE POINT PROJECTED, THE REST IS SCREEN ARITHMETIC. <<< It faces the
-   camera, so it is a flat figure scaled by 256 / depth. Built as world quads
-   through glow_quad first, the head's three cost the rush its frame rate (184
-   frames in 186 took two vblanks). One blend-mode packet serves them all, for
-   being one OT slot: added LAST, so drawn first. */
-static void draw_flame(RenderContext *ctx, int32_t x, int32_t y, int32_t z,
-                       int32_t core, int32_t edge, int32_t level, int segs, int32_t seed) {
-    uint8_t *buf_end = ctx->buffers[ctx->active_buffer].buffer + BUFFER_LENGTH;
-    if (ctx->next_packet + segs * (sizeof(POLY_G3) + sizeof(POLY_G4)) + sizeof(DR_TPAGE)
-        > buf_end) return;
-    circles_build();
-
-    SVECTOR at = { (int16_t)x, (int16_t)y, (int16_t)z, 0 };
-    DVECTOR c;
-    int32_t sz;
-    gte_ldv0(&at);
-    gte_rtps();
-    gte_stsxy(&c);
-    gte_stsz(&sz);
-    if (sz < 64 || c.vx <= -600 || c.vx >= 600 || c.vy <= -600 || c.vy >= 600) return;
-    int32_t otz = (sz >> 2) + 36;           /* just nearer than the body's 38 */
-    if (otz <= SCENE_OT_MIN) otz = SCENE_OT_MIN;
-    if (otz >= UW_SKY_OT) otz = UW_SKY_OT - 1;
-    uint32_t *ot = &ctx->buffers[ctx->active_buffer].ot[otz];
-
-    core = (core * 256) / sz;               /* gte_SetGeomScreen(256) */
-    edge = (edge * 256) / sz;
-    if (edge > 300) { core = (core * 300) / edge; edge = 300; }
-    if (edge < 2) return;
-
-    uint32_t hot = glow_level(255, 190, 90, level), mid = glow_level(210, 70, 8, level);
-    uint32_t  mid4 = mid | GLOW_G4, hot3 = hot | GLOW_G3, cc = XY(c.vx, c.vy);
-    uint32_t  in0 = 0, out0 = 0;
-    uint32_t *q = (uint32_t *)ctx->next_packet;
-    int32_t   low = edge - edge / 5;
-    int s, step = 24 / segs;
-    for (s = 0; s <= segs; s++) {
-        int     k  = s == segs ? 0 : s;     /* the last closes on the first */
-        int32_t sa = circ24[k * step][0], ca = circ24[k * step][1];
-        int32_t fl = isin((fx_clock * (150 + (k % 3) * 45) + k * 1337 + seed) & 4095);
-        int32_t r  = low + (edge * fl) / 20480;                   /* 0.6 .. 1 */
-        if (sa > 0) r += (edge * sa) / 10240;                     /* +0.4 up  */
-        uint32_t in  = XY(c.vx + ((ca * core) >> 12), c.vy - ((sa * core) >> 12));
-        uint32_t out = XY(c.vx + ((ca * r) >> 12),    c.vy - ((sa * r) >> 12));
-        if (s > 0) {
-            /* The hot wedge and the tongue outside it, one node. */
-            q[1]  = hot3; q[2]  = cc;
-            q[3]  = mid;  q[4]  = in0;
-            q[5]  = mid;  q[6]  = in;
-            q[7]  = mid4; q[8]  = in0;
-            q[9]  = mid;  q[10] = in;
-            q[11] = 0;    q[12] = out0;
-            q[13] = 0;    q[14] = out;
-            ot_link(ot, q, 14);
-            q += 15;
-        }
-        in0 = in; out0 = out;
-    }
-    q[1] = GLOW_TPAGE;
-    ot_link(ot, q, 1);
-    ctx->next_packet = (uint8_t *)(q + 2);
-}
-
 /* THE FIRE ROUND THE HEAD: one of those through the middle of the head - so the
    face stands in front of it and the mane burns - and two smaller, dimmer ones
    streaming back over the shoulders. */
@@ -1065,131 +715,12 @@ static void draw_fire(RenderContext *ctx) {
     };
     part_centres();
     int32_t fx = isin(anz_yaw), fz = icos(anz_yaw);
-    int32_t hy = (part_y0[0] + part_y1[0]) / 2;
+    int32_t hy = (anzu_py0[0] + anzu_py1[0]) / 2;
     int i;
     for (i = 0; i < 3; i++)
-        draw_flame(ctx, part_x[0] - (fx * puff[i][0]) / 4096, hy,
-                   part_z[0] - (fz * puff[i][0]) / 4096, puff[i][1], puff[i][2],
+        anzu_flame(ctx, anzu_px[0] - (fx * puff[i][0]) / 4096, hy,
+                   anzu_pz[0] - (fz * puff[i][0]) / 4096, puff[i][1], puff[i][2],
                    (fire_level * puff[i][3]) >> 8, i ? 8 : 12, i * 900);
-}
-
-/* THE WAVE: a band on the hay, bright at its leading edge, and a skirt standing
-   on that edge - the part seen coming at eye level (Lamashtu's, Gouraud). Stops
-   at the bars.
-
-   Each of the ring's 37 spokes is ONE RTPT (inner edge, leading edge, top of
-   the skirt), shared by the segments either side; and only the bars the wave
-   has reached are tested. As two world quads a segment, projected and tested
-   against all eight walls apiece, it took 45 hblanks. */
-static void draw_wave(RenderContext *ctx) {
-    uint8_t *buf_end = ctx->buffers[ctx->active_buffer].buffer + BUFFER_LENGTH;
-    if (ctx->next_packet + ANZ_WAVE_SEGS * 20 * sizeof(uint32_t) > buf_end) return;
-    circles_build();
-
-    int32_t reach = wave_reach(), inner = reach - ANZ_WAVE_BAND;
-    if (inner < 0) inner = 0;
-    int32_t lvl = 256 - (wave_t * 170) / ANZ_WAVE_FRAMES;
-    uint32_t lead = glow_rgb(20, lvl), skirt = glow_rgb(26, (lvl * 220) >> 8);
-    uint32_t *ot = ctx->buffers[ctx->active_buffer].ot;
-    uint32_t *q  = (uint32_t *)ctx->next_packet;
-
-    int near_wall[8], walls = 0, seg, i;
-    for (i = 0; i < current_collision_room.wall_count && walls < 8; i++)
-        if (wall_gap(i, wave_x, wave_z) <= reach) near_wall[walls++] = i;
-
-    SVECTOR  v[3];
-    uint32_t xy[2][3];
-    int32_t  sz[2][3];
-    int      ok[2] = { 0, 0 };
-    v[0].vy = v[1].vy = ANZ_FLOOR_Y - 4;
-    v[2].vy = ANZ_FLOOR_Y - 4 - ANZ_WAVE_WALL_H;
-    for (seg = 0; seg <= ANZ_WAVE_SEGS; seg++) {
-        int       n = seg & 1, w = n ^ 1;
-        uint32_t *a = xy[w], *b = xy[n], flg;
-        int32_t   sn = circ36[seg][0], cs = circ36[seg][1];
-        v[0].vx = (int16_t)(wave_x + ((sn * inner) >> 12));
-        v[0].vz = (int16_t)(wave_z + ((cs * inner) >> 12));
-        v[1].vx = v[2].vx = (int16_t)(wave_x + ((sn * reach) >> 12));
-        v[1].vz = v[2].vz = (int16_t)(wave_z + ((cs * reach) >> 12));
-        gte_ldv3c(v);
-        gte_rtpt();
-        gte_stsxy3c(b);
-        gte_stsz3c(sz[n]);
-        __asm__ volatile ("cfc2 %0, $31\n\tnop" : "=r"(flg));
-        /* 18: behind the eye. 14/13: past the GPU's coordinates. */
-        ok[n] = !(flg & ((1u << 18) | (1u << 14) | (1u << 13)));
-        if (seg == 0 || !ok[0] || !ok[1]) continue;
-
-        /* Off one side of the screen: nothing. */
-        int32_t x0 = (int16_t)a[0], x1 = (int16_t)a[1], x2 = (int16_t)b[0], x3 = (int16_t)b[1];
-        if (x0 < 0 && x1 < 0 && x2 < 0 && x3 < 0) continue;
-        if (x0 >= SCREEN_XRES && x1 >= SCREEN_XRES && x2 >= SCREEN_XRES && x3 >= SCREEN_XRES) continue;
-
-        if (walls) {
-            int32_t mx = wave_x + (((circ36[seg - 1][0] + sn) * reach) >> 13);
-            int32_t mz = wave_z + (((circ36[seg - 1][1] + cs) * reach) >> 13);
-            for (i = 0; i < walls; i++) if (wall_gap(near_wall[i], mx, mz) < 0) break;
-            if (i < walls) continue;
-        }
-
-        /* The mean depth / 4, as AVSZ4 has it, just nearer than the body's 38. */
-        int32_t lz = sz[w][1] + sz[n][1];
-        int32_t zb = ((sz[w][0] + sz[n][0] + lz) >> 4) + 36;
-        int32_t zw = ((sz[w][2] + sz[n][2] + lz) >> 4) + 36;
-        if (zb >= UW_SKY_OT) zb = UW_SKY_OT - 1;
-        if (zw >= UW_SKY_OT) zw = UW_SKY_OT - 1;
-        q[1] = GLOW_TPAGE;
-        q[2] = GLOW_G4;      q[3] = a[0];
-        q[4] = 0;            q[5] = b[0];
-        q[6] = lead;         q[7] = a[1];
-        q[8] = lead;         q[9] = b[1];
-        ot_link(&ot[zb], q, 9);
-        q += 10;
-        q[1] = GLOW_TPAGE;
-        q[2] = GLOW_G4;      q[3] = a[2];
-        q[4] = 0;            q[5] = b[2];
-        q[6] = skirt;        q[7] = a[1];
-        q[8] = skirt;        q[9] = b[1];
-        ot_link(&ot[zw], q, 9);
-        q += 10;
-    }
-    ctx->next_packet = (uint8_t *)q;
-}
-
-/* THE HEALTH BAR, for a while after each hit: draw_rbs_bar's (src/rabisu.c),
-   but over the HEAD, which is well forward of the middle and rears up in the
-   slam. Up close the head's top is off the screen, so the bar stops at the top
-   edge. Wants the plain view matrix. */
-static void bar_tile(RenderContext *ctx, int x, int y, int w, int h,
-                     uint32_t rgb, int slot) {
-    uint8_t *buf_end = ctx->buffers[ctx->active_buffer].buffer + BUFFER_LENGTH;
-    if (ctx->next_packet + sizeof(TILE) > buf_end) return;
-    TILE *t = (TILE *)ctx->next_packet;
-    *(uint32_t *)&t->r0 = rgb;
-    setTile(t);
-    setXY0(t, x, y);
-    setWH(t, w, h);
-    addPrim(&ctx->buffers[ctx->active_buffer].ot[slot], t);
-    ctx->next_packet += sizeof(TILE);
-}
-
-static void draw_bar(RenderContext *ctx) {
-    DVECTOR sv;
-    int32_t sz;
-    part_centres();
-    SVECTOR top = { (int16_t)part_x[0], (int16_t)(part_y0[0] - ANZ_BAR_CLEAR),
-                    (int16_t)part_z[0], 0 };
-    gte_ldv0(&top);
-    gte_rtps();
-    gte_stsxy(&sv);
-    gte_stsz(&sz);
-    if (sz == 0 || sv.vx <= -1023 || sv.vx >= 1023) return;
-    int y = sv.vy < ANZ_BAR_TOP ? ANZ_BAR_TOP : sv.vy;
-    int w = (anz_health * 60) / ANZ_MAX_HEALTH;
-    /* The black edge is this room's: the red alone is lost on the red sky. */
-    bar_tile(ctx, sv.vx - 31, y - 1, 62, 8, 0, SCENE_OT_MIN + 2);
-    bar_tile(ctx, sv.vx - 30, y, 60, 6, 40 | 40 << 8 | 40 << 16, SCENE_OT_MIN + 1);
-    if (w > 0) bar_tile(ctx, sv.vx - 30, y, w, 6, 200 | 20 << 8 | 20 << 16, SCENE_OT_MIN);
 }
 
 void anzu_draw(RenderContext *ctx, const MATRIX *view) {
@@ -1197,21 +728,21 @@ void anzu_draw(RenderContext *ctx, const MATRIX *view) {
     if (!anz_here()) return;
     draw_body(ctx, view);
     gte_load_matrix(view);
-    if (bar_t > 0)      draw_bar(ctx);
+    if (bar_t > 0)      { part_centres(); anzu_bar(ctx, anzu_px[0], anzu_py0[0], anzu_pz[0], anz_health, ANZ_MAX_HEALTH); }
     if (fire_level > 0) draw_fire(ctx);
-    if (wave_t > 0)     draw_wave(ctx);
+    if (wave.t > 0)     anzu_wave_draw(ctx, &wave);
     if (glow > 0) {
         /* The death's lights: a flame in each part, growing with it. Not the
            other bosses' rbs_glow_point: its squares, soft enough in a lit room,
            are hard boxes against this one's black. */
         part_centres();
         for (i = 0; i < ANZ_PARTS; i++)
-            draw_flame(ctx, part_x[i], (part_y0[i] + part_y1[i]) / 2, part_z[i],
+            anzu_flame(ctx, anzu_px[i], (anzu_py0[i] + anzu_py1[i]) / 2, anzu_pz[i],
                        40 + (glow * 90) / 256, 120 + (glow * 230) / 256,
                        (glow * 200) >> 8, 12, i * 900);
     }
     for (i = 0; i < ANZ_FB_COUNT; i++)
         if (balls[i].life > 0)
-            draw_flame(ctx, balls[i].x, balls[i].y, balls[i].z,
+            anzu_flame(ctx, balls[i].x, balls[i].y, balls[i].z,
                        ANZ_FB_CORE, ANZ_FB_EDGE, 256, 8, i * 700);
 }

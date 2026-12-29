@@ -13,7 +13,7 @@ tools/export_lamashtu.py with the names changed, and for its reasons:
   1. THE .smd's BIND POSE MUST BE FRAME 1 OF THE CLIP IT RESTS ON (dog_idle).
      The SMX exporter applies modifiers, so it bakes whatever pose the armature
      is in at export time (tools/ANIMATING_A_3D_MODEL.txt mistake 2).
-  2. EVERY CLIP IS BAKED PACKED (PVA2).
+  2. EVERY CLIP IS BAKED PACKED, 32 BITS A VERTEX (PVA3, pack32 below).
   3. THE STEP IS PER CLIP (below): the blend is authored at 30 fps.
 
 THE BLEND CAME FROM MESHY (Dec 2026): one 440-vertex mesh `geometry_0`, smooth-
@@ -35,7 +35,7 @@ scale also keeps the int16 vertices from being quantised at 1-unit steps on a
 The lion faces -Z (the head is on blender -Y), as Lamashtu does, and its
 origin is at its MIDDLE: the feet hang ~205 below it at this scale.
 """
-import bpy, os, sys
+import bpy, os, struct, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT_DIR = os.path.join(ROOT, "assets", "bosses", "Anzu")
@@ -151,6 +151,27 @@ def fix_winding(obj):
           % (len(flip), len(me.polygons)))
 
 
+def pack32(path):
+    """PVA2 -> PVA3: a vertex in one 32-bit word, x 11 bits | y 11 | z 10, each
+    from the clip's own least (three int16 and a pad, after the 12-byte header).
+    NOTHING IS LOST: the body spans 1280 x 1044 x 820 whole units. It is what makes
+    the clips fit: the Enraged's three were 169 KB as PVA2, of about 175
+    free; the Emergent's four 171,648, now 114,464. src/anzu_model.c reads it."""
+    d = open(path, "rb").read()
+    assert d[:4] == b"PVA2"
+    n = struct.unpack_from("<H", d, 4)[0] * struct.unpack_from("<H", d, 6)[0]
+    v = [struct.unpack_from("<hhh", d, 12 + 6 * i) for i in range(n)]
+    lo = [min(p[i] for p in v) for i in range(3)]
+    for i, bits in enumerate((11, 11, 10)):
+        if max(p[i] for p in v) - lo[i] >= 1 << bits:
+            raise RuntimeError("%s: axis %d does not fit in %d bits" % (path, i, bits))
+    out = b"PVA3" + d[4:12] + struct.pack("<hhhh", *lo, 0) + b"".join(
+        struct.pack("<I", (x - lo[0]) | (y - lo[1]) << 11 | (z - lo[2]) << 22)
+        for x, y, z in v)
+    open(path, "wb").write(out)
+    return len(out)
+
+
 def main():
     sc = bpy.context.scene
     os.makedirs(OUT_DIR, exist_ok=True)
@@ -193,6 +214,7 @@ def main():
         out = os.path.join(OUT_DIR, base + ".pva")
         n = pva.export(obj, out, ANZU_SCALE, fs, fe, None, True, step=step,
                        pack=True, samples=samples)
+        n = pack32(out)
         total += n
         print("@@@ PVA %-12s <- %-10s %3d..%-3d step %d %7d bytes"
               % (base, action, fs, fe, step, n))

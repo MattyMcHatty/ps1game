@@ -124,6 +124,8 @@ void caged_pillars_draw(RenderContext *ctx) {
     }
     if (exp != DBG_EXP_NO_ENTITIES) {
         anzu_enraged_draw(ctx, &view, &look);
+        anzu_enraged_fight_draw(ctx, &view);
         item_pickups_draw(ctx);
     }
+    anzu_boss2_draw_overlay(ctx);
 }

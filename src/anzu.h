@@ -3,6 +3,7 @@
 
 #include <stdint.h>
 #include "render.h"
+#include "anzu_fx.h"        /* AnzuBody */
 
 /* =========================================================================
    ANZU EMERGENT - the Anzu fight's FIRST STAGE, in the Bird Cage.
@@ -92,14 +93,15 @@
    transition, with the other bosses' frees, and on the way to the title.
 
        ANZUEMRG.SMD   440 verts, 434 tris: NOT KEPT (src/anzu_model.h)
-       ANZIDLE.PVA    16 frames, PVA2, 10 fps                 42,252
-       ANZRUN.PVA     12 frames, PVA2, 15 fps                 31,692
-       ANZBRTH.PVA    15 frames, PVA2, 10 fps                 39,612
-       ANZSLAM.PVA    22 frames, PVA2, 10 fps                 58,092
+       ANZIDLE.PVA    16 frames, PVA3, 10 fps                 28,180
+       ANZRUN.PVA     12 frames, PVA3, 15 fps                 21,140
+       ANZBRTH.PVA    15 frames, PVA3, 10 fps                 26,420
+       ANZSLAM.PVA    22 frames, PVA3, 10 fps                 38,740
        the model      packets, pose, bind pose, one block     40,956
    MEASURED 29 Dec 2026, with both stages built (headless Redux, force-booted):
    all four clips in, and the largest block left under the stack margin is
-   ~18 KB. ALL CODE ADDED TO THE GAME COMES OUT OF THAT: below 0 the last clip,
+   ~40 KB (PVA3 bought it: the Enraged's fight had taken all
+   there was). ALL CODE ADDED TO THE GAME COMES OUT OF THAT: below 0 the last clip,
    the slam, is refused and it slides about instead. Re-measure as the game
    grows; the first lever is a clip's rate, not the heap. The SECOND STAGE does not come out
    of that: it is another room (src/caged_pillars.h), and all of this is freed
@@ -260,6 +262,8 @@ void  anzu_read_end(void);
    the director on every arrival). */
 void anzu_reset(void);
 
+/* ---- THESE FIVE ANSWER FOR BOTH STAGES (src/anzu_fx.c), by the arena the player is
+   in, so a weapon asks once. The Enraged says no whenever it cannot be hurt. ---- */
 /* Part i's target as the camera sees it: centre, half-extents, and `front`, how
    far its near side stands toward the camera from that centre. 0 when the Anzu
    is not here (another area, or the model did not load). */
@@ -275,6 +279,11 @@ void anzu_collide(int32_t *px, int32_t *pz, int32_t radius);
 /* EVERY weapon's hit lands here, in swing units (THE FIGHT, above). */
 void anzu_damage(int dmg);
 int  anzu_try_hit(void);         /* the crucifaxe; 1 if it landed            */
+
+/* This stage's half of them. */
+const AnzuBody *anzu_body(void);
+void anzu_emergent_damage(int dmg);
+#define ANZU_HEAD_ROOM  40       /* the player's head, above the eye          */
 
 /* Clips, AI, attacks. Area-gated: a no-op outside the Bird Cage. */
 void anzu_update(void);

@@ -49,12 +49,12 @@
 
    THAT IS A PLACEHOLDER AND THE TWO FIGHTS CURRENTLY SOUND THE SAME. Giving
    Asag his own track is ONE line appended to the foot of disc.xml and CHANGING
-   THE 6 BELOW TO 14. Nothing else: no call site mentions a number, they all go
+   THE 6 BELOW TO 15. Nothing else: no call site mentions a number, they all go
    through this name, which is why the name exists.
 
-   >>> THE RESERVED SLOT IS NOW 14. <<< The Catacombs took 9 in September 2026,
+   >>> THE RESERVED SLOT IS NOW 15. <<< The Catacombs took 9 in September 2026,
    Descent to Hell's wind took 10, the Gaol 11 and the Underworld 12 in
-   October, the Chamber of Destiny 13 in November, which cost this nothing: the
+   October, the Chamber of Destiny 13 in November, the Anzu Enraged 14 in December, which cost this nothing: the
    reservation was never about a number, it was about the track being APPENDED. The track NUMBER is a line's position
    in disc.xml and nothing else, so Asag's must go after the Catacombs' at the
    foot of that file — inserted anywhere else it renumbers every track after it
@@ -74,7 +74,7 @@
    would arrive with The Hatch's music still playing. */
 #define CDAUDIO_ASAG_TRACK      6   /* BORROWED from the courtyard — see above.
                                        Append his track to disc.xml and change
-                                       this 6 to a 14.                        */
+                                       this 6 to a 15.                        */
 /* CHAPTER 4: DESCENT TO HELL's wind, 16.8 s - longer than the scene, so it is
    played ONCE (no loop) from the first frame of the fade in, and the sign-off
    screen's own track replaces it (src/descent_to_hell.c). */
@@ -91,6 +91,10 @@
    drive-mixer level is matched to the Underworld track's (CD_MIX_DESTINY in
    cdaudio.c), so the two sit at the same loudness. */
 #define CDAUDIO_DESTINY_TRACK   13  /* the Chamber of Destiny (174.1 s)       */
+/* THE ANZU ENRAGED: johnnybacon156-the-final-hour-467327, 250.0 s. Its fight in
+   Caged Pillars only, started by the scene's director (src/anzu_boss2.c) in place
+   of the track the other bosses share. The Emergent keeps that one. */
+#define CDAUDIO_ENRAGED_TRACK   14
 
 void cdaudio_init(void);
 /* loop = 1 repeats the track for as long as the room lasts; loop = 0 plays it
