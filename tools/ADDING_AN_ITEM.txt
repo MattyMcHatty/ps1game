@@ -368,7 +368,8 @@ giving it one would silently rescale every existing swing.
                        Pearl first) land in the cells the old ones left.
 
   So the question for a new item is: CAN THE PLAYER BE HOLDING MORE THAN 12
-  THINGS AT ONE MOMENT? Count ammo (3) plus every item of the SAME CHAPTER that
+  THINGS AT ONE MOMENT? Count ammo (3) and
+  medipacs (1) plus every item of the SAME CHAPTER that
   can be held together — not the whole game. If the answer is no, just add the
   ID; nothing about the grid or the pickers changes. If it is yes, the grid has
   to grow, which changes SaveData.item_order (SAVE_VERSION bump) and the
@@ -464,6 +465,9 @@ btn_prompt_draw(ctx, x, y, str, 0) — it renders via FntSort into the OT.
                  because loaded/loaded_type shrank to int16. The next field has
                  to be paid for the same way - narrow or pack something - and
                  savegame.c's _Static_assert fails the build if it is not.
+                 (Medipacs took the unused high half of blood_pearls. Splitting
+                 a small non-negative int32 that way needs no SAVE_VERSION
+                 bump: an old save reads the new half as 0.)
                  (It was ~84 when this was first written; v13 added the
                  12-byte inventory arrangement.)
 

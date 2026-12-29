@@ -4779,6 +4779,7 @@ static void draw_player_systems(RenderContext *ctx) {
     player_draw_status_overlay(ctx);   /* poison wash: over the scene, under the HUD */
     lava_draw_overlay(ctx);            /* ...and the lava's orange pulse, likewise   */
     ahrimans_draw_flash(ctx);          /* ...and an Ahriman's white flash             */
+    sml_med_flash_draw(ctx);           /* ...and the green of a medipac being used    */
 #ifdef DEBUG_COLLISION
     debug_draw_coords(ctx);      /* 2D panel — screen space, so it goes last */
 #endif

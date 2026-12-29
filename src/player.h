@@ -710,6 +710,11 @@ extern int player_hatch_keys;
 #define BLOOD_PEARLS_MAX  3
 extern int player_blood_pearls;
 
+/* Small medipacs held. Collecting one banks it (src/sml_med.c); it is spent
+   from the inventory menu's Use/Move box, which calls sml_med_use(). */
+#define MEDPACKS_MAX  99
+extern int player_medpacks;
+
 /* --- The Helluminator's oil -------------------------------------------------
    >>> IT IS NOT AN AmmoType, AND THAT IS THE POINT. <<< The cylinder swap (R2)
    will chamber any type the player holds reserve of, so an AMMO_OIL would have

@@ -92,7 +92,8 @@
 
    Hatch Keys are the third counted slot (player_hatch_keys) and take exactly
    one, because a hatch key is a thing rather than a quantity. Blood Pearls are
-   the fourth (player_blood_pearls) and take one on the same terms. Everything
+   the fourth (player_blood_pearls) and take one on the same terms, as do
+   medipacs, the fifth (player_medpacks). Everything
    else is a bit and moves whole.
 
    IT IS SAVED, as SaveData.incin_slot / incin_count (SAVE_VERSION 26). An item

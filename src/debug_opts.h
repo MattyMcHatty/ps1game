@@ -256,6 +256,9 @@ typedef enum {
        them), the statue stands whole and the gold gate is unlocked. Wins over
        the four tablet options' item grants. */
     DBG_NINURTA_STATUE_SOLVED,
+    /* MEDPACKS_MAX small medipacs in the inventory. Listed under the weapons
+       through title.c's order table. */
+    DBG_MAX_MEDPACKS,
     DEBUG_OPT_COUNT
 } DebugOpt;
 

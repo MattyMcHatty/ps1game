@@ -199,6 +199,7 @@ void item_pickups_reset(void) {
                       (1 << ITEM_FAKE_TABLET_OF_DESTINIES));
     player_hatch_keys   = 0;
     player_blood_pearls = 0;
+    player_medpacks     = 0;
     player_oil        = 0;   /* a new game holds no lantern and no oil */
 }
 

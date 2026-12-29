@@ -340,7 +340,12 @@ typedef struct {
     int32_t  keys;                  /* held-key bitmask */
     int32_t  items;                 /* held non-key item bitmask (player_items) */
     int32_t  hatch_keys;            /* hatch keys carried, 0..HATCH_KEYS_MAX */
-    int32_t  blood_pearls;          /* Blood Pearls carried, 0..BLOOD_PEARLS_MAX */
+    int16_t  blood_pearls;          /* Blood Pearls carried, 0..BLOOD_PEARLS_MAX */
+    int16_t  medpacks;              /* small medipacs carried, 0..MEDPACKS_MAX.
+                                       Taken from the high half of what was an
+                                       int32 blood_pearls (0..3), so a v40 save
+                                       from before it reads as 0 medipacs and
+                                       no version bump was needed. */
     int32_t  oil;                   /* Helluminator oil, 0..HELL_OIL_MAX      */
     uint8_t  disp_oil[4];           /* what is left in each oil dispenser's
                                        tank, 0..OD_OIL_MAX, indexed by OdTank

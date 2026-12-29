@@ -515,6 +515,7 @@ static const DebugGroup debug_chapters[] = {
 static const DebugOpt debug_opt_order[] = {
     /* PLAYER */
     DBG_HAS_GRAVEOLVER, DBG_HAS_HELLUMINATOR, DBG_HAS_SHARUR,
+    DBG_MAX_MEDPACKS,
     DBG_INFINITE_LIFE,  DBG_INFINITE_STAMINA,
     /* CH1 - MANSION: the house's items and the Attic Exit's door */
     DBG_HAS_WAX_AND_POT, DBG_HAS_PIANO_KEY,
@@ -541,10 +542,10 @@ typedef char debug_opt_order_is_complete
 
 static const DebugGroup debug_opt_groups[] = {
     {  0, "PLAYER"           },
-    {  5, "CH1 - MANSION"    },
-    {  9, "CH2 - GARDEN"     },
-    { 15, "CH3 - CATACOMBS"  },
-    { 26, "CH4 - UNDERWORLD" },   /* Sharur's Tablet onwards */
+    {  6, "CH1 - MANSION"    },
+    { 10, "CH2 - GARDEN"     },
+    { 16, "CH3 - CATACOMBS"  },
+    { 27, "CH4 - UNDERWORLD" },   /* Sharur's Tablet onwards */
 };
 
 static DebugTree debug_levels = {

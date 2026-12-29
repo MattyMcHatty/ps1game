@@ -27,4 +27,14 @@ void sml_meds_update(void);
 void sml_meds_draw(RenderContext *ctx);
 void sml_meds_reset(void);
 
+/* Spend one carried medipac: heals a quarter of MAX_HEALTH and starts the green
+   flash. Returns 0, doing nothing, if none is held. */
+int  sml_med_use(void);
+/* The flash. Drawn and timed here, once per frame, by main.c's
+   draw_player_systems - not by sml_meds_draw, which only some rooms call. */
+void sml_med_flash_draw(RenderContext *ctx);
+/* The sprite's VRAM handles, for the inventory icon. */
+void sml_med_icon(uint16_t *tpage, uint16_t *clut,
+                  uint8_t *u0, uint8_t *v0, uint8_t *u1, uint8_t *v1);
+
 #endif

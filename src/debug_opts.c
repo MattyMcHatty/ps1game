@@ -47,6 +47,7 @@ const char *const debug_opt_names[DEBUG_OPT_COUNT] = {
     "LIGHTNING SOLVED",
     "CABIN SOLVED",
     "STATUE SOLVED",
+    "MAX MED PACKS",
 };
 
 static int grants_pending = 0;
@@ -430,6 +431,8 @@ void debug_opts_apply_grants(void) {
         game_flag_set(FLAG_GULA_DEAD);
         game_flag_set(FLAG_DESTINY_CEREMONY);
     }
+
+    if (debug_opts[DBG_MAX_MEDPACKS]) player_medpacks = MEDPACKS_MAX;
 
     /* The three mini-bosses, one dead bit each - the jewel ceremony's inputs,
        for testing it with any mix of them. */

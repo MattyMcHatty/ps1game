@@ -37,7 +37,8 @@ void menu_draw(RenderContext *ctx);
 #define MENU_SLOT_TABLET_OF_DESTINIES 18
 #define MENU_SLOT_LIGHTNING_BOLT   19
 #define MENU_SLOT_FAKE_TABLET_OF_DESTINIES 20   /* shown as "Tablet of Destinies" */
-#define MENU_ITEM_SLOTS           21   /* number of item IDs that exist */
+#define MENU_SLOT_MEDPACK          21   /* small medipac: Use/Move box, sml_med.h */
+#define MENU_ITEM_SLOTS           22   /* number of item IDs that exist */
 
 /* ---- Inventory order ------------------------------------------------------
    The ITEMS column is 3x4 = 12 CELLS, and which item ID lives in which cell is
@@ -56,8 +57,8 @@ void menu_draw(RenderContext *ctx);
    mouth (the stones at the exit door and the plinths, the pot and cube at the
    stove, the keys in their locks, the valve in its pipe), so Chapter 3 starts
    with only the three ammo types in the grid and its own items — the Blood Pearl
-   first — land in the space those left. Ammo and weapons are the only things
-   that carry across.
+   first — land in the space those left. Ammo, medipacs and weapons are the only
+   things that carry across.
 
    So the question for a new item is NOT "is MENU_ITEM_SLOTS past 12" but "can
    the player be holding more than 12 things at one moment". If they can, the

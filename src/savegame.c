@@ -85,7 +85,8 @@ void savegame_capture(SaveData *sd) {
     sd->keys    = player_keys;
     sd->items   = player_items;
     sd->hatch_keys = player_hatch_keys;
-    sd->blood_pearls = player_blood_pearls;
+    sd->blood_pearls = (int16_t)player_blood_pearls;
+    sd->medpacks     = (int16_t)player_medpacks;
     sd->oil        = player_oil;
     for (int i = 0; i < OD_TANK_COUNT; i++)
         sd->disp_oil[i] = (uint8_t)oil_dispenser_oil(i);
@@ -272,6 +273,9 @@ void savegame_apply_pending(void) {
     player_blood_pearls = (sd->blood_pearls < 0) ? 0
                         : (sd->blood_pearls > BLOOD_PEARLS_MAX) ? BLOOD_PEARLS_MAX
                         : (int)sd->blood_pearls;
+    player_medpacks = (sd->medpacks < 0) ? 0
+                    : (sd->medpacks > MEDPACKS_MAX) ? MEDPACKS_MAX
+                    : (int)sd->medpacks;
     /* Clamped on the way in like every other counter: the HUD and the menu both
        print it and the lantern spends it, so a corrupt value would show as a
        nonsense reading and burn for an implausible length of time. */

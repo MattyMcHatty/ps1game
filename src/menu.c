@@ -10,6 +10,7 @@
 #include "player.h"
 #include "key.h"
 #include "copper_pot.h"
+#include "sml_med.h"
 #include "crucifaxe.h"
 #include "camera.h"
 #include "title.h"
@@ -74,6 +75,11 @@ static int8_t item_cell[MENU_ITEM_CELLS] = {
     -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
 };
 static int    held_cell = -1;
+
+/* The Use/Move box over a medipac's cell. While it is up it owns the d-pad,
+   Circle and Cross; the reticule stays on the cell it was opened from. */
+static int    use_open = 0;
+static int    use_sel  = 0;      /* 0 = Use, 1 = Move */
 
 /* Button state for navigation */
 static int dpad_prev   = 0;
@@ -221,6 +227,7 @@ static const char *item_descriptions[] = {
     "Lightning Bolt\n\nThe life force\nof the Gods,\ncarved in\nstone.",
     /* The FAKE one: never let the word reach the screen. */
     "Tablet of Destinies\n\nThe irrevocable\ndecrees of fate,\ncarved in stone",
+    "Small Medipac\n\nRestores some\nhealth",
 };
 _Static_assert(sizeof(item_descriptions) / sizeof(item_descriptions[0]) ==
                MENU_ITEM_SLOTS, "item_descriptions[] must match MENU_SLOT_*");
@@ -407,6 +414,7 @@ int menu_item_count(int slot) {
         return player_ammo[AMMO_FLAME];
     if (slot == MENU_SLOT_SCATTER_ROUNDS && player_ammo[AMMO_SCATTER] > 0)
         return player_ammo[AMMO_SCATTER];
+    if (slot == MENU_SLOT_MEDPACK) return player_medpacks;
     /* Hatch keys stack two to a cell. Only worth a number once there are two —
        a "1" over the icon of a thing you obviously hold once is noise, which is
        not true of ammo, where the exact reserve is the point. */
@@ -462,6 +470,7 @@ int menu_item_held(int slot) {
         case MENU_SLOT_LIGHTNING_BOLT: return (player_items & (1 << ITEM_LIGHTNING_BOLT)) != 0;
         case MENU_SLOT_FAKE_TABLET_OF_DESTINIES:
                                        return (player_items & (1 << ITEM_FAKE_TABLET_OF_DESTINIES)) != 0;
+        case MENU_SLOT_MEDPACK:        return player_medpacks > 0;
         default: return 0;
     }
 }
@@ -489,6 +498,7 @@ const char *menu_item_name(int slot) {
         case MENU_SLOT_TABLET_OF_DESTINIES: return "Tablet of Destinies";
         case MENU_SLOT_LIGHTNING_BOLT: return "Lightning Bolt";
         case MENU_SLOT_FAKE_TABLET_OF_DESTINIES: return "Tablet of Destinies";
+        case MENU_SLOT_MEDPACK:        return "Small Medipac";
         default: return "";
     }
 }
@@ -663,6 +673,12 @@ void menu_draw_item_icon_any(RenderContext *ctx, int slot, int x, int y,
             draw_icon(ctx, x, y, size, fktb_tpage, fktb_clut,
                       fktb_u0, fktb_v0, fktb_u1, fktb_v1, 128, ot_idx);
             break;
+        case MENU_SLOT_MEDPACK: {
+            uint16_t tp, cl; uint8_t u0, v0, u1, v1;
+            sml_med_icon(&tp, &cl, &u0, &v0, &u1, &v1);
+            draw_icon(ctx, x, y, size, tp, cl, u0, v0, u1, v1, 128, ot_idx);
+            break;
+        }
         default: break;
     }
 }
@@ -758,6 +774,7 @@ void menu_open(void) {
     cursor_subcol = 0;
     cursor_row    = 0;
     held_cell     = -1;   /* never re-enter the menu mid-carry */
+    use_open      = 0;
     /* Opening is a confirmation like any other — main.c only calls this on a
        fresh Start press, never on a state restore. */
     sound_play(SFX_SELECT);
@@ -785,6 +802,27 @@ void menu_update(void) {
     if (pressed & PAD_START) {
         sound_play(SFX_BACK);
         game_state = current_area;
+        return;
+    }
+
+    if (use_open) {
+        int cell = cursor_row * ITEM_COLS + cursor_subcol;
+        if (pressed & (PAD_UP | PAD_DOWN)) {
+            use_sel = !use_sel;
+            sound_play(SFX_CURSOR);
+        } else if (pressed & PAD_CROSS) {
+            use_open = 0;
+            sound_play(SFX_BACK);
+        } else if (pressed & PAD_CIRCLE) {
+            use_open = 0;
+            if (use_sel == 0) {
+                sml_med_use();           /* has its own sound */
+                menu_inventory_sync();   /* the last one empties the cell */
+            } else {
+                held_cell = cell;
+                sound_play(SFX_SELECT);
+            }
+        }
         return;
     }
 
@@ -834,7 +872,8 @@ void menu_update(void) {
     /* Circle lifts the item under the reticule off the grid; Circle again drops
        it into the cell the reticule is now over — empty (a move) or occupied (a
        swap). Placing back onto the source cell is the swap with itself, so it
-       cancels for free.
+       cancels for free. A medipac opens its Use/Move box instead; Move is this
+       same lift.
 
        The blip goes on the branches that DO something: lifting an empty cell,
        and Circle over the WEAPONS column, are both no-ops the player should
@@ -842,7 +881,14 @@ void menu_update(void) {
     if ((pressed & PAD_CIRCLE) && cursor_col == 0) {
         int cell = cursor_row * ITEM_COLS + cursor_subcol;
         if (held_cell < 0) {
-            if (item_cell[cell] >= 0) { held_cell = cell; sound_play(SFX_SELECT); }
+            if (item_cell[cell] == MENU_SLOT_MEDPACK) {
+                use_open = 1;
+                use_sel  = 0;
+                sound_play(SFX_SELECT);
+            } else if (item_cell[cell] >= 0) {
+                held_cell = cell;
+                sound_play(SFX_SELECT);
+            }
         } else {
             sound_play(SFX_SELECT);
             int8_t t             = item_cell[cell];
@@ -866,6 +912,7 @@ void menu_update(void) {
 #define OT_TEXWIN     8   /* above OT_ICON: reset the texture window before icons */
 #define OT_ICON       7
 #define OT_COUNT      5   /* ammo count over an icon (yellow at 5, shadow at 6) */
+#define OT_POPUP      4   /* the Use/Move box, over the neighbouring icons */
 #define OT_RETICULE   3
 #define OT_TEXT       1   /* the control prompt along the bottom */
 
@@ -879,7 +926,27 @@ void menu_update(void) {
 #define CARRY_X      (DESC_X + 6)
 #define CARRY_Y             168      /* label at 158; the panel ends at 205 */
 
-/* One item's contents at (x,y): the icon plus, for the two counted items, the
+/* The Use/Move box, hung off the right edge of the cell it belongs to so the
+   reticule and the icon stay visible. */
+#define USE_W        52
+#define USE_ROW_H    13
+#define USE_H        (USE_ROW_H * 2 + 6)
+
+static void draw_use_box(RenderContext *ctx) {
+    static const char *const label[2] = { "Use", "Move" };
+    int i;
+    int x = COL_ITEMS_X + (cursor_subcol + 1) * CELL_W;
+    int y = COL_Y_START + cursor_row * CELL_H + 1;
+
+    draw_rect(ctx, x, y, USE_W, USE_H, 15, 12, 20, OT_POPUP);
+    draw_outline(ctx, x, y, USE_W, USE_H, 180, 180, 255, OT_RETICULE);
+    draw_rect(ctx, x + 3, y + 3 + use_sel * USE_ROW_H, USE_W - 6, USE_ROW_H,
+              70, 60, 110, OT_RETICULE);
+    for (i = 0; i < 2; i++)
+        btn_prompt_draw(ctx, x + 8, y + 6 + i * USE_ROW_H, label[i], OT_TEXT);
+}
+
+/* One item's contents at (x,y): the icon plus, for the counted items, the
    reserve count over it. Drawn wherever the item happens to be — a cell of the
    ITEMS grid or the carry box — so the count follows the icon instead of being
    pinned to a fixed cell. -1 (an empty cell) draws nothing. */
@@ -1070,13 +1137,17 @@ void menu_draw(RenderContext *ctx) {
                        CARRY_X + ICON_PADDING, CARRY_Y + ICON_PADDING);
     }
 
+    if (use_open) draw_use_box(ctx);
+
     /* Control prompt along the bottom. Only the ITEMS column can be
        rearranged, so nothing is advertised over an empty cell or the WEAPONS
        column — the line appears exactly when there is a button to press. */
     if (cursor_col == 0) {
         int cell = cursor_row * ITEM_COLS + cursor_subcol;
         const char *prompt = 0;
-        if (held_cell >= 0)            prompt = BTN_CIRCLE " Place/Swap  " BTN_CROSS " Cancel";
+        if (use_open)                  prompt = BTN_CIRCLE " Select  " BTN_CROSS " Cancel";
+        else if (held_cell >= 0)       prompt = BTN_CIRCLE " Place/Swap  " BTN_CROSS " Cancel";
+        else if (item_cell[cell] == MENU_SLOT_MEDPACK) prompt = BTN_CIRCLE " Use/Move item";
         else if (item_cell[cell] >= 0) prompt = BTN_CIRCLE " Move item";
         if (prompt) btn_prompt_draw(ctx, PROMPT_X, PROMPT_Y, prompt, OT_TEXT);
     }

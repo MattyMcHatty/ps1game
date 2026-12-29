@@ -257,6 +257,10 @@ static int slot_take(int slot) {
         if (player_blood_pearls <= 0) return 0;
         player_blood_pearls--;
         return 1;
+    case MENU_SLOT_MEDPACK:
+        if (player_medpacks <= 0) return 0;
+        player_medpacks--;
+        return 1;
     case MENU_SLOT_FRONT_DOOR_KEY:
         if (!(player_keys & (1 << KEY_FRONT_DOOR))) return 0;
         player_keys &= ~(1 << KEY_FRONT_DOOR);
@@ -298,6 +302,10 @@ static void slot_give(int slot, int count) {
     case MENU_SLOT_MAGENTA_KEY_STONE: player_items |= (1 << ITEM_MAGENTA_KEY_STONE);break;
     case MENU_SLOT_VALVE_HANDLE:      player_items |= (1 << ITEM_VALVE_HANDLE);     break;
     case MENU_SLOT_BLOOD_PEARL:       player_blood_pearls        += count; break;
+    case MENU_SLOT_MEDPACK:
+        player_medpacks += count;
+        if (player_medpacks > MEDPACKS_MAX) player_medpacks = MEDPACKS_MAX;
+        break;
     case MENU_SLOT_MEAT_SACK:         player_items |= (1 << ITEM_MEAT_SACK);        break;
     case MENU_SLOT_GAOL_KEY:          player_items |= (1 << ITEM_GAOL_KEY);         break;
     case MENU_SLOT_NINURTAS_ARM:      player_items |= (1 << ITEM_NINURTAS_ARM);     break;
