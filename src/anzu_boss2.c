@@ -198,6 +198,7 @@ void anzu_boss2_update(void) {
         if (t >= B2_T_OUT) {
             cam_vy = save_cvy;
             camera_release_player();
+            anzu_enraged_perform(1);    /* until there is a fight */
             enter(B2_FIGHT);
         }
         break;

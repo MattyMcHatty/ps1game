@@ -8,7 +8,11 @@ two bodies': src/anzu_model.c.
 ASSETS
   [x] Arena mesh; its walls are the Bird Cage's (gen_caged_pillars_collision.py)
   [x] Anzu Pillar: place read off the model, four sides solid, corners rounded
-  [x] Anzu Enraged: no clips yet, two-sided where the wings and tail are open
+  [x] Anzu Enraged: two-sided where the wings and tail are open, in every clip
+  [x] Its three clips, idle, dive, outstretched (tools/anim_anzu_enraged.py),
+      packed to 113 KB with nothing lost (PVA3). It idles while it arrives, then
+      plays all three round and round, 9.7 s a turn: anzu_enraged_perform(), for
+      show until there is a fight
 
 THE EMERGENT'S DEATH
   [x] Final blow: music stops, camera goes to it, it freezes
@@ -32,8 +36,10 @@ NO LAG
   [x] Measured in play from 12 places: 135 of 262 hblanks at worst, never a
       dropped frame. In the scene: 200, never a dropped frame.
   [x] The Emergent's fight again, 695 frames: 151 at worst, none dropped
-  [x] Memory: about 175 KB free in one block with the Enraged in, for its clips
-      and attacks (headless Redux, less the test code's own share)
+  [x] Memory: about 44 KB free in one block with the Enraged and its clips in,
+      for its attacks (headless Redux, the test code's own share included)
+  [x] The clips playing, two turns of them seen from all round: 145 of 262 at
+      worst, never a dropped frame
   [x] The bodies' mesh files are no longer kept (src/anzu_model.c). With this
       stage's code in, the Emergent's slam clip was 1.5 KB from being refused;
       it is about 18 KB clear again
@@ -43,7 +49,7 @@ NOT TESTED BY HAND: how the scene feels, the sound, real hardware.
 
 DECIDED ALONG THE WAY - each is one constant
   - The Enraged is baked at 400 (tools/export_anzu_enraged.py), hovers 250 up
-    and bobs 20 (ANR_HOVER, ANR_BOB).
+    (ANR_HOVER). Its bob is in the idle clip.
   - In the scene the fog is pushed out so the whole arena shows; it comes in to
     the chapter's 800/3500 as the camera returns, as the Bird Cage plays.
   - The pillars rise in silence: no sound was asked for.
@@ -51,6 +57,5 @@ DECIDED ALONG THE WAY - each is one constant
   - Never saved, no save slot: existing saves are untouched.
 
 NEXT
-  [ ] The Enraged's animations
   [ ] Its fight: health, attacks, being solid and hittable (B2_FIGHT)
   [ ] The new music track

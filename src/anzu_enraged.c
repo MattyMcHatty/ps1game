@@ -1,4 +1,5 @@
 #include <stdint.h>
+#include <stdlib.h>
 #include <psxgpu.h>
 #include <psxgte.h>
 #include "render.h"
@@ -18,7 +19,40 @@ static int       anr_tex = -1;
 static AnzuModel body;
 static int       model_loaded;
 
-static int32_t anr_yaw, level, bob_t;
+static int32_t anr_yaw, level;
+
+/* ---- The clips (anzu_enraged.h) ------------------------------------------------- */
+typedef enum { ANR_CLIP_IDLE = 0, ANR_CLIP_DIVE, ANR_CLIP_OUT, ANR_CLIP_COUNT } AnrClip;
+static const char *const clip_file[ANR_CLIP_COUNT] = {
+    "\\TEXUNDW\\ANREIDLE.PVA;1", "\\TEXUNDW\\ANREDIVE.PVA;1", "\\TEXUNDW\\ANREOUT.PVA;1",
+};
+typedef struct {                    /* the PVA3 file, as it is read */
+    char     magic[4];
+    uint16_t n_verts, n_frames, fps, pad;
+    int16_t  lo[4];
+    uint32_t v[1];                  /* x 11 bits | y 11 | z 10, each less its lo */
+} Pva3;
+static Pva3 *clips[ANR_CLIP_COUNT]; /* NULL: absent, and it shows its bind pose */
+static int   pose_key = -1;         /* what body.pose holds: clip << 8 | frame */
+
+/* All three, one after another. A segment is first..last inclusive, backwards when
+   first > last. Every join is between neighbouring frames of a movement: frame 0 of
+   each clip is the same pose, and a loop's last frame leads to its first. */
+static const struct { int8_t clip, first, last, times; } show[] = {
+    { ANR_CLIP_IDLE,  0, 13, 3 },
+    { ANR_CLIP_DIVE,  0, 10, 1 }, { ANR_CLIP_DIVE, 11, 18, 4 }, { ANR_CLIP_DIVE, 11, 1, 1 },
+    { ANR_CLIP_OUT,   0,  6, 1 }, { ANR_CLIP_OUT,   7, 18, 3 }, { ANR_CLIP_OUT,   7, 1, 1 },
+};
+#define ANR_SEGS ((int)(sizeof show / sizeof show[0]))
+static int seg, times, frame, tick, performing;
+
+/* A clip that is not this mesh's, or will not fit, is left out. */
+static void load_clip(int c) {
+    Pva3 *p = (Pva3 *)anzu_read_file(clip_file[c]);
+    if (p && (p->magic[0] != 'P' || p->magic[3] != '3' ||
+              p->n_verts != body.nv || p->n_frames == 0)) { free(p); p = NULL; }
+    clips[c] = p;
+}
 
 void anzu_enraged_load_model(void) {
     if (model_loaded) return;
@@ -27,12 +61,20 @@ void anzu_enraged_load_model(void) {
     if (anzu_model_load(&body, "\\TEXUNDW\\ANZUENRG.SMD;1",
                         TIM_TPAGE_ANZUENRG, TIM_CLUT_ANZUENRG) &&
         body.nt != ANR_NOCULL_PRIMS) anzu_model_free(&body);
+    pose_key = -1;
+    if (body.block)
+        for (int c = 0; c < ANR_CLIP_COUNT; c++) load_clip(c);
     anzu_read_end();
     model_loaded = 1;
 }
 
 void anzu_enraged_free_model(void) {
     anzu_model_free(&body);
+    for (int c = 0; c < ANR_CLIP_COUNT; c++) {
+        if (clips[c]) free(clips[c]);
+        clips[c] = NULL;
+    }
+    pose_key = -1;
     model_loaded = 0;
 }
 
@@ -48,12 +90,50 @@ void anzu_enraged_upload_texture(void) {
 void anzu_enraged_reset(void) {
     anr_yaw = ANR_YAW;
     level   = 0;
-    bob_t   = 0;
+    seg = times = frame = tick = performing = 0;
 }
 
 void anzu_enraged_show(int32_t l) { level = l; }
 
-void anzu_enraged_update(void) { bob_t = (bob_t + ANR_BOB_RATE) & 4095; }
+void anzu_enraged_perform(int on) { performing = on; times = 0; }
+
+void anzu_enraged_update(void) {
+    if (++tick < ANR_TICKS) return;
+    tick = 0;
+    if (frame != show[seg].last) {
+        frame += show[seg].first <= show[seg].last ? 1 : -1;
+        return;
+    }
+    /* Round again, or on to the next: the idle holds until it is to perform. */
+    if (++times >= show[seg].times && (performing || seg != 0)) {
+        times = 0;
+        if (++seg >= ANR_SEGS) seg = 0;
+    }
+    frame = show[seg].first;
+}
+
+/* This clip frame into body.pose, once for as long as it is up. */
+static void build_pose(void) {
+    const Pva3 *p = clips[show[seg].clip];
+    int f   = p && frame < p->n_frames ? frame : 0;
+    int key = p ? (show[seg].clip << 8) | f : -2;
+    int i, nv = body.nv;
+    SVECTOR *d = body.pose;
+    if (key == pose_key) return;
+    pose_key = key;
+    if (!p) {
+        for (i = 0; i < nv; i++) d[i] = body.bind[i];
+        return;
+    }
+    const uint32_t *s = p->v + f * nv;
+    int32_t x = p->lo[0], y = p->lo[1], z = p->lo[2];
+    for (i = 0; i < nv; i++, d++) {
+        uint32_t w = *s++;
+        d->vx = (int16_t)(x + (int32_t)(w & 2047));
+        d->vy = (int16_t)(y + (int32_t)((w >> 11) & 2047));
+        d->vz = (int16_t)(z + (int32_t)(w >> 22));
+    }
+}
 
 /* The body's own space straight to the camera's: src/anzu.c's, with a height. */
 static void load_body_matrix(const MATRIX *view, int32_t y) {
@@ -82,11 +162,12 @@ static uint32_t body_code(const CageLook *look, int32_t clear) {
 void anzu_enraged_draw(RenderContext *ctx, const MATRIX *view, const CageLook *look) {
     if (current_area != STATE_CAGED_PILLARS || !body.block ||
         level <= 0 || look->light <= 0) return;
-    int32_t y = ANR_HOVER + ((isin(bob_t) * ANR_BOB) >> 12);
+    int32_t y = ANR_HOVER;
     int32_t clear = cage_clear(look, ANR_X, ANR_Z);
     if (clear <= 0) return;
-    if (!cage_visible(ANR_X, ANR_Z, y - ANR_HEIGHT, y, ANR_CULL_RADIUS)) return;
+    if (!cage_visible(ANR_X, ANR_Z, y - ANR_TOP, y + ANR_BOTTOM, ANR_CULL_RADIUS)) return;
 
+    build_pose();
     load_body_matrix(view, y);
 
     anzu_model_draw(ctx, &body, body_code(look, clear), anr_nocull);

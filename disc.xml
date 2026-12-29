@@ -2253,12 +2253,16 @@
              cage again in Hell Hath No Fury's volcanic rock, the pillar it
              draws four times, and that pillar's skin - the mansion's column
              art at x768 y0 CLUT (672,483), the hay's page. Then THE ANZU
-             ENRAGED (src/anzu_enraged.h): its mesh and its skin, 8bpp at the
+             ENRAGED (src/anzu_enraged.h): its mesh, its three clips (PVA3,
+             tools/export_anzu_enraged.py) and its skin, 8bpp at the
              Emergent's place, x512 y0 CLUT (672,500). -->
             <file name="CGDPILLR.SMD" type="data" source="C:\Users\virtu\Documents\ps1game\build\rooms\bosses\Anzu\caged_pillars.smd"/>
             <file name="ANZUPLLR.SMD" type="data" source="C:\Users\virtu\Documents\ps1game\build\models\bosses\Anzu\anzu_pillar.smd"/>
             <file name="ANZUPLLR.TIM" type="data" source="C:\Users\virtu\Documents\ps1game\textures\anzu\anzu pillar.tim"/>
             <file name="ANZUENRG.SMD" type="data" source="C:\Users\virtu\Documents\ps1game\build\models\bosses\Anzu\anzu_enraged.smd"/>
+            <file name="ANREIDLE.PVA" type="data" source="C:\Users\virtu\Documents\ps1game\assets\bosses\Anzu\anzu_enr_idle.pva"/>
+            <file name="ANREDIVE.PVA" type="data" source="C:\Users\virtu\Documents\ps1game\assets\bosses\Anzu\anzu_enr_dive.pva"/>
+            <file name="ANREOUT.PVA" type="data" source="C:\Users\virtu\Documents\ps1game\assets\bosses\Anzu\anzu_enr_out.pva"/>
             <file name="ANZUENRG.TIM" type="data" source="C:\Users\virtu\Documents\ps1game\textures\anzu\anzu enraged.tim"/>
         <!-- THE TUBE (src/the_tube.h), behind Heavens Gate's east door: a
              rock cylinder that spins about its long axis. One SMD, two

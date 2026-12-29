@@ -26,20 +26,46 @@ and re-read the box this prints into src/anzu_enraged.h.
 
 Its origin is AT ITS FEET (lowest vertex y=0), unlike the Emergent's.
 
-NO CLIPS YET. The mesh is exported in the pose the blend is saved in, which is
-the user's export's. When there are clips, add rows to CLIPS and set BIND_ACTION
-(tools/ANIMATING_A_3D_MODEL.txt mistake 2: the bind pose must be frame 1 of the
-clip it rests on).
+THREE CLIPS, made by tools/anim_anzu_enraged.py at 30 fps and baked at 15 (step 2,
+the frames that script keys). The bind pose is frame 1 of fly_idle, the clip it
+rests on (tools/ANIMATING_A_3D_MODEL.txt mistake 2). Each range stops one step
+short of the frame its loop repeats: 29 is 1, the dive's 39 is 23, the
+outstretched's 39 is 15. Change a range and re-read the frame numbers in
+src/anzu_enraged.h. Then: py tools/gen_anzu_enraged_nocull.py
 """
-import bpy, os, sys
+import bpy, os, struct, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import export_anzu as ea
 
 SMX_OUT = "anzu_enraged"
-BIND_ACTION = None
+BIND_ACTION = "fly_idle"
 ENRAGED_SCALE = 400.0
-CLIPS = []      # (pva basename, blender action, first, last, step)
+CLIPS = [       # (pva basename, blender action, first, last, step)
+    ("anzu_enr_idle", "fly_idle",     1, 27, 2),
+    ("anzu_enr_dive", "dive",         1, 37, 2),
+    ("anzu_enr_out",  "outstretched", 1, 37, 2),
+]
+
+
+def pack32(path):
+    """PVA2 -> PVA3: a vertex in one 32-bit word, x 11 bits | y 11 | z 10, each
+    from the clip's own least (three int16 and a pad, after the 12-byte header).
+    NOTHING IS LOST: the body spans 1280 x 1044 x 820 whole units. It is what makes
+    the clips fit: 169 KB as PVA2, of about 175 free. src/anzu_enraged.c reads it."""
+    d = open(path, "rb").read()
+    assert d[:4] == b"PVA2"
+    n = struct.unpack_from("<H", d, 4)[0] * struct.unpack_from("<H", d, 6)[0]
+    v = [struct.unpack_from("<hhh", d, 12 + 6 * i) for i in range(n)]
+    lo = [min(p[i] for p in v) for i in range(3)]
+    for i, bits in enumerate((11, 11, 10)):
+        if max(p[i] for p in v) - lo[i] >= 1 << bits:
+            raise RuntimeError("%s: axis %d does not fit in %d bits" % (path, i, bits))
+    out = b"PVA3" + d[4:12] + struct.pack("<hhhh", *lo, 0) + b"".join(
+        struct.pack("<I", (x - lo[0]) | (y - lo[1]) << 11 | (z - lo[2]) << 22)
+        for x, y, z in v)
+    open(path, "wb").write(out)
+    return len(out)
 
 
 def main():
@@ -64,8 +90,9 @@ def main():
     print("@@@ SMX %s  (%d verts)" % (SMX_OUT, len(obj.data.vertices)))
     for base, action, fs, fe, step in CLIPS:
         ea.set_action(obj, action)
-        n = ea.pva.export(obj, os.path.join(ea.OUT_DIR, base + ".pva"), ENRAGED_SCALE,
-                          fs, fe, None, True, step=step, pack=True)
+        out = os.path.join(ea.OUT_DIR, base + ".pva")
+        ea.pva.export(obj, out, ENRAGED_SCALE, fs, fe, None, True, step=step, pack=True)
+        n = pack32(out)
         print("@@@ PVA %-14s %7d bytes" % (base, n))
 
 

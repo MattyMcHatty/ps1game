@@ -6,6 +6,8 @@ is tools/ANIMATING_A_3D_MODEL.txt, which starts where this ends.
   tools/anim_kit.py           posing, IK, checks, preview renders, saving
   tools/anim_anzu_breath.py   the reference clip (breath_poise, Dec 2026)
   tools/anim_anzu_slam.py     limbs that leave the floor and land (rear_slam)
+  tools/anim_anzu_enraged.py  a flyer: three clips in ONE run on the original,
+                              posed upright and tipped over last (the glide)
 
 
 THE LOOP

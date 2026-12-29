@@ -6,10 +6,10 @@ be drawn from BOTH sides. Re-run when the mesh changes:
 The model is four shells and two of them are open (the body has gaps at the arms,
 the tail and its flame are strips). Backface-culled, a gap shows the background
 where the far side's inside should be. Two-siding both open shells whole would be
-503 of the 567; so instead the bind pose is looked at from VIEWS directions with a
+503 of the 567; so instead the body is looked at from VIEWS directions with a
 z-buffer, and a triangle is two-sided if its BACK is the nearest thing over at
-least MIN_PIX pixels in any of them. An animation can open a gap this cannot see:
-raise nothing here, just check the clip on screen.
+least MIN_PIX pixels in any of them - in the bind pose and in the clips' most
+different frames (POSES), because a moving wing or leg opens gaps the bind hides.
 Triangle order is the .smd's, which is the draw's."""
 import math, os, struct
 from collections import Counter
@@ -17,6 +17,9 @@ from collections import Counter
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SMD = os.path.join(ROOT, "assets", "bosses", "Anzu", "anzu_enraged.smd")
 MIN_PIX = 6
+# (clip, frame): wings half down and right down, gathered behind, the glide, the
+# tuck, the full spread.
+POSES = (("idle", 4), ("idle", 7), ("dive", 4), ("dive", 7), ("dive", 11), ("out", 2), ("out", 7))
 N = 180            # the view, in pixels; the model fills most of it
 
 d = open(SMD, "rb").read()
@@ -27,40 +30,61 @@ tris, p = [], pp
 for _ in range(np):
     tris.append(struct.unpack_from("<HHH", d, p + 4))
     p += d[p + 3]
-mid = [(min(c) + max(c)) / 2 for c in zip(*V)]
-half = max(math.dist(v, mid) for v in V)
-two = set()
 VIEWS = [(y, e) for e in (-0.9, -0.45, 0.0, 0.45, 0.9) for y in range(16)]
-for yaw, e in VIEWS:
-    a = yaw * math.pi / 8
-    ca, sa, ce, se = math.cos(a), math.sin(a), math.cos(e), math.sin(e)
-    Q = []
-    for v in V:
-        x, y, z = (v[i] - mid[i] for i in range(3))
-        x, z = x * ca + z * sa, z * ca - x * sa
-        y, z = y * ce - z * se, y * se + z * ce
-        s = N / 2 / half
-        Q.append((x * s + N / 2, y * s + N / 2, z))
-    zb, idb = [1e9] * (N * N), [0] * (N * N)
-    for k, t in enumerate(tris):
-        A, B, C = (Q[i] for i in t)
-        area = (B[0] - A[0]) * (C[1] - A[1]) - (B[1] - A[1]) * (C[0] - A[0])
-        if area == 0:
-            continue
-        for yy in range(int(min(A[1], B[1], C[1])), int(max(A[1], B[1], C[1])) + 1):
-            for xx in range(int(min(A[0], B[0], C[0])), int(max(A[0], B[0], C[0])) + 1):
-                if not (0 <= xx < N and 0 <= yy < N):
-                    continue
-                w1 = ((xx - A[0]) * (C[1] - A[1]) - (yy - A[1]) * (C[0] - A[0])) / area
-                w2 = ((B[0] - A[0]) * (yy - A[1]) - (B[1] - A[1]) * (xx - A[0])) / area
-                if w1 < 0 or w2 < 0 or w1 + w2 > 1:
-                    continue
-                z = A[2] + w1 * (B[2] - A[2]) + w2 * (C[2] - A[2])
-                if z < zb[yy * N + xx]:
-                    zb[yy * N + xx] = z
-                    idb[yy * N + xx] = -(k + 1) if area < 0 else k + 1   # < 0: its back
-    back = Counter(-i - 1 for i in idb if i < 0)
-    two.update(k for k, c in back.items() if c >= MIN_PIX)
+
+
+def clip_frame(name, f):
+    """One frame of a PVA3 clip (tools/export_anzu_enraged.py pack32)."""
+    c = open(os.path.join(os.path.dirname(SMD), "anzu_enr_%s.pva" % name), "rb").read()
+    assert c[:4] == b"PVA3" and struct.unpack_from("<H", c, 4)[0] == nv
+    lo = struct.unpack_from("<hhh", c, 12)
+    w = struct.unpack_from("<%dI" % nv, c, 20 + 4 * nv * f)
+    return [((k & 2047) + lo[0], (k >> 11 & 2047) + lo[1], (k >> 22) + lo[2]) for k in w]
+
+
+def backs(V):
+    """The triangles of one pose whose back shows."""
+    mid = [(min(c) + max(c)) / 2 for c in zip(*V)]
+    half = max(math.dist(v, mid) for v in V)
+    two = set()
+    for yaw, e in VIEWS:
+        a = yaw * math.pi / 8
+        ca, sa, ce, se = math.cos(a), math.sin(a), math.cos(e), math.sin(e)
+        Q = []
+        for v in V:
+            x, y, z = (v[i] - mid[i] for i in range(3))
+            x, z = x * ca + z * sa, z * ca - x * sa
+            y, z = y * ce - z * se, y * se + z * ce
+            s = N / 2 / half
+            Q.append((x * s + N / 2, y * s + N / 2, z))
+        zb, idb = [1e9] * (N * N), [0] * (N * N)
+        for k, t in enumerate(tris):
+            A, B, C = (Q[i] for i in t)
+            area = (B[0] - A[0]) * (C[1] - A[1]) - (B[1] - A[1]) * (C[0] - A[0])
+            if area == 0:
+                continue
+            for yy in range(int(min(A[1], B[1], C[1])), int(max(A[1], B[1], C[1])) + 1):
+                for xx in range(int(min(A[0], B[0], C[0])), int(max(A[0], B[0], C[0])) + 1):
+                    if not (0 <= xx < N and 0 <= yy < N):
+                        continue
+                    w1 = ((xx - A[0]) * (C[1] - A[1]) - (yy - A[1]) * (C[0] - A[0])) / area
+                    w2 = ((B[0] - A[0]) * (yy - A[1]) - (B[1] - A[1]) * (xx - A[0])) / area
+                    if w1 < 0 or w2 < 0 or w1 + w2 > 1:
+                        continue
+                    z = A[2] + w1 * (B[2] - A[2]) + w2 * (C[2] - A[2])
+                    if z < zb[yy * N + xx]:
+                        zb[yy * N + xx] = z
+                        idb[yy * N + xx] = -(k + 1) if area < 0 else k + 1   # < 0: its back
+        back = Counter(-i - 1 for i in idb if i < 0)
+        two.update(k for k, c in back.items() if c >= MIN_PIX)
+    return two
+
+
+two = set()
+for n, pose in enumerate([V] + [clip_frame(*q) for q in POSES]):
+    got = backs(pose)
+    print("%-12s %3d" % ("bind" if n == 0 else "%s %d" % POSES[n - 1], len(got)))
+    two |= got
 bits = [0] * ((np + 31) // 32)
 for i in two:
     bits[i >> 5] |= 1 << (i & 31)
