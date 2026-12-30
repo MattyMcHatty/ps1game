@@ -308,6 +308,9 @@ AREAS = {
                   # CAGED PILLARS, its second arena: owns the pillar; borrows
                   # volcanic; uploads the Anzu Enraged's skin itself.
                   "caged_pillars_upload_textures",
+                  # THE SKY, its third: owns the clouds; uploads the Anzu
+                  # Enlightened's skin itself.
+                  "anzu_sky_upload_textures",
                   # ...and NESSIE (src/nessie.c), which main.c uploads on entry
                   # to the rooms nessie_room_has_sheet() names - Sharur's Trial
                   # today. Underworld rooms only.

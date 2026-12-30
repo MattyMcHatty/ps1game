@@ -1,0 +1,71 @@
+THE ANZU FIGHT, PART THREE: THE ANZU ENLIGHTENED - CHECKLIST
+============================================================
+29 Dec 2026. Room: src/anzu_sky.c. Body: src/anzu_enlightened.c. Director:
+src/anzu_boss3.c.
+
+ASSETS
+  [x] Anzu Enlightened: mesh, skin, float / glide / raise
+  [x] Its open sheets (wings, halo) drawn from both sides
+  [x] The cloud skybox and its texture
+  [x] The Bird Cage's walls and floor, with nothing drawn: walking on air
+
+THE WAY IN
+  [x] Enraged dead with Sharur AND the Tablet of Destinies: this fight
+  [x] Without both: the 'thank you' screen, as before
+  [x] Everything of the Enraged's freed, then this loaded, behind the white
+
+THE OPENING
+  [x] Fades in from white, looking down at an angle, 4 s
+  [x] Straight on, north: it rises from below the picture, white, the glow fading
+  [x] Half way: close up, tail to head, then follows the head to the top
+  [x] The glow gone as it settles, off the north edge, 2 m up
+  [x] Cuts of 0.5 s: staff tip, right wing, halo
+  [x] 3 s to the player's start point; control back
+  [x] Then float, glide and raise, round and round
+
+NO LAG, NO CRASH
+  [x] Measured in the scene and in play
+  [x] Memory measured here and in the Bird Cage, the tightest room
+  [x] The first two stages still load; the second plays to its death
+  [x] Clean disc built, nothing of the tests left in it
+
+CHECKED IN HEADLESS REDUX, no exceptions (the Enraged's own opening shortened)
+  [x] Killed with both items: the sky. With neither, and with Sharur and the
+      FAKE tablet: the 'thank you' screen
+  [x] Every shot of the opening, all three clips, and the sky all the way round
+  [x] 60 fps: 210 of 262 hblanks at worst in the scene, 190 in play, no frame
+      dropped in 1900 with nothing but the game running
+  [x] Memory: 72 KB free in one block here. The Bird Cage 37 KB, its four clips
+      all loaded. Caged Pillars 24 KB
+  [x] The Bird Cage's walls stop the player, to about 190 from the edge
+
+DECIDED ALONG THE WAY - each is one constant
+  - Not drawn in the high shot: from up there it could be seen below, waiting.
+  - The right wing is seen from behind. From in front the arm and staff hide it.
+  - The whole climb is 10 s; the glow starts to fade a quarter of the way up.
+  - The clips' round: float twice, glide, float twice, raise.
+  - No fog: the sky has none and it would only grey the body.
+  - Nothing can hurt it, it hurts nothing, and it makes no sound in play yet.
+  - Never saved, no save slot: existing saves are untouched.
+  - Baked at 400 like the Enraged. From the player's start, 50 m off, it is
+    about 40 pixels tall: closer than that it fills out quickly.
+
+TWO FLAWS IN THE SOURCE FILES, worked round, the files left as they are
+  - Two vertices at the hips have no bone in the .blend and would stay behind
+    when it moves. The exporter gives them to Hips. The rig script is fixed.
+  - The skybox's UVs reach 128, which reads the far side of the texture: a dark
+    fleck on the horizon. tools/pack_models.py makes them 127 (EDGE_UVS).
+
+NOT TESTED BY HAND: how it feels, real hardware.
+
+MUSIC, SOUND AND ITS FOUR LINES (30 Dec 2026)
+  [x] CD track 15, the-unmade, as the load ends, matched to the other bosses' level
+      (CD_MIX_ENLIGHTENED). It loops, and plays on after the scene
+  [x] 'snare' at half volume (B3_SNARE_VOL) on all six jump cuts, the one into the lines included
+  [x] It settles 1 m lower: 2 m up. The same start, the same 10 s, so slower; the
+      far shot is where it was, every other shot came down with the body
+  [x] Four lines from in front and above, 'enlightened speech' on the first and
+      third, each line as long
+      as the clip (B3_T_LINE, 241 frames). Half a second for the snare first
+  [x] 210 of 262 hblanks at worst, none dropped. Memory as before, less 1 KB
+  [x] Debug menu: HAS DESTINY TAB under HAS SHARUR. Not looked at on screen

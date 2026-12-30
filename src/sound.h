@@ -711,7 +711,15 @@ typedef enum {
                       Voice 13, SFX_GAS's (GARDEN). */
     SFX_CLMN_RUMBLE = 75, /* BANKED (anzu). rumble column, 1.70 s, C-looped, v16 */
     SFX_ROAR       = 76,  /* BANKED (anzu). roar, 1.64 s, voice 13             */
-    SFX_COUNT      = 77,
+    /* THE ANZU ENLIGHTENED'S TWO, SND_BANK_ANZU, its opening only (src/anzu_boss3.c).
+       Each on the voice of a clip the earlier stages play and this one does not;
+       loop flags on their last blocks.
+         SNARE        every jump cut. 22050 Hz: it is all top. Voice 13, SFX_ROAR's.
+         ENL_SPEECH   its first and third lines, and AS LONG AS ONE: B3_T_LINE is its
+                      length in frames. Voice 20, SFX_DMNSPEAK's. */
+    SFX_SNARE      = 77,  /* BANKED (anzu). snare, 1.03 s, voice 13            */
+    SFX_ENL_SPEECH = 78,  /* BANKED (anzu). enlightened speech, 4.01 s, voice 20 */
+    SFX_COUNT      = 79,
 } SfxID;
 
 /* Which set of effects the shared SPU region currently holds.
@@ -918,7 +926,9 @@ typedef enum {
        PICKUP, DOOR, UNLOCK and SLAM are SND_RESIDENT and play under every
        bank, so the bank holds only what the fight adds: DMNSPEAK (the
        opening's two lines), SLAM_ASAG (its paws landing), EXPLODE (its
-       death), and the second stage's LASER, CLMN_RUMBLE and ROAR. CAGED PILLARS, its second arena, is on it too. Tag any more
+       death), and the second stage's LASER, CLMN_RUMBLE and ROAR, and the
+       third's SNARE and ENL_SPEECH. CAGED PILLARS and THE SKY, its other arenas, are
+       on it too. Tag any more
        clips SND_BANK_ANZU as they are added, and re-run
        tools/spu_budget.py: free until it is the largest bank.
 

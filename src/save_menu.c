@@ -161,6 +161,7 @@ static const char *area_name(int area) {
            jump followed by a card write, as Asag's arena is. */
         case STATE_BIRD_CAGE:         return "BIRD CAGE";
         case STATE_CAGED_PILLARS:     return "CAGED PILLARS";
+        case STATE_ANZU_SKY:          return "THE SKY";
         case STATE_LIBRARY_DESTROYED: return "LIBRARY";
         default:                   return "MANSION";
     }

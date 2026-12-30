@@ -55,6 +55,10 @@
 #define TIM_TPAGE_ANZUEMRG 0x0088
 #define TIM_CLUT_ANZUEMRG  0x7d2a
 
+/* anzu enlightened.tim  8bpp  VRAM ( 512,  0)  \TEXUNDW\ANZUENLT.TIM */
+#define TIM_TPAGE_ANZUENLT 0x0088
+#define TIM_CLUT_ANZUENLT  0x7d2a
+
 /* anzu enraged.tim  8bpp  VRAM ( 512,  0)  \TEXUNDW\ANZUENRG.TIM */
 #define TIM_TPAGE_ANZUENRG 0x0088
 #define TIM_CLUT_ANZUENRG  0x7d2a
@@ -138,6 +142,10 @@
 /* chnlnk_dl.tim   4bpp  VRAM ( 384,  0)  \TEX\CHNLNKDL.TIM */
 #define TIM_TPAGE_CHNLNKDL 0x0006
 #define TIM_CLUT_CHNLNKDL  0x7802
+
+/* clouds.tim      4bpp  VRAM ( 768,  0)  \TEXUNDW\CLOUDS.TIM */
+#define TIM_TPAGE_CLOUDS   0x000c
+#define TIM_CLUT_CLOUDS    0x7fc5
 
 /* clsd_drwr.tim   8bpp  VRAM ( 384,  0)  \TEX\CLSDDRWR.TIM */
 #define TIM_TPAGE_CLSDDRWR 0x0086

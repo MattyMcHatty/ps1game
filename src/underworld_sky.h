@@ -58,6 +58,8 @@ void underworld_sky_load_assets(void);       /* startup: the texture's slot    *
 void underworld_sky_upload_textures(void);   /* room entry: pure LoadImage     */
 void underworld_sky_load(void);              /* room entry: the ring (CD)      */
 void underworld_sky_load_destiny(void);      /* room entry: the dome (CD)      */
+void underworld_sky_load_clouds(void);       /* room entry: the closed box of
+                                                cloud, src/anzu_sky.c alone    */
 void underworld_sky_unload(void);            /* every transition               */
 
 /* Queue the sky, centred on world (cx, cy, cz). Call from the room's draw

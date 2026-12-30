@@ -86,7 +86,9 @@ def chain(stops, z):
     for (a, za), (b, zb) in zip(stops, stops[1:]):
         if z >= zb:
             t = (za - z) / (za - zb)
-            return {a: 1 - t, b: t}
+            # The same bone twice in a row: one key, so not {a: 1 - t, b: t}, which
+            # left two vertices at exactly z 1.14 with no weight at all.
+            return {a: 1.0} if a == b else {a: 1 - t, b: t}
     return {stops[-1][0]: 1.0}
 
 

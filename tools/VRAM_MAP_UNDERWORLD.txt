@@ -87,12 +87,14 @@ THIS BANK'S ART
   ahriman_a.tim              Lava U: Ahriman frames 0-1 (crawler's) x320 y128
   ahriman_b.tim              Lava U: Ahriman frames 2-3 (crawler's) x704 y128
   anzu emergent.tim          Bird Cage: the Anzu Emergent's skin (owned 8bpp; Ninurta tablet top right's page + CLUT) x512 y0
+  anzu enlightened.tim       The Sky: the Anzu Enlightened's skin (owned 8bpp; the Emergent's page + CLUT) x512 y0
   anzu enraged.tim           Caged Pillars: the Anzu Enraged's skin (owned 8bpp; the Emergent's page + CLUT) x512 y0
   anzu gate bottom.tim       Stairway: the anzu gate, bottom (owned 8bpp; marble's page + CLUT) x320 y256
   anzu gate top.tim          Stairway: the anzu gate, top (owned 8bpp; the statue top's page + CLUT) x896 y256
   anzu pillar.tim            Caged Pillars: the four pillars (owned copy of column; hay's page, Destiny's Door's CLUT) x768 y0
   bars_stw.tim               Stairway: the fence (owned copy of bars; volcanic's page + CLUT) x384 y256
   catacomb inner door.tim    HHNF: two doors (Catacombs Entry's) x832 y0
+  clouds.tim                 The Sky: the skybox (owned 4bpp as supplied; hay's page + CLUT) x768 y0
   cobblestones.tim           HHNF: the ruin (Catacombs Entry's) x384 y0
   column.tim                 Lava Maze: Column, idle + arch (intro still's) x448 y128
   destiny door frame top left.tim Plinth: frame, top left (owned 8bpp; cobble's page) x384 y0
@@ -158,11 +160,11 @@ MESH-ART PAGES  y[0,128)   (Voff 0: a room's texture window is safe here)
   x320  AVAILABLE, needs a way back first: tntcl_actv.tim, tntcl_idle.tim   [also on this page, all re-uploaded on room entry: bookshelf.tim, grss_gs.tim, stn_stl.tim, strs.tim]
   x384  IN USE by this bank: cobblestones.tim, destiny door frame top left.tim, heavens bricks.tim, ninurta tablet top left.tim   [also on this page, all re-uploaded on room entry: chnlnk_dl.tim, clsd_drwr.tim, cncrte.tim, flowerbed.tim, hedge.tim, kchn_tile.tim, mud.tim, piano_keys.tim, piano_keys_full.tim, xt_dr_outr.tim]
   x448  AVAILABLE, needs a way back first: wd_flr.tim   [also on this page, all re-uploaded on room entry: sconce.tim]
-  x512  IN USE by this bank: anzu emergent.tim, anzu enraged.tim, destinys door frame top right.tim, grdn_gte.tim, heavens stairs.tim, ninurta tablet top right.tim, rocks.tim   [also on this page, all re-uploaded on room entry: Boss Wall.tim, cuneiform _symbols.tim, dresser.tim, kchn_wl.tim, loculus.tim]
+  x512  IN USE by this bank: anzu emergent.tim, anzu enlightened.tim, anzu enraged.tim, destinys door frame top right.tim, grdn_gte.tim, heavens stairs.tim, ninurta tablet top right.tim, rocks.tim   [also on this page, all re-uploaded on room entry: Boss Wall.tim, cuneiform _symbols.tim, dresser.tim, kchn_wl.tim, loculus.tim]
   x576  IN USE by this bank: double_door_uw.tim, gaol_door_uw.tim, heavens gate left.tim, seal.tim   [also on this page, all re-uploaded on room entry: crib.tim, gaol_mud.tim, lamashtu.tim]
   x640  IN USE by this bank: hell bg.tim   [also on this page, all re-uploaded on room entry: arms2.tim, asag.tim, baby names.tim, bones.tim, chnlnk.tim, gaol door.tim, gravel_texture.tim, greenhouse.tim, gula tablet.tim, guts.tim, hatch.tim, heads.tim, lamashtu pearl.tim, legs.tim, plinth_rg.tim, poison_flower_base.tim, shelf_incinerator.tim, torsos.tim, trck_clue.tim, trees.tim]
   x704  IN USE by this bank: destiny tablet.tim, destinys door frame bottom right.tim, heavens gate right.tim, lightning tablet puzzle.tim, ninurta tablet bottom right.tim, sharur tablet.tim, wing tablet.tim   [also on this page, all re-uploaded on room entry: chain.tim, gravel_gs.tim, poison_flower_base_gh.tim, rusty.tim, rusty_fence.tim, stable glyphs.tim, upstairs.tim]
-  x768  IN USE by this bank: anzu pillar.tim, destinys door.tim, grss.tim, hay.tim, lightning tablet ninurta.tim, sharur tablet cracked.tim, wings tablet question and answers.tim   [also on this page, all re-uploaded on room entry: bed.tim, brick_wall.tim, fountain.tim, gula codes.tim, lamashtu arm.tim, lamashtu tablet.tim, pipe.tim, plinth_diamond.tim, xt_dr_cmplt.tim, xt_dr_lckd.tim]
+  x768  IN USE by this bank: anzu pillar.tim, clouds.tim, destinys door.tim, grss.tim, hay.tim, lightning tablet ninurta.tim, sharur tablet cracked.tim, wings tablet question and answers.tim   [also on this page, all re-uploaded on room entry: bed.tim, brick_wall.tim, fountain.tim, gula codes.tim, lamashtu arm.tim, lamashtu tablet.tim, pipe.tim, plinth_diamond.tim, xt_dr_cmplt.tim, xt_dr_lckd.tim]
   x832  IN USE by this bank: catacomb inner door.tim, rocks_stw.tim, stables wood.tim   [also on this page, all re-uploaded on room entry: anzu_tab.tim, con_tile.tim, double_door.tim, drain.tim, opn_drwr.tim, plinth.tim, xt_dr_cg.tim]
   x896  BLOCKED - reserved: ghit.tim, graveolver.tim, scat_rnds.tim
 

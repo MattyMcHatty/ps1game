@@ -30,6 +30,7 @@ recognise.
 """
 import os
 import re
+import struct
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -53,10 +54,14 @@ ALLOWLIST = [
     'LTNGTBLT.SMD', 'DSTTBLT.SMD', 'NNRTSTAT.SMD', 'HATCHDL.SMD', 'HATCHDR.SMD', 'CTCMBDL.SMD', 'CTCMBDR.SMD',
     # bosses: read at the door of the room they fight in
     'RABISU.SMD', 'ASGBODY.SMD', 'LAMASHTU.SMD', 'ANZUEMRG.SMD',
-    'ANZUENRG.SMD', 'ANZUPLLR.SMD',
+    'ANZUENRG.SMD', 'ANZUPLLR.SMD', 'ANZUENLT.SMD',
     # skies and set dressing
-    'DSCTUBE.SMD', 'UWSKY.SMD', 'CDSKY.SMD',
+    'DSCTUBE.SMD', 'UWSKY.SMD', 'CDSKY.SMD', 'ANLSKY.SMD',
 ]
+
+# One 128 tile a face, UVs 0..128: under the 128 window a corner at 128 reads row 0,
+# the far side of the picture, as a fleck. Those corners go to 127.
+EDGE_UVS = {'ANLSKY.SMD'}
 
 # Drawn by something that reads normals. NEVER strip these.
 NEEDS_NORMALS = {
@@ -108,6 +113,21 @@ def rel_of(src_path):
     return None, False
 
 
+def edge_uvs(smd, where):
+    """Every U and V of 128 to 127, in a model of 32-byte textured prims."""
+    out = bytearray(smd)
+    n, at = struct.unpack_from('<H', smd, 10)[0], struct.unpack_from('<I', smd, 20)[0]
+    for i in range(n):
+        if smd[at + 3] != 32:
+            die(f'{where}: prim {i} is {smd[at + 3]} bytes, not 32')
+        for k in range(at + 20, at + 28):
+            if smd[k] > 128:
+                die(f'{where}: prim {i} has a UV of {smd[k]}, past one tile')
+            out[k] = min(smd[k], 127)
+        at += 32
+    return bytes(out)
+
+
 def main():
     check_readers()
     clash = set(ALLOWLIST) & set(NEEDS_NORMALS)
@@ -134,6 +154,8 @@ def main():
         with open(asset, 'rb') as f:
             smd = f.read()
         data = strip_normals(smd, asset)
+        if name in EDGE_UVS:
+            data = edge_uvs(data, asset)
         before += len(smd)
         after += len(data)
         out_path = os.path.join(OUT_DIR, rel)

@@ -139,6 +139,9 @@
  * dBFS (the-final-hour) against -11.4 (the-vampires-monster), so 3.6 dB more
  * mixer: 26 * 10^(3.55/20) = 39. Re-measure if either WAV is replaced. */
 #define CD_MIX_ENRAGED     39   /* ~30% of CD_MIX_FULL                   */
+/* THE ANZU ENLIGHTENED'S, the same way: RMS -12.5 dBFS (the-unmade), 1.1 dB under
+ * the-vampires-monster: 26 * 10^(1.1/20) = 30. */
+#define CD_MIX_ENLIGHTENED 30   /* ~23% of CD_MIX_FULL                   */
 
 static int           cd_audio_playing = 0;
 static int           cd_track_num     = 0;
@@ -372,6 +375,7 @@ void cdaudio_play(int track, int loop) {
                     (track == CDAUDIO_UNDERWORLD_TRACK) ? CD_MIX_UNDERWORLD :
                     (track == CDAUDIO_DESTINY_TRACK)    ? CD_MIX_DESTINY :
                     (track == CDAUDIO_ENRAGED_TRACK)    ? CD_MIX_ENRAGED :
+                    (track == CDAUDIO_ENLIGHTENED_TRACK) ? CD_MIX_ENLIGHTENED :
                                                          CD_MIX_FULL;
         CdlATV mix = { v, 0, v, 0 };
         CdMix(&mix);

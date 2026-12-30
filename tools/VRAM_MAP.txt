@@ -56,6 +56,7 @@ TEXTURE PIXEL SLOTS  (Voff = y %% 256; Voff>=128 is window-sensitive)
   wd_flr.tim           4       448     0   128   128     0   0,491
   Boss Wall.tim        8       512     0   128   128     0   672,500
   anzu emergent.tim    8       512     0   128   128     0   672,500
+  anzu enlightened.tim 8       512     0   128   128     0   672,500
   anzu enraged.tim     8       512     0   128   128     0   672,500
   cuneiform _symbols.tim 8       512     0   128   128     0   672,490
   dresser.tim          4       512     0   128   128     0   0,507
@@ -111,6 +112,7 @@ TEXTURE PIXEL SLOTS  (Voff = y %% 256; Voff>=128 is window-sensitive)
   wing tablet.tim      4       704     0   128   128     0   976,502
   upstairs.tim         4       704     0   128   128     0   64,511
   anzu pillar.tim      8       768     0   128   128     0   672,483
+  clouds.tim           4       768     0   128   128     0   80,511
   hay.tim              4       768     0   128   128     0   80,511
   bed.tim              4       768     0   128   128     0   272,480
   brick_wall.tim       4       768     0   128   128     0   0,501
@@ -351,6 +353,7 @@ CLUT SLOTS  (8bpp = 256 words wide, 4bpp = 16)
   y=499  x[0,16)  zombie_alert.tim
   y=500  x[672,928)  Boss Wall.tim
   y=500  x[672,928)  anzu emergent.tim
+  y=500  x[672,928)  anzu enlightened.tim
   y=500  x[672,928)  anzu enraged.tim
   y=500  x[0,16)  crucifaxe.tim
   y=500  x[672,688)  loculus.tim
@@ -420,6 +423,7 @@ CLUT SLOTS  (8bpp = 256 words wide, 4bpp = 16)
   y=510  x[0,16)  ghit.tim
   y=510  x[672,688)  helluminator.tim
   y=510  x[256,272)  plinth_diamond.tim
+  y=511  x[80,96)  clouds.tim
   y=511  x[80,96)  hay.tim
   y=511  x[16,32)  bookshelf.tim
   y=511  x[304,560)  incinerator.tim
@@ -454,6 +458,7 @@ CLUT SLOTS  (8bpp = 256 words wide, 4bpp = 16)
 
 OVERLAP CHECK
   Boss Wall.tim                            anzu emergent.tim    time-shared (streaming)
+  Boss Wall.tim                            anzu enlightened.tim time-shared (streaming)
   Boss Wall.tim                            anzu enraged.tim     time-shared (streaming)
   Boss Wall.tim                            cuneiform _symbols.tim time-shared (streaming)
   Boss Wall.tim                            dresser.tim          time-shared (streaming)
@@ -477,6 +482,7 @@ OVERLAP CHECK
   adapa_a.tim                              xt_dr_lft_hlf.tim    time-shared (streaming)
   adapa_b.tim                              nessie_b.tim         time-shared (streaming)
   adapa_b.tim                              xt_dr_rt_hlf.tim     time-shared (streaming)
+  anzu emergent.tim                        anzu enlightened.tim time-shared (streaming)
   anzu emergent.tim                        anzu enraged.tim     time-shared (streaming)
   anzu emergent.tim                        cuneiform _symbols.tim time-shared (streaming)
   anzu emergent.tim                        dresser.tim          time-shared (streaming)
@@ -487,6 +493,16 @@ OVERLAP CHECK
   anzu emergent.tim                        heavens stairs.tim   time-shared (streaming)
   anzu emergent.tim                        ninurta tablet top right.tim time-shared (streaming)
   anzu emergent.tim                        rocks.tim            time-shared (streaming)
+  anzu enlightened.tim                     anzu enraged.tim     time-shared (streaming)
+  anzu enlightened.tim                     cuneiform _symbols.tim time-shared (streaming)
+  anzu enlightened.tim                     dresser.tim          time-shared (streaming)
+  anzu enlightened.tim                     grdn_gte.tim         time-shared (streaming)
+  anzu enlightened.tim                     kchn_wl.tim          time-shared (streaming)
+  anzu enlightened.tim                     loculus.tim          time-shared (streaming)
+  anzu enlightened.tim                     destinys door frame top right.tim time-shared (streaming)
+  anzu enlightened.tim                     heavens stairs.tim   time-shared (streaming)
+  anzu enlightened.tim                     ninurta tablet top right.tim time-shared (streaming)
+  anzu enlightened.tim                     rocks.tim            time-shared (streaming)
   anzu enraged.tim                         cuneiform _symbols.tim time-shared (streaming)
   anzu enraged.tim                         dresser.tim          time-shared (streaming)
   anzu enraged.tim                         grdn_gte.tim         time-shared (streaming)
@@ -496,6 +512,7 @@ OVERLAP CHECK
   anzu enraged.tim                         heavens stairs.tim   time-shared (streaming)
   anzu enraged.tim                         ninurta tablet top right.tim time-shared (streaming)
   anzu enraged.tim                         rocks.tim            time-shared (streaming)
+  anzu pillar.tim                          clouds.tim           time-shared (streaming)
   anzu pillar.tim                          hay.tim              time-shared (streaming)
   anzu pillar.tim                          bed.tim              time-shared (streaming)
   anzu pillar.tim                          brick_wall.tim       time-shared (streaming)
@@ -512,6 +529,22 @@ OVERLAP CHECK
   anzu pillar.tim                          wings tablet question and answers.tim time-shared (streaming)
   anzu pillar.tim                          xt_dr_cmplt.tim      time-shared (streaming)
   anzu pillar.tim                          xt_dr_lckd.tim       time-shared (streaming)
+  clouds.tim                               hay.tim              time-shared (streaming)
+  clouds.tim                               bed.tim              time-shared (streaming)
+  clouds.tim                               brick_wall.tim       time-shared (streaming)
+  clouds.tim                               fountain.tim         time-shared (streaming)
+  clouds.tim                               grss.tim             time-shared (streaming)
+  clouds.tim                               gula codes.tim       time-shared (streaming)
+  clouds.tim                               lamashtu arm.tim     time-shared (streaming)
+  clouds.tim                               lamashtu tablet.tim  time-shared (streaming)
+  clouds.tim                               pipe.tim             time-shared (streaming)
+  clouds.tim                               plinth_diamond.tim   time-shared (streaming)
+  clouds.tim                               destinys door.tim    time-shared (streaming)
+  clouds.tim                               lightning tablet ninurta.tim time-shared (streaming)
+  clouds.tim                               sharur tablet cracked.tim time-shared (streaming)
+  clouds.tim                               wings tablet question and answers.tim time-shared (streaming)
+  clouds.tim                               xt_dr_cmplt.tim      time-shared (streaming)
+  clouds.tim                               xt_dr_lckd.tim       time-shared (streaming)
   hay.tim                                  bed.tim              time-shared (streaming)
   hay.tim                                  brick_wall.tim       time-shared (streaming)
   hay.tim                                  fountain.tim         time-shared (streaming)

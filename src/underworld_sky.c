@@ -17,14 +17,16 @@
 static void *sky_buff = NULL;
 static SMD  *sky_smd  = NULL;
 
-/* WHICH MODEL IS HELD. Two since the Chamber of Destiny (Nov 2026):
+/* WHICH MODEL IS HELD. Three. Two since the Chamber of Destiny (Nov 2026):
      UW_SKY_RING  the chapter's ring, hell bg - every sky room but the one below
      UW_SKY_DOME  the Chamber of Destiny's own dome, the night sky
+     UW_SKY_CLOUD the Anzu's third arena's closed box of cloud (src/anzu_sky.h)
    A move between two rooms that draw the SAME model keeps it; a move onto the
    other one frees this and reads that. */
 #define UW_SKY_NONE  (-1)
 #define UW_SKY_RING    0
 #define UW_SKY_DOME    1
+#define UW_SKY_CLOUD   2
 static int sky_model = UW_SKY_NONE;
 
 /* The dome's faces carry UVs the exporter CLAMPED at 255 (its Blender UVs run
@@ -100,9 +102,12 @@ void underworld_sky_unload(void) {
 
 static void sky_load_model(int model, const char *path) {
     /* Each model brings its texture: the ring the Descent's hell bg, the dome
-       the Chamber of Destiny's night sky (owned and uploaded by that room). */
-    sky_tpage  = (model == UW_SKY_DOME) ? TIM_TPAGE_NIGHTSKY : TIM_TPAGE_HELLBG;
-    sky_clut   = (model == UW_SKY_DOME) ? TIM_CLUT_NIGHTSKY  : TIM_CLUT_HELLBG;
+       the Chamber of Destiny's night sky, the box its clouds (each owned and
+       uploaded by its room). */
+    sky_tpage  = (model == UW_SKY_DOME)  ? TIM_TPAGE_NIGHTSKY :
+                 (model == UW_SKY_CLOUD) ? TIM_TPAGE_CLOUDS : TIM_TPAGE_HELLBG;
+    sky_clut   = (model == UW_SKY_DOME)  ? TIM_CLUT_NIGHTSKY :
+                 (model == UW_SKY_CLOUD) ? TIM_CLUT_CLOUDS : TIM_CLUT_HELLBG;
     sky_gen_uv = (model == UW_SKY_DOME);
     if (sky_smd && sky_model == model) return;
     underworld_sky_unload();
@@ -131,6 +136,10 @@ void underworld_sky_load(void) {
 
 void underworld_sky_load_destiny(void) {
     sky_load_model(UW_SKY_DOME, "\\TEXUNDW\\CDSKY.SMD;1");
+}
+
+void underworld_sky_load_clouds(void) {
+    sky_load_model(UW_SKY_CLOUD, "\\TEXUNDW\\ANLSKY.SMD;1");
 }
 
 /* ---- The draw --------------------------------------------------------------
@@ -476,7 +485,7 @@ void underworld_sky_draw(RenderContext *ctx, int32_t cx, int32_t cy, int32_t cz)
         SMD_PRI_TYPE *pt = (SMD_PRI_TYPE *)p;
         /* Quads, and since the Chamber of Destiny's dome triangles too: its
            crown is twelve of them (the ring has none). */
-        if (sky_model == UW_SKY_RING && pt->type >= 2 && face_is_upright(p))
+        if (sky_model != UW_SKY_DOME && pt->type >= 2 && face_is_upright(p))
             draw_upright_face(ctx, p, buf_end, cx, cy, cz);
         else
             draw_face(ctx, p, buf_end, cx, cy, cz, pt->type >= 2);

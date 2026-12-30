@@ -297,6 +297,7 @@ static const char *const level_names[] = {
     "STAIRWAY HVN",
     "BIRD CAGE",
     "CAGED PILLARS",
+    "THE SKY",
 };
 #define LEVEL_SELECT_COUNT ((int)(sizeof(level_names) / sizeof(level_names[0])))
 
@@ -382,6 +383,7 @@ static const GameState level_states[LEVEL_SELECT_COUNT] = {
     STATE_LOADING,        /* STAIRWAY TO HEAVEN */
     STATE_LOADING,        /* BIRD CAGE */
     STATE_LOADING,        /* CAGED PILLARS */
+    STATE_LOADING,        /* THE SKY */
 };
 
 /* For STATE_LOADING entries, the area STATE_LOADING should switch to. */
@@ -465,6 +467,7 @@ static const GameState level_pending[LEVEL_SELECT_COUNT] = {
     STATE_STAIRWAY_TO_HEAVEN,
     STATE_BIRD_CAGE,
     STATE_CAGED_PILLARS,
+    STATE_ANZU_SKY,
 };
 
 /* ---- Collapsible groups, used by both columns -----------------------------
@@ -515,6 +518,7 @@ static const DebugGroup debug_chapters[] = {
 static const DebugOpt debug_opt_order[] = {
     /* PLAYER */
     DBG_HAS_GRAVEOLVER, DBG_HAS_HELLUMINATOR, DBG_HAS_SHARUR,
+    DBG_HAS_DESTINY_TABLET,
     DBG_MAX_MEDPACKS,
     DBG_INFINITE_LIFE,  DBG_INFINITE_STAMINA,
     /* CH1 - MANSION: the house's items and the Attic Exit's door */
@@ -535,17 +539,16 @@ static const DebugOpt debug_opt_order[] = {
     DBG_NINURTA_STATUE_SOLVED,
     DBG_ADAPA_DEAD, DBG_HADAD_DEAD, DBG_GULA_DEAD,
     DBG_DESTINY_DOOR,
-    DBG_HAS_DESTINY_TABLET,
 };
 typedef char debug_opt_order_is_complete
     [(DBG_COUNT(debug_opt_order) == DEBUG_OPT_COUNT) ? 1 : -1];
 
 static const DebugGroup debug_opt_groups[] = {
     {  0, "PLAYER"           },
-    {  6, "CH1 - MANSION"    },
-    { 10, "CH2 - GARDEN"     },
-    { 16, "CH3 - CATACOMBS"  },
-    { 27, "CH4 - UNDERWORLD" },   /* Sharur's Tablet onwards */
+    {  7, "CH1 - MANSION"    },
+    { 11, "CH2 - GARDEN"     },
+    { 17, "CH3 - CATACOMBS"  },
+    { 28, "CH4 - UNDERWORLD" },   /* Sharur's Tablet onwards */
 };
 
 static DebugTree debug_levels = {

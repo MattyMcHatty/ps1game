@@ -144,21 +144,6 @@ const AnzuBody *anzu_enraged_body(void) {
     return &b;
 }
 
-/* The body's own space straight to the camera's: src/anzu.c's, with a height. */
-static void load_body_matrix(const MATRIX *view) {
-    MATRIX  m;
-    int32_t fx = isin(anr_yaw), fz = icos(anr_yaw);
-    int i;
-    for (i = 0; i < 3; i++) {
-        int32_t a = view->m[i][0], b = view->m[i][1], c = view->m[i][2];
-        m.m[i][0] = (int16_t)((c * fx - a * fz) >> 12);
-        m.m[i][1] = view->m[i][1];
-        m.m[i][2] = (int16_t)(-(a * fx + c * fz) >> 12);
-        m.t[i]    = view->t[i] + ((a * anr_x + b * anr_y + c * anr_z) >> 12);
-    }
-    gte_load_matrix(&m);
-}
-
 /* Red light, then red, then itself (anzu_enraged_show). */
 static uint32_t body_code(const CageLook *look, int32_t clear) {
     if (level <= 256)
@@ -181,7 +166,7 @@ void anzu_enraged_draw(RenderContext *ctx, const MATRIX *view, const CageLook *l
     if (!cage_visible(anr_x, anr_z, anr_y - ANR_TOP, anr_y + ANR_BOTTOM, ANR_CULL_RADIUS)) return;
 
     build_pose();
-    load_body_matrix(view);
+    anzu_model_matrix(view, anr_x, anr_y, anr_z, anr_yaw);
     anzu_model_draw(ctx, &body, body_code(look, clear), anr_nocull);
     if (glow) anzu_model_glow(ctx, &body, glow, anr_nocull);
     gte_load_matrix(view);

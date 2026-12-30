@@ -59,7 +59,8 @@
    texmgr.h, and tools/check_tex_banks.py, which is what stops a mis-tagged
    texture becoming a silent rendering bug. */
 
-#define TEXMGR_MAX 144
+/* 144 -> 152 with the ANZU ENLIGHTENED (Dec 2026): the 144th and 145th. */
+#define TEXMGR_MAX 152
 
 typedef struct {
     uint8_t  *buf;    /* pixels: pinned entries only, while a room wants them;

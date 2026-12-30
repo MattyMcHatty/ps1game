@@ -35,7 +35,9 @@
    THE DEATH (a cutscene again), from the blow that takes its last health. The music
    stops and the camera goes to it and stays; it opens itself and pulses red, faster
    and faster, until it is one red light; that turns white, and so does the screen.
-   The white is held, and main.c starts the sign-off screen out of it (src/trial_end.h).
+   The white is held, and main.c takes it from there: to the third stage if the player
+   carries Sharur and the Tablet of Destinies (src/anzu_sky.h), or else to the sign-off
+   screen (src/trial_end.h).
    If the player died on the same frame, they died.
    ========================================================================= */
 
@@ -45,6 +47,8 @@ void anzu_boss2_update(void);
 int  anzu_boss2_cutscene(void);
 int  anzu_boss2_finished(void);     /* it is dead and the screen is white     */
 void anzu_boss2_draw_overlay(RenderContext *ctx);
+/* The whole screen toward white, 0..255: the third stage's opening too. */
+void anzu_white(RenderContext *ctx, int32_t level);
 void anzu_boss2_look(CageLook *l);  /* the room's fog and light, this frame   */
 
 #endif

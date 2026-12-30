@@ -1,0 +1,32 @@
+#ifndef ANZU_BOSS3_H
+#define ANZU_BOSS3_H
+
+#include "render.h"
+
+/* =========================================================================
+   THE ANZU ENCOUNTER, PART THREE - the director of the sky (src/anzu_sky.h)
+   =========================================================================
+   THE OPENING (a cutscene: no control, no HUD), from the room's first frame, which
+   is white: the second stage's death ended in white and the load ran behind it.
+     HIGH    the white clears on the arena from above and behind; 4 s in all
+     RISE    straight on, north: the Anzu Enlightened comes up from below the
+             picture, all white, and the light goes out of it as it climbs
+     CLOSE   at half way, close up: from its tail up to its head while it goes on
+             rising, then with its head until it stops, the last of the light gone
+     CUTS    half a second each: the staff's tip, its right wing, the halo
+     LINES   from in front and above, all of it in the picture: four lines, each as
+             long as SFX_ENL_SPEECH, which plays on the first and third
+     OUT     3 s back to the player, where the other two fights start
+   Then the player has control, and it performs its three clips. NO FIGHT YET.
+
+   SFX_SNARE on every jump cut. THE MUSIC is the room's: main.c starts it as the
+   load ends, and it plays on through the fight.
+   ========================================================================= */
+
+void anzu_boss3_reset(void);        /* new game / title                       */
+void anzu_boss3_enter(void);        /* the room's init, AFTER its spawn       */
+void anzu_boss3_update(void);
+int  anzu_boss3_cutscene(void);
+void anzu_boss3_draw_overlay(RenderContext *ctx);
+
+#endif

@@ -6,8 +6,8 @@
 #include <psxgpu.h>
 #include "render.h"
 
-/* THE ANZU'S TWO BODIES: loading and drawing one, shared by src/anzu.c (the
-   Emergent) and src/anzu_enraged.c. A mesh of flat textured TRIANGLES in one
+/* THE ANZU'S BODIES: loading and drawing one, shared by src/anzu.c (the
+   Emergent), src/anzu_enraged.c and src/anzu_enlightened.c. A mesh of flat textured TRIANGLES in one
    colour, which is what the tools/export_anzu*.py bakes write.
 
    >>> THE MESH FILE IS NOT KEPT. <<< Everything the draw needs - one packet a
@@ -47,6 +47,9 @@ AnzuClip3 *anzu_clip_load(const AnzuModel *m, const char *file);
 /* Frame f of it, dropped by dy, into the pose; the bind pose when p is NULL. */
 void anzu_clip_pose(const AnzuModel *m, const AnzuClip3 *p, int f, int32_t dy);
 
+/* The body's own space, facing -Z, straight to the camera's: standing at (x, y, z)
+   and turned to `yaw`. The caller puts `view` back when it is done. */
+void anzu_model_matrix(const MATRIX *view, int32_t x, int32_t y, int32_t z, int32_t yaw);
 /* With the body's matrix in the GTE. `code` is the packed colour and the GP0
    command; bit k of `two_sided` keeps triangle k from behind (NULL: none). */
 void anzu_model_draw(RenderContext *ctx, const AnzuModel *m, uint32_t code,

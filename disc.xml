@@ -322,6 +322,8 @@
                 <file name="LIGHTNG.VAG"  type="data" source="C:\Users\virtu\Documents\ps1game\sounds\lightning.vag"/>
                 <file name="CLMNRMBL.VAG" type="data" source="C:\Users\virtu\Documents\ps1game\sounds\rumble_column.vag"/>
                 <file name="ROAR.VAG"     type="data" source="C:\Users\virtu\Documents\ps1game\sounds\roar.vag"/>
+                <file name="SNARE.VAG"    type="data" source="C:\Users\virtu\Documents\ps1game\sounds\snare.vag"/>
+                <file name="ENLSPEK.VAG"  type="data" source="C:\Users\virtu\Documents\ps1game\sounds\enlspeech.vag"/>
             </dir>
             <!-- Room textures live in a subdirectory too (same reason as SND):
                  adding them to the ROOT pushed its directory records past one
@@ -2266,6 +2268,19 @@
             <file name="ANREDIVE.PVA" type="data" source="C:\Users\virtu\Documents\ps1game\assets\bosses\Anzu\anzu_enr_dive.pva"/>
             <file name="ANREOUT.PVA" type="data" source="C:\Users\virtu\Documents\ps1game\assets\bosses\Anzu\anzu_enr_out.pva"/>
             <file name="ANZUENRG.TIM" type="data" source="C:\Users\virtu\Documents\ps1game\textures\anzu\anzu enraged.tim"/>
+        <!-- THE SKY (src/anzu_sky.h), the fight's third arena: a closed box of cloud
+             and its texture, 4bpp as supplied (16 colours) at the hay's place, x768 y0
+             CLUT (80,511). It walks on BIRDCAGE.SMD's walls. Then THE ANZU ENLIGHTENED
+             (src/anzu_enlightened.h): its mesh, its three clips (PVA3,
+             tools/export_anzu_enlightened.py) and its skin, 8bpp at the other two
+             stages' place, x512 y0 CLUT (672,500). -->
+            <file name="ANLSKY.SMD" type="data" source="C:\Users\virtu\Documents\ps1game\build\models\bosses\Anzu\anzu_enlightened_skybox.smd"/>
+            <file name="CLOUDS.TIM" type="data" source="C:\Users\virtu\Documents\ps1game\textures\anzu\clouds.tim"/>
+            <file name="ANZUENLT.SMD" type="data" source="C:\Users\virtu\Documents\ps1game\build\models\bosses\Anzu\anzu_enlightened.smd"/>
+            <file name="ANLFLOAT.PVA" type="data" source="C:\Users\virtu\Documents\ps1game\assets\bosses\Anzu\anzu_enl_float.pva"/>
+            <file name="ANLGLIDE.PVA" type="data" source="C:\Users\virtu\Documents\ps1game\assets\bosses\Anzu\anzu_enl_glide.pva"/>
+            <file name="ANLRAISE.PVA" type="data" source="C:\Users\virtu\Documents\ps1game\assets\bosses\Anzu\anzu_enl_raise.pva"/>
+            <file name="ANZUENLT.TIM" type="data" source="C:\Users\virtu\Documents\ps1game\textures\anzu\anzu enlightened.tim"/>
         <!-- THE TUBE (src/the_tube.h), behind Heavens Gate's east door: a
              rock cylinder that spins about its long axis. One SMD, two
              exports merged by tools/merge_smx.py (the tube first, then its
@@ -2435,6 +2450,12 @@
          reason Track 9 gives. 44100 Hz 16-bit stereo:
          ffmpeg -y -i johnnybacon156-the-final-hour-467327.mp3 -ar 44100 -ac 2 -c:a pcm_s16le -->
     <track type="audio" source="C:\Users\virtu\Documents\ps1game\music\johnnybacon156-the-final-hour-467327.wav"/>
+
+    <!-- Track 15: THE ANZU ENLIGHTENED's arena, the Sky. 208.0 s, from the end of
+         its load (main.c's Chapter 4 music block). APPENDED, for the reason Track 9
+         gives. 44100 Hz 16-bit stereo:
+         ffmpeg -y -i u_wb2932wt65-the-unmade-476073.mp3 -ar 44100 -ac 2 -c:a pcm_s16le -->
+    <track type="audio" source="C:\Users\virtu\Documents\ps1game\music\u_wb2932wt65-the-unmade-476073.wav"/>
 
 
 </iso_project>

@@ -109,6 +109,8 @@ static const char *sfx_files[SFX_COUNT] = {
     "\\SND\\LIGHTNG.VAG;1",
     "\\SND\\CLMNRMBL.VAG;1",
     "\\SND\\ROAR.VAG;1",
+    "\\SND\\SNARE.VAG;1",
+    "\\SND\\ENLSPEK.VAG;1",
 };
 
 /* Which bank(s) each effect belongs to — a MASK of SoundBank bits, so an effect
@@ -460,6 +462,9 @@ static const uint16_t sfx_bank[SFX_COUNT] = {   /* eleven banks: 16 bits */
     /* The Anzu Enraged's: Caged Pillars only (sound.h). */
     [SFX_CLMN_RUMBLE] = SND_BANK_ANZU,
     [SFX_ROAR]       = SND_BANK_ANZU,
+    /* The Anzu Enlightened's: the Sky only (sound.h). */
+    [SFX_SNARE]      = SND_BANK_ANZU,
+    [SFX_ENL_SPEECH] = SND_BANK_ANZU,
 };
 
 /* Which SPU voice a sound plays on. Short one-shot effects share a small pool
@@ -873,6 +878,8 @@ static int sfx_channel(SfxID id) {
     if (id == SFX_LIGHTNING)   return 21;   /* SFX_EXPLODE's  (BOSS)  one-shot */
     if (id == SFX_CLMN_RUMBLE) return 16;   /* SFX_ZOMBIE's   (HOUSE) one-shot */
     if (id == SFX_ROAR)        return 13;   /* SFX_GAS's     (GARDEN) one-shot */
+    if (id == SFX_SNARE)       return 13;   /* SFX_ROAR's      (ANZU) one-shot */
+    if (id == SFX_ENL_SPEECH)  return 20;   /* SFX_DMNSPEAK's  (ANZU) one-shot */
     if (id == SFX_CURSOR)      return 10;
     if (id == SFX_SELECT)      return 11;
     if (id == SFX_BACK)        return 12;

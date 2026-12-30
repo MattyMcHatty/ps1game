@@ -6,6 +6,7 @@
 #include <inline_c.h>
 #include <smd/smd.h>
 #include "render.h"
+#include "gte_matrix.h"
 #include "underworld_sky.h"     /* UW_SKY_OT */
 #include "anzu.h"               /* anzu_read_file */
 #include "anzu_fx.h"
@@ -103,6 +104,21 @@ void anzu_clip_pose(const AnzuModel *m, const AnzuClip3 *p, int f, int32_t dy) {
         d->vy = (int16_t)(y + (int32_t)((w >> 11) & 2047));
         d->vz = (int16_t)(z + (int32_t)(w >> 22));
     }
+}
+
+/* src/anzu.c's, with a height. */
+void anzu_model_matrix(const MATRIX *view, int32_t x, int32_t y, int32_t z, int32_t yaw) {
+    MATRIX  m;
+    int32_t fx = isin(yaw), fz = icos(yaw);
+    int i;
+    for (i = 0; i < 3; i++) {
+        int32_t a = view->m[i][0], b = view->m[i][1], c = view->m[i][2];
+        m.m[i][0] = (int16_t)((c * fx - a * fz) >> 12);
+        m.m[i][1] = view->m[i][1];
+        m.m[i][2] = (int16_t)(-(a * fx + c * fz) >> 12);
+        m.t[i]    = view->t[i] + ((a * x + b * y + c * z) >> 12);
+    }
+    gte_load_matrix(&m);
 }
 
 void anzu_model_draw(RenderContext *ctx, const AnzuModel *m, uint32_t code,

@@ -359,7 +359,11 @@ void anzu_boss2_draw_overlay(RenderContext *ctx) {
     if (state == B2_LINE1) anzu_speech(ctx, "NO MERE MORTAL CAN DEFEAT ME!", 0);
     if (state == B2_LINE2) anzu_speech(ctx, "BOW DOWN TO ME NOW OR I SHALL PROLONG",
                                        "YOUR SUFFERING FOR ETERNITY!");
-    if (white <= 0) return;
+    anzu_white(ctx, white);
+}
+
+void anzu_white(RenderContext *ctx, int32_t level) {
+    if (level <= 0) return;
     /* src/descent_to_hell.c's: added over everything, and the sign-off's wash in the
        slot in front takes it away again. */
     if (ctx->next_packet + sizeof(TILE) + sizeof(DR_TPAGE) >
@@ -368,7 +372,7 @@ void anzu_boss2_draw_overlay(RenderContext *ctx) {
     TILE *tl = (TILE *)ctx->next_packet;
     setTile(tl);
     setSemiTrans(tl, 1);
-    setRGB0(tl, white, white, white);
+    setRGB0(tl, level, level, level);
     setXY0(tl, 0, 0);
     setWH(tl, SCREEN_XRES, SCREEN_YRES);
     addPrim(ot, tl);

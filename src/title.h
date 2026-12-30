@@ -393,6 +393,10 @@ typedef enum {
                                 the first one's death - Chapter 4's sixteenth
                                 room. Not saved. See src/caged_pillars.h.
                                 Appended, not inserted. */
+    STATE_ANZU_SKY,          /* THE SKY, the Anzu's third arena, out of the white
+                                the second one's death ends in, for a player with
+                                Sharur and the Tablet of Destinies. Not saved.
+                                See src/anzu_sky.h. Appended, not inserted. */
 } GameState;
 
 /* Is `a` one of the five Dead Ends? See the note on STATE_DEAD_END_BENJ. */

@@ -272,6 +272,8 @@ TexBank area_bank_of(GameState area) {
     /* CAGED PILLARS owns one (the pillar), and its boss's skin; the volcanic
        rock comes through a narrow uploader. */
     case STATE_CAGED_PILLARS:
+    /* THE SKY owns one (the clouds), and its boss's skin. */
+    case STATE_ANZU_SKY:
         return TEXBANK_UNDERWORLD;
 
     default:
@@ -345,7 +347,8 @@ int area_is_underworld(GameState area) {
            area == STATE_DESTINYS_CABIN ||
            area == STATE_STAIRWAY_TO_HEAVEN ||
            area == STATE_BIRD_CAGE ||
-           area == STATE_CAGED_PILLARS;
+           area == STATE_CAGED_PILLARS ||
+           area == STATE_ANZU_SKY;
 }
 
 /* ---- The prop models -------------------------------------------------------

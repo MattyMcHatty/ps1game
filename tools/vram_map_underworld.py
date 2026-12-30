@@ -119,6 +119,8 @@ BANK = {
     "anzu emergent.tim":       "Bird Cage: the Anzu Emergent's skin (owned 8bpp; Ninurta tablet top right's page + CLUT) x512 y0",
     "anzu pillar.tim":         "Caged Pillars: the four pillars (owned copy of column; hay's page, Destiny's Door's CLUT) x768 y0",
     "anzu enraged.tim":        "Caged Pillars: the Anzu Enraged's skin (owned 8bpp; the Emergent's page + CLUT) x512 y0",
+    "anzu enlightened.tim":    "The Sky: the Anzu Enlightened's skin (owned 8bpp; the Emergent's page + CLUT) x512 y0",
+    "clouds.tim":              "The Sky: the skybox (owned 4bpp as supplied; hay's page + CLUT) x768 y0",
     "stables wood.tim":        "Destinys Cabin: the cabin (the Stables'; the inner door's page + CLUT) x832 y0",
     "oil_container.tim":       "HHNF: the ruin's oil tank (the prop's) x896 y256",
     "nessie_a.tim":            "Sharur: Nessie frames 0-2 (Adapa's) x832 y128",
