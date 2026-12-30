@@ -3,6 +3,7 @@
 
 #include <stdint.h>
 #include "render.h"
+#include "player.h"   /* enemy_hp */
 #include "damage.h"
 
 #define VAMPIRE_SPEED    4
@@ -11,7 +12,7 @@
 #define VAMPIRE_Y        50
 #define CATCH_DIST       200
 #define DAMAGE_INTERVAL  2
-#define VAMPIRE_MAX_HEALTH   5
+#define VAMPIRE_MAX_HEALTH   enemy_hp(5)
 #define VAMPIRE_BAR_TIMER_MAX 120
 
 extern int32_t vampire_x;

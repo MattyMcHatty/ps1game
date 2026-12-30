@@ -1769,6 +1769,7 @@ FIXED_REGIONS = [
 # Uploaded ONCE, at boot, and put back by nobody - the RESERVED lists of the
 # chapter maps, plus the other chapters' items. Nothing in the credits may land here.
 BOOT_ONLY = {
+    "atomic_rnds.tim",
     "bl_ky_stn.tim", "bld_prl.tim", "cppr_pt.tim", "crucifaxe.tim", "er_logo_128.tim",
     "fk_tblt_dst.tim", "flm_rnds.tim", "ghit.tim", "gl_ky.tim", "graveolver.tim",
     "grn_ky_stn.tim", "hatch_key.tim", "helluminator.tim", "hud.tim", "inr_dbl_dr.tim",

@@ -3,6 +3,7 @@
 
 #include <stdint.h>
 #include "render.h"
+#include "player.h"   /* enemy_hp */
 #include "damage.h"
 #include "title.h"   /* GameState — each maggot is tagged with its area */
 
@@ -56,7 +57,7 @@
 /* TWO hits from anything but a Flame Round. The axe's swing, a Standard or
    Scattershot round and one second of the lantern each do 1; a Flame Round does
    2 and kills outright (its weakness table, maggot.c). */
-#define MGT_MAX_HEALTH         2
+#define MGT_MAX_HEALTH         enemy_hp(2)
 #define MGT_SPEED             11   /* the creep's: a shade quicker than a dog  */
 
 /* Contact — 15 points a second per maggot (5 every 20 frames; the creep's is

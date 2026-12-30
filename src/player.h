@@ -619,10 +619,21 @@ typedef enum {
     FLAG_STATUE_BOLT,
     FLAG_STATUE_TABLET,
     /* THIS PLAYTHROUGH IS A NEW GAME PLUS: set in the save the end credits write
-       (src/credits.h) and carried by every save made from it. Nothing reads it
-       yet - it is there so that saves made now are New Game Plus saves once that
-       mode is built. Bit 28 of game_flags2. */
+       (src/credits.h) and carried by every save made from it. What it changes:
+         - Atomic Rounds can be made at a save point (src/save_menu.c);
+         - a weapon already owned is not lying where it is normally found
+           (world_seed_room);
+         - its saves are listed in rainbow, and the first load of one asks for
+           the difficulty (src/title.c).
+       Bit 28 of game_flags2. */
     FLAG_NEW_GAME_PLUS,
+    /* ...ON HARD: every enemy and boss has twice its health, through enemy_hp()
+       below. Bit 29.
+
+       >>> IT HAS TO BE UP BEFORE ANYTHING IS SPAWNED, <<< because an enemy takes
+       its health as it is set down. reset_game() is what puts it up: every load
+       and every debug jump passes through there before the world is built. */
+    FLAG_HARD_MODE,
     MAX_GAME_FLAGS
 } GameFlag;
 extern int     game_flags;     /* bitmask — GameFlags 0..31                     */
@@ -640,6 +651,12 @@ static inline int game_flag(GameFlag f) {
 static inline void game_flag_set(GameFlag f) {
     if (f < 32) game_flags  |= (1 << f);
     else        game_flags2 |= (1 << (f - 32));
+}
+/* An enemy's full health at the current difficulty. Every *_MAX_HEALTH that
+   belongs to an enemy is written through this, so its spawn and its health bar
+   cannot disagree. NOT a constant: no static initialiser, no array size. */
+static inline int32_t enemy_hp(int32_t base) {
+    return game_flag(FLAG_HARD_MODE) ? base * 2 : base;
 }
 /* Most flags are one-way. FLAG_WINGS_GUARD_UP is the exception ("a summoned
    Golem is standing"), so it needs the way back. */
@@ -675,6 +692,7 @@ typedef enum {
     AMMO_STANDARD = 0,
     AMMO_FLAME,
     AMMO_SCATTER,
+    AMMO_ATOMIC,      /* New Game Plus: made at a save point, never found */
     MAX_AMMO_TYPES
 } AmmoType;
 
@@ -685,7 +703,11 @@ typedef enum {
    little taller than the others. `spread` is the other half of what makes a
    scattershot: 0 spends the round on the NEAREST thing in the field, 1 hits
    EVERY thing in it whose own line from the camera is clear. The reticule is
-   drawn to the field's size in the reticle_* colour. */
+   drawn to the field's size in the reticle_* colour.
+
+   An ATOMIC round has a 7 px field, half a Standard Round's, and one of them is
+   ATOMIC_COST Standard Rounds. damage_amount is the base damage before the
+   target's weakness table: 1 for everything but an Atomic. */
 typedef struct {
     const char *name;       /* HUD label beside the count, e.g. "Flame Rounds" */
     const char *load_msg;   /* pickup-log line posted when a swap completes    */
@@ -694,9 +716,12 @@ typedef struct {
     int16_t     aim_hw, aim_hh;              /* aim field half-size, pixels    */
     uint8_t     spread;                      /* 1 = hits everything in it      */
     uint8_t     reticle_r, reticle_g, reticle_b;
+    uint8_t     damage_amount;               /* hit points per hit             */
 } AmmoInfo;
 
 extern const AmmoInfo ammo_info[MAX_AMMO_TYPES];
+#define ATOMIC_COST    6   /* Standard Rounds that make one Atomic Round */
+#define ATOMIC_DAMAGE 50
 
 extern int       player_ammo[MAX_AMMO_TYPES];  /* reserve rounds held, per type */
 extern AmmoType  graveolver_ammo;              /* type currently in the cylinder */

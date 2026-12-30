@@ -577,7 +577,7 @@
    SAVE_VERSION 17 bump (savegame.h). There are three spare placements in it
    now; the ninth is the next one that costs a bump. */
 #define MAX_HADADS            5
-#define HAD_MAX_HEALTH      100   /* crucifaxe swings, at 1 apiece */
+#define HAD_MAX_HEALTH      enemy_hp(100) /* crucifaxe swings, at 1 apiece */
 
 /* ---- Sprite geometry -------------------------------------------------------
    600 x 1200 world units. HAD_Y_OFFSET + HAD_HALF_H == 150 is the invariant

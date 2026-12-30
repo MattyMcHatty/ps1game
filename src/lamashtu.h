@@ -4,6 +4,7 @@
 #include <stdint.h>
 #include <psxgte.h>
 #include "render.h"
+#include "player.h"   /* enemy_hp */
 
 /* =========================================================================
    LAMASHTU — the body. Chapter 3's boss, in the Lamashtu Arena.
@@ -110,7 +111,7 @@
 #define LMS_FACE_LY      (-513)
 #define LMS_FACE_LZ      (-404)
 
-#define LMS_MAX_HEALTH       10
+#define LMS_MAX_HEALTH       enemy_hp(10)
 
 /* 12 fps: the clips are baked at step 2 of 24, and 60/12 is whole. */
 #define LMS_ANIM_TICKS        5

@@ -36,5 +36,8 @@ void btn_prompt_draw(RenderContext *ctx, int x, int y, const char *s, int ot_idx
 /* `s` in the debug font at (x,y), every letter its own colour and the colours
    running through it. For a NEW GAME PLUS save's title. */
 void rainbow_text_draw(RenderContext *ctx, int x, int y, const char *s, int ot_idx);
+/* ...and all in one colour. 128 is the font's own white. */
+void colour_text_draw(RenderContext *ctx, int x, int y, const char *s,
+                      uint8_t r, uint8_t g, uint8_t b, int ot_idx);
 
 #endif

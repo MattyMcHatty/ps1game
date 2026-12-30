@@ -3,6 +3,7 @@
 
 #include <stdint.h>
 #include "render.h"
+#include "player.h"   /* enemy_hp */
 #include "anzu_fx.h"        /* AnzuBody */
 
 /* =========================================================================
@@ -181,7 +182,7 @@
 #define ANZ_FB_CORE           55      /* the drawn ball: its hot middle ...    */
 #define ANZ_FB_EDGE          115      /* ... and its flames                    */
 
-#define ANZ_MAX_HEALTH        20
+#define ANZ_MAX_HEALTH        enemy_hp(20)
 #define ANZ_FLASH_FRAMES       8
 #define ANZ_BAR_FRAMES       120      /* the health bar, after a hit: every
                                          boss's 2 s (RBS_BAR_TIMER_MAX)        */

@@ -165,6 +165,10 @@ static uint8_t  glky_u0, glky_v0, glky_u1, glky_v1;
 static uint16_t scat_tpage   = 0;
 static uint16_t scat_clut    = 0;
 static uint8_t  scat_u0, scat_v0, scat_u1, scat_v1;
+/* Atomic Rounds (tools/make_atomic_icon.py). Window-safe: Voff 0, U 64..127. */
+static uint16_t atmc_tpage   = 0;
+static uint16_t atmc_clut    = 0;
+static uint8_t  atmc_u0, atmc_v0, atmc_u1, atmc_v1;
 /* Ninurta's Arm. 32x32 4bpp at VRAM (856,320): Voff 64 (V 64..95) and U
    96..127 of the x832 page, beside the flame rounds and the Helluminator -
    inside the 128 window, so window-safe like the Blood Pearl. Downscaled from
@@ -228,6 +232,7 @@ static const char *item_descriptions[] = {
     /* The FAKE one: never let the word reach the screen. */
     "Tablet of Destinies\n\nThe irrevocable\ndecrees of fate,\ncarved in stone",
     "Small Medipac\n\nRestores some\nhealth",
+    "Atomic Rounds\n\nSix rounds\nin one. Clears\na room",
 };
 _Static_assert(sizeof(item_descriptions) / sizeof(item_descriptions[0]) ==
                MENU_ITEM_SLOTS, "item_descriptions[] must match MENU_SLOT_*");
@@ -414,6 +419,8 @@ int menu_item_count(int slot) {
         return player_ammo[AMMO_FLAME];
     if (slot == MENU_SLOT_SCATTER_ROUNDS && player_ammo[AMMO_SCATTER] > 0)
         return player_ammo[AMMO_SCATTER];
+    if (slot == MENU_SLOT_ATOMIC_ROUNDS && player_ammo[AMMO_ATOMIC] > 0)
+        return player_ammo[AMMO_ATOMIC];
     if (slot == MENU_SLOT_MEDPACK) return player_medpacks;
     /* Hatch keys stack two to a cell. Only worth a number once there are two —
        a "1" over the icon of a thing you obviously hold once is noise, which is
@@ -463,6 +470,7 @@ int menu_item_held(int slot) {
         case MENU_SLOT_MEAT_SACK:      return (player_items & (1 << ITEM_MEAT_SACK)) != 0;
         case MENU_SLOT_GAOL_KEY:       return (player_items & (1 << ITEM_GAOL_KEY)) != 0;
         case MENU_SLOT_SCATTER_ROUNDS: return player_ammo[AMMO_SCATTER] > 0;
+        case MENU_SLOT_ATOMIC_ROUNDS:  return player_ammo[AMMO_ATOMIC] > 0;
         case MENU_SLOT_NINURTAS_ARM:   return (player_items & (1 << ITEM_NINURTAS_ARM)) != 0;
         case MENU_SLOT_NINURTAS_WINGS: return (player_items & (1 << ITEM_NINURTAS_WINGS)) != 0;
         case MENU_SLOT_TABLET_OF_DESTINIES:
@@ -493,6 +501,7 @@ const char *menu_item_name(int slot) {
         case MENU_SLOT_MEAT_SACK:      return "Meat Sack";
         case MENU_SLOT_GAOL_KEY:       return "Gaol Key";
         case MENU_SLOT_SCATTER_ROUNDS: return "Scattershot Rounds";
+        case MENU_SLOT_ATOMIC_ROUNDS:  return "Atomic Rounds";
         case MENU_SLOT_NINURTAS_ARM:   return "Ninurta's Arm";
         case MENU_SLOT_NINURTAS_WINGS: return "Ninurta's Wings";
         case MENU_SLOT_TABLET_OF_DESTINIES: return "Tablet of Destinies";
@@ -653,6 +662,10 @@ void menu_draw_item_icon_any(RenderContext *ctx, int slot, int x, int y,
             draw_icon(ctx, x, y, size, scat_tpage, scat_clut,
                       scat_u0, scat_v0, scat_u1, scat_v1, 128, ot_idx);
             break;
+        case MENU_SLOT_ATOMIC_ROUNDS:
+            draw_icon(ctx, x, y, size, atmc_tpage, atmc_clut,
+                      atmc_u0, atmc_v0, atmc_u1, atmc_v1, 128, ot_idx);
+            break;
         case MENU_SLOT_NINURTAS_ARM:
             draw_icon(ctx, x, y, size, nnrt_tpage, nnrt_clut,
                       nnrt_u0, nnrt_v0, nnrt_u1, nnrt_v1, 128, ot_idx);
@@ -750,6 +763,8 @@ void menu_init(void) {
                   &glky_u0, &glky_v0, &glky_u1, &glky_v1);
     load_icon_tim("\\TEX\\SCATRNDS.TIM;1", &scat_tpage, &scat_clut,
                   &scat_u0, &scat_v0, &scat_u1, &scat_v1);
+    load_icon_tim("\\TEX\\ATMCRNDS.TIM;1", &atmc_tpage, &atmc_clut,
+                  &atmc_u0, &atmc_v0, &atmc_u1, &atmc_v1);
     load_icon_tim("\\TEX\\NNRTARM.TIM;1", &nnrt_tpage, &nnrt_clut,
                   &nnrt_u0, &nnrt_v0, &nnrt_u1, &nnrt_v1);
     load_icon_tim("\\TEX\\NNRTWNGS.TIM;1", &nnwg_tpage, &nnwg_clut,

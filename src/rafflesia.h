@@ -3,6 +3,7 @@
 
 #include <stdint.h>
 #include "render.h"
+#include "player.h"   /* enemy_hp */
 #include "damage.h"
 #include "title.h"   /* GameState — each rafflesia is tagged with its area */
 
@@ -55,7 +56,7 @@
    compile-time constant either way and FLAG_GREENHOUSE_FLOOD is the one bit
    that decides whether they are in the world. */
 #define MAX_RAFFLESIAS        19
-#define RAFFLESIA_MAX_HEALTH   4
+#define RAFFLESIA_MAX_HEALTH   enemy_hp(4)
 
 typedef struct {
     int32_t   x, y, z;        /* y = floor "standing" reference (as the tentacle) */

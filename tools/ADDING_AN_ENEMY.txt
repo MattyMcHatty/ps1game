@@ -703,6 +703,8 @@ In-game (needs an emulator; say so plainly if you have not run it):
   [ ] Both textures alternate while it moves and the sprite faces the player.
   [ ] Both weapons damage it, the health bar drains by the right fraction, and
       it dies after exactly MAX_HEALTH hits.
+      *_MAX_HEALTH is written enemy_hp(N) (src/player.h), never a plain number:
+      New Game Plus on Hard doubles it. The reset SETS health from it.
   [ ] Leave the room and come back: it is back at its spawn, at full health,
       and anything killed stays dead. Save/load preserves that.
   [ ] It does not grind on walls, walk through props, or stall in doorways.

@@ -325,6 +325,9 @@
                 <file name="SNARE.VAG"    type="data" source="C:\Users\virtu\Documents\ps1game\sounds\snare.vag"/>
                 <file name="ENLSPEK.VAG"  type="data" source="C:\Users\virtu\Documents\ps1game\sounds\enlspeech.vag"/>
                 <file name="LGHTBEAM.VAG" type="data" source="C:\Users\virtu\Documents\ps1game\sounds\lightbeam.vag"/>
+                <!-- An Atomic Round going off (src/graveolver.c), RESIDENT: New Game
+                     Plus fires them in every room. 11025 Hz mono, 2.55 s. -->
+                <file name="ATOMIC.VAG"   type="data" source="C:\Users\virtu\Documents\ps1game\sounds\atomic.vag"/>
             </dir>
             <!-- Room textures live in a subdirectory too (same reason as SND):
                  adding them to the ROOT pushed its directory records past one
@@ -563,6 +566,11 @@
                      downscaled to textures/scat_rnds.png first. Ammo carries
                      across chapters, so it is RESERVED in every map. -->
                 <file name="SCATRNDS.TIM" type="data" source="C:\Users\virtu\Documents\ps1game\textures\scat_rnds.tim"/>
+                <!-- Atomic Rounds: menu icon, loaded at startup, never a pickup.
+                     64x64 4bpp at x656 y256, CLUT (944,480), a slot no TIM
+                     touches: New Game Plus carries them through every chapter.
+                     tools/make_atomic_icon.py. RESERVED in every map. -->
+                <file name="ATMCRNDS.TIM" type="data" source="C:\Users\virtu\Documents\ps1game\textures\atomic_rnds.tim"/>
                 <!-- Ninurta's Arm: pickup sprite AND menu icon, both loaded at
                      startup. 32x32 4bpp at x856 y320 (Voff 64, V 64..95 and U
                      96..127 of the x832 page - window-safe), CLUT (1008,502).

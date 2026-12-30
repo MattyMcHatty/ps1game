@@ -29,6 +29,7 @@
 #include "asag.h"
 #include "asag_fight.h"
 #include "living_statue.h"
+#include "save_menu.h"
 #include "adapa.h"
 #include "gula.h"
 #include "lms_creep.h"   /* Lamashtu's Creeps burn; the crib's do not */
@@ -775,7 +776,7 @@ void draw_helluminator(RenderContext *ctx) {
         gte_SetTransMatrix(&view);
     }
 
-    if (game_state == STATE_MENU) return;
+    if (game_state == STATE_MENU || save_menu_converting()) return;
 
     /* ---- The reticule ------------------------------------------------------
        >>> ONLY WHILE AIMING. <<< The ring is 42 pixels across and would sit over

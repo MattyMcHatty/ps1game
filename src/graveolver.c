@@ -41,6 +41,9 @@
 #include "weapon.h"
 #include "vines.h"      /* the one PROP the gun can destroy */
 #include "damage.h"
+#include "save_menu.h"
+#include "hadad.h"          /* the two only an Atomic Round can hurt */
+#include "living_statue.h"
 #include "menu.h"       /* the wheel's boxes show the inventory's ammo icons */
 
 extern volatile uint8_t pad_buff[2][34];
@@ -59,7 +62,9 @@ extern volatile size_t  pad_buff_len[2];
 #define GUN_RANGE        4000  /* max forward distance a shot reaches           */
 /* The aim field's SIZE is per ammo type now - ammo_info[].aim_hw/aim_hh in
    player.c (14 x 14 for Standard and Flame, the old GUN_AIM_RADIUS). */
-#define GUN_DAMAGE         1   /* one crucifaxe hit                           */
+/* ...and so is its DAMAGE: ammo_info[].damage_amount, 1 for everything but an
+   Atomic Round. */
+#define GUN_BLAST_WALL    90   /* an Atomic Round goes off this far off a wall */
 #define GUN_FLASH_FRAMES   4   /* white screen-flash duration                */
 #define GUN_HIT_BACKOFF   30   /* pull the hit sprite toward the camera a bit */
 #define GRAV_RELOAD_FRAMES 180 /* 3 s at 60 fps                               */
@@ -127,7 +132,7 @@ static const struct {
     [WHEEL_UP]    = { AMMO_STANDARD, MENU_SLOT_ROUNDS         },
     [WHEEL_LEFT]  = { AMMO_FLAME,    MENU_SLOT_FLAME_ROUNDS   },
     [WHEEL_RIGHT] = { AMMO_SCATTER,  MENU_SLOT_SCATTER_ROUNDS },
-    [WHEEL_DOWN]  = { -1,            -1                       },
+    [WHEEL_DOWN]  = { AMMO_ATOMIC,   MENU_SLOT_ATOMIC_ROUNDS  },
 };
 
 static int r2_frames   = -1;  /* frames R2 has been down; -1 = not armed       */
@@ -185,6 +190,7 @@ static int32_t    shot_fx, shot_fz;    /* isin/icos(cam_rot)                    
 static int32_t    shot_rx, shot_ry;    /* aim field half-extents, pixels         */
 static int        shot_spread;         /* 1 = hit everything in the field        */
 static DamageType shot_dmg;
+static int32_t    shot_amount;         /* base damage of the round               */
 static int        best_kind, best_idx;
 static int32_t    best_depth;
 
@@ -202,16 +208,16 @@ static void gun_hit(int kind, int idx) {
 
     if (kind == 0) {
         demon_dog_damage(&demon_dogs[idx],
-                   demon_dog_scale_damage(GUN_DAMAGE, dmg_type));
+                   demon_dog_scale_damage(shot_amount, dmg_type));
     } else if (kind == 1) {
         zombie_damage(&zombies[idx],
-                      zombie_scale_damage(GUN_DAMAGE, dmg_type));
+                      zombie_scale_damage(shot_amount, dmg_type));
     } else if (kind == 3) {
         tentacle_shoot(&tentacles[idx],
-                       tentacle_scale_damage(GUN_DAMAGE, dmg_type));
+                       tentacle_scale_damage(shot_amount, dmg_type));
     } else if (kind == 4) {
         spider_damage(&spiders[idx],
-                      spider_scale_damage(GUN_DAMAGE, dmg_type));
+                      spider_scale_damage(shot_amount, dmg_type));
     } else if (kind == 11) {
         /* A CRAWLER. Its weakness table's one entry is DMG_HOLY and no round
            this gun chambers carries that type, so every shot does the flat 1 —
@@ -221,24 +227,24 @@ static void gun_hit(int kind, int idx) {
            its retreat (see crawler_damage), which is what makes the gun the
            tool for keeping one off you rather than the tool for killing it. */
         crawler_damage(&crawlers[idx],
-                       crawler_scale_damage(GUN_DAMAGE, dmg_type));
+                       crawler_scale_damage(shot_amount, dmg_type));
     } else if (kind == 6) {
         /* 1 from a Standard Round, 2 from a Flame Round (its weakness table
            doubles DMG_FLAME) — so four shots to kill, or two. */
         rafflesia_shoot(&rafflesias[idx],
-                        rafflesia_scale_damage(GUN_DAMAGE, dmg_type));
+                        rafflesia_scale_damage(shot_amount, dmg_type));
     } else if (kind == 7) {
         /* No weaknesses: 1 from any round, so five shots to kill whatever is
            chambered (see mushroom.h). */
         mushroom_damage(&mushrooms[idx],
-                        mushroom_scale_damage(GUN_DAMAGE, dmg_type));
+                        mushroom_scale_damage(shot_amount, dmg_type));
     } else if (kind == 12) {
         /* No weaknesses: 1 from any round, so ten shots to kill whatever is
            chambered (see lumberer.h). Unlike the crawler, a round does NOT move
            it — this one has no retreat and nothing about being shot changes
            what it is doing, beyond waking a patrolling one. */
         lumberer_damage(&lumberers[idx],
-                        lumberer_scale_damage(GUN_DAMAGE, dmg_type));
+                        lumberer_scale_damage(shot_amount, dmg_type));
     } else if (kind == 13) {
         /* A CREEP. One hit point and no weakness table worth the name, so any
            round of any type kills it outright. creep_scale_damage is asked
@@ -246,12 +252,12 @@ static void gun_hit(int kind, int idx) {
            thing a weakness later reaches the gun without anyone coming back to
            this line — it would take more than one shot before it mattered. */
         creep_damage(&creeps[idx],
-                     creep_scale_damage(GUN_DAMAGE, dmg_type));
+                     creep_scale_damage(shot_amount, dmg_type));
     } else if (kind == 14) {
         /* A MAGGOT: 2 HP, Flame at 2x and the rest at 1x - so one Flame
            Round, or two of anything else. */
         maggot_damage(&maggots[idx],
-                      maggot_scale_damage(GUN_DAMAGE, dmg_type));
+                      maggot_scale_damage(shot_amount, dmg_type));
     } else if (kind == 8) {
         /* Not an enemy and not scaled by a weakness table: a curtain asks the
            DAMAGE TYPE directly. DMG_FLAME clears a destructible one outright,
@@ -261,44 +267,44 @@ static void gun_hit(int kind, int idx) {
         /* Boss: 1 from a Standard Round, 2 from a Flame Round (its weakness
            table doubles DMG_FLAME) — so 20 or 10 shots to kill. */
         rabisu_damage(&rabisus[idx],
-                      rabisu_scale_damage(GUN_DAMAGE, dmg_type));
+                      rabisu_scale_damage(shot_amount, dmg_type));
     } else if (kind == 18) {
         /* NESSIE: 1 from a Standard or Scattershot round, so eight shots, and
            NOTHING from a Flame Round - she is immune, and nessie_scale_damage
            returns 0 for it (nessie.h). Any round wakes her, a flame one
            included: being shot IS being found. */
         nessie_damage(&nessies[idx],
-                      nessie_scale_damage(GUN_DAMAGE, dmg_type));
+                      nessie_scale_damage(shot_amount, dmg_type));
     } else if (kind == 19) {
         /* AN AHRIMAN: a whole hit point of its three from a Standard or
            Scattershot round, HALF of one from a Flame Round - it takes them in
            half-points, and ahriman_scale_damage is the conversion (ahriman.h).
            Three rounds, or six Flame Rounds. */
         ahriman_damage(&ahrimans[idx],
-                       ahriman_scale_damage(GUN_DAMAGE, dmg_type));
+                       ahriman_scale_damage(shot_amount, dmg_type));
     } else if (kind == 20) {
         /* A GOLEM: a whole hit point of its ten from a Standard or Scattershot
            round, HALF of one from a Flame Round - half-points, the Ahriman's
            model (golem.h). Any round wakes it. */
-        golem_damage(&golems[idx], golem_scale_damage(GUN_DAMAGE, dmg_type));
+        golem_damage(&golems[idx], golem_scale_damage(shot_amount, dmg_type));
     } else if (kind == 21) {
         /* A COLUMN's orb (src/column.h): 1 from any round, so two to kill.
            The first one enrages it. */
-        column_damage(&columns[idx], column_scale_damage(GUN_DAMAGE, dmg_type));
+        column_damage(&columns[idx], column_scale_damage(shot_amount, dmg_type));
     } else if (kind == 17) {
         /* A LAMASHTU CREEP: the Creep's one hit point, so any round. */
         lms_creep_damage(&lms_creeps[idx],
-                         lms_creep_scale_damage(GUN_DAMAGE, dmg_type));
+                         lms_creep_scale_damage(shot_amount, dmg_type));
     } else if (kind == 22) {
         /* The Anzu: 1 from any round, whichever part it struck. */
-        anzu_damage(GUN_DAMAGE);
+        anzu_damage(shot_amount);
     } else if (kind == 16) {
         /* Lamashtu's spot: 1 from any round, no weakness table - every weapon
            is 1x against her (src/lamashtu.h), so ten rounds. */
-        lamashtu_damage(GUN_DAMAGE);
+        lamashtu_damage(shot_amount);
     } else if (kind == 15) {
         /* Gula: 1 from any round - her table only names DMG_HOLY. */
-        gula_damage(gula_scale_damage(GUN_DAMAGE, dmg_type));
+        gula_damage(gula_scale_damage(shot_amount, dmg_type));
     } else if (kind == 9) {
         /* ASAG'S HEAD. >>> NO WEAKNESS TABLE AND NO damage_scale() CALL. <<<
            "Every weapon deals 1x damage to Asag" was the brief, in as many
@@ -308,7 +314,7 @@ static void gun_hit(int kind, int idx) {
            up to a few seconds an attack — which is what makes the boils, and
            the faint they buy, the way through the fight rather than a
            decoration on it. */
-        asag_damage(GUN_DAMAGE);
+        asag_damage(shot_amount);
     } else if (kind == 10) {
         /* A BOIL. 3 HP, so three rounds of anything this gun chambers — the
            boils DO have a weakness table now, but its one entry is DMG_HOLY
@@ -316,9 +322,19 @@ static void gun_hit(int kind, int idx) {
            every other enemy above is asked, so a second entry added to that
            table reaches the gun without anyone having to come back here. */
         asag_boil_damage(idx,
-                         asag_boil_scale_damage(GUN_DAMAGE, dmg_type));
+                         asag_boil_scale_damage(shot_amount, dmg_type));
+    } else if (kind == 23) {
+        /* HADAD, for an Atomic Round only (graveolver_fire). Nothing outside
+           his fight, by hadad_damage's own rule. */
+        hadad_damage(&hadads[idx], hadad_scale_damage(shot_amount, dmg_type));
+    } else if (kind == 24) {
+        /* A LIVING STATUE, likewise: the lantern's door, so it lands on one that
+           is still stalking and wakes it - but not on one that has never moved,
+           which is only masonry. */
+        living_statue_burn(&living_statues[idx],
+                           living_statue_scale_damage(shot_amount, dmg_type));
     } else {
-        vampire_health   -= vampire_scale_damage(GUN_DAMAGE, dmg_type);
+        vampire_health   -= vampire_scale_damage(shot_amount, dmg_type);
         vampire_hit_timer = VAMPIRE_BAR_TIMER_MAX;
         if (vampire_health <= 0)
             spawn_blood_burst(vampire_x, vampire_y, vampire_z);
@@ -382,6 +398,30 @@ static void consider(int kind, int idx, int32_t ex, int32_t cy, int32_t ez,
     best_depth = depth; best_kind = kind; best_idx = idx;
 }
 
+/* WHERE AN ATOMIC ROUND GOES OFF when nothing was under the crosshair: on the
+   wall, the prop or the floor the line runs into, or at the end of its reach.
+   The floor is the plane the player stands on - a round fired down over a ledge
+   goes off level with their feet. */
+static void blast_scenery(void) {
+    int32_t near = 0, far = GUN_RANGE, px, py, pz;
+    int32_t down = aim_y - SCREEN_YRES / 2;
+    if (down > 0) {
+        int32_t floor = ((GROUND_FLOOR_Y + 30) * WEAPON_PROJ_H) / down;
+        if (floor < far) far = floor;
+    }
+    if (!weapon_aim_clear(shot_fx, shot_fz, far)) {
+        while (far - near > 32) {
+            int32_t mid = (near + far) / 2;
+            if (weapon_aim_clear(shot_fx, shot_fz, mid)) near = mid;
+            else                                         far  = mid;
+        }
+        far = near - GUN_BLAST_WALL;
+        if (far < 60) far = 60;
+    }
+    weapon_aim_ray_point(shot_fx, shot_fz, far, &px, &py, &pz);
+    atomic_blast_spawn(px, py, pz);
+}
+
 /* Fire one round: flash + hitscan under the reticule - the nearest enemy, or
    for a Scattershot every enemy in its field (see consider). The caller has
    already confirmed a round is chambered and spends it. */
@@ -396,7 +436,7 @@ static void graveolver_fire(void) {
     flash_r = ai->flash_r;
     flash_g = ai->flash_g;
     flash_b = ai->flash_b;
-    sound_play(SFX_GR_SHOT);
+    sound_play(graveolver_ammo == AMMO_ATOMIC ? SFX_ATOMIC : SFX_GR_SHOT);
 
     shot_fx     = isin(cam_rot);
     shot_fz     = icos(cam_rot);
@@ -408,6 +448,7 @@ static void graveolver_fire(void) {
        are not stronger in general — only against what burns. A Scattershot
        deals that same one point to EACH thing it hits. */
     shot_dmg    = ai->damage;
+    shot_amount = ai->damage_amount;
     best_kind   = -1;
     best_idx    = -1;
     best_depth  = 0x7fffffff;
@@ -604,6 +645,26 @@ static void graveolver_fire(void) {
         consider(10, i, bx, by, bz, bw, bh, asag_boil_reach(GUN_RANGE), CLR_BOIL);
     }
 
+    /* HADAD AND THE LIVING STATUES, FOR AN ATOMIC ROUND ONLY (the user's rule).
+       Every other round goes through them as it always has. Not Adapa: he is the
+       Helluminator's alone, whatever is in the cylinder. */
+    if (shot_dmg == DMG_ATOMIC) {
+        int32_t cyc, hh, hw;
+        for (i = 0; i < hadad_count; i++) {
+            Hadad *h = &hadads[i];
+            if (!h->active || h->area != current_area ||
+                (h->state != HAD_WALK && h->state != HAD_ROOTED)) continue;
+            hadad_body(h, &cyc, &hh, &hw);
+            consider(23, i, h->x, cyc, h->z, hw, hh, GUN_RANGE, CLR_LINE);
+        }
+        for (i = 0; i < living_statue_count; i++) {
+            LivingStatue *s = &living_statues[i];
+            if (!s->active || s->state == LST_DEAD || s->area != current_area) continue;
+            living_statue_body(s, &cyc, &hh, &hw);
+            consider(24, i, s->x, cyc, s->z, hw, hh, GUN_RANGE, CLR_LINE);
+        }
+    }
+
     if (vampire_health > 0)
         consider(2, 0, vampire_x, vampire_y + VAMPIRE_Y, vampire_z,
                  VAMPIRE_HALF_W, VAMPIRE_HALF_H, GUN_RANGE, CLR_LINE);
@@ -626,9 +687,12 @@ static void graveolver_fire(void) {
 
     /* A Scattershot has already landed every pellet it is going to. Otherwise:
        nothing hittable in the field (or a wall/prop was the nearest thing under
-       it) — no damage, no impact sprite; ghit only marks enemy hits. */
-    if (shot_spread || best_kind < 0)
+       it) — no damage, no impact sprite; ghit only marks enemy hits. An Atomic
+       Round goes off on the scenery all the same. */
+    if (shot_spread || best_kind < 0) {
+        if (shot_dmg == DMG_ATOMIC) blast_scenery();
         return;
+    }
 
     gun_hit(best_kind, best_idx);
 
@@ -639,7 +703,8 @@ static void graveolver_fire(void) {
         if (d < 1) d = 1;
         int32_t hx, hy, hz;
         weapon_aim_ray_point(shot_fx, shot_fz, d, &hx, &hy, &hz);
-        bullet_hit_spawn(hx, hy, hz);
+        if (shot_dmg == DMG_ATOMIC) atomic_blast_spawn(hx, hy, hz);
+        else                        bullet_hit_spawn(hx, hy, hz);
     }
 }
 
@@ -891,7 +956,7 @@ void draw_graveolver(RenderContext *ctx) {
     weapon_render_model(ctx, graveolver_smd, &weapon_vs, GRAV_BRIGHTNESS);
 
     /* Overlays are hidden behind the inventory menu, so skip them there. */
-    if (game_state == STATE_MENU) return;
+    if (game_state == STATE_MENU || save_menu_converting()) return;
 
     /* Aiming reticule: a cross with a centre gap at the crosshair, in the
        chambered type's colour (ammo_info[].reticle_*). Hidden while the ammo
@@ -901,7 +966,8 @@ void draw_graveolver(RenderContext *ctx) {
        A type with a WIDE field (the Scattershot) also gets four corner brackets
        at the field's own edges, so what the player sees is exactly the box a
        target has to touch (weapon_aim_in_box). The 14 px types are the old
-       cross alone - their arms already reach the field's edge. */
+       cross alone - their arms already reach the field's edge. A NARROWER field
+       (the Atomic Round's 7) is the same cross at half the size. */
     if (wheel_show) {
         draw_ammo_wheel(ctx);
         wheel_show = 0;
@@ -909,10 +975,13 @@ void draw_graveolver(RenderContext *ctx) {
         const AmmoInfo *ai = &ammo_info[graveolver_ammo];
         uint8_t r = ai->reticle_r, g = ai->reticle_g, b = ai->reticle_b;
         int cx = aim_x, cy = aim_y;
-        screen_tile(ctx, cx - 14, cy - 1, 8, 2, r, g, b, OT_GUN_RETICULE);
-        screen_tile(ctx, cx +  6, cy - 1, 8, 2, r, g, b, OT_GUN_RETICULE);
-        screen_tile(ctx, cx - 1, cy - 14, 2, 8, r, g, b, OT_GUN_RETICULE);
-        screen_tile(ctx, cx - 1, cy +  6, 2, 8, r, g, b, OT_GUN_RETICULE);
+        int half = ai->aim_hw < 14;
+        int out = half ? 7 : 14, gap = half ? 3 : 6, len = half ? 4 : 8;
+        int thick = half ? 1 : 2, mid = half ? 0 : 1;
+        screen_tile(ctx, cx - out, cy - mid, len, thick, r, g, b, OT_GUN_RETICULE);
+        screen_tile(ctx, cx + gap, cy - mid, len, thick, r, g, b, OT_GUN_RETICULE);
+        screen_tile(ctx, cx - mid, cy - out, thick, len, r, g, b, OT_GUN_RETICULE);
+        screen_tile(ctx, cx - mid, cy + gap, thick, len, r, g, b, OT_GUN_RETICULE);
         if (ai->aim_hw > 14 || ai->aim_hh > 14) {
             int x0 = cx - ai->aim_hw, x1 = cx + ai->aim_hw;   /* outer edges */
             int y0 = cy - ai->aim_hh, y1 = cy + ai->aim_hh;

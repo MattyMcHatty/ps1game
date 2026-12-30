@@ -3,10 +3,11 @@
 
 #include <stdint.h>
 #include "render.h"
+#include "player.h"   /* enemy_hp */
 #include "damage.h"
 
 #define MAX_ZOMBIES           8
-#define ZMB_MAX_HEALTH        5
+#define ZMB_MAX_HEALTH        enemy_hp(5)
 #define ZMB_SPEED             8    /* 5 + ~half (1.5x) */
 #define ZMB_WAKE_RADIUS     900    /* Manhattan; reaches the player at the
                                       adjacent fat door, but no further */

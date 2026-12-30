@@ -6,6 +6,7 @@
                              a caller that loops over the boils needs the count,
                              and every one of them already needs this header. */
 #include "render.h"
+#include "player.h"   /* enemy_hp */
 #include "damage.h"   /* DamageType, for asag_boil_scale_damage() */
 
 /* =========================================================================
@@ -173,7 +174,7 @@ void asag_fight_update(void);
    asag_damage() is the one entry point. It ignores everything while not
    exposed, while not fighting, and once dying — so a call site does not have to
    re-check any of that. */
-#define ASAG_MAX_HEALTH  20
+#define ASAG_MAX_HEALTH  enemy_hp(20)
 
 int     asag_exposed(void);
 int32_t asag_health(void);

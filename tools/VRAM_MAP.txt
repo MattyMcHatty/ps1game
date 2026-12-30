@@ -208,6 +208,7 @@ TEXTURE PIXEL SLOTS  (Voff = y %% 256; Voff>=128 is window-sensitive)
   inr_dbl_dr.tim       4       576   256   128   128     0   0,496
   sml_med.tim          4       640   256    32    32     0   0,482
   ylw_ky_stn.tim       4       648   256    32    32     0   256,489
+  atomic_rnds.tim      4       656   256    64    64     0   944,480
   Rabisu tex.tim       8       704   256   128   128     0   672,488
   incinerator.tim      8       704   256   128   128     0   304,511
   ladder.tim           4       704   256   128   128     0   304,511
@@ -251,6 +252,7 @@ CLUT SLOTS  (8bpp = 256 words wide, 4bpp = 16)
   y=32   x[672,688)  credits_atomic.tim
   y=480  x[80,96)  adapa_a.tim
   y=480  x[96,112)  adapa_b.tim
+  y=480  x[944,960)  atomic_rnds.tim
   y=480  x[272,288)  bed.tim
   y=480  x[64,80)  maggot.tim
   y=480  x[32,48)  chnlnk_dl.tim

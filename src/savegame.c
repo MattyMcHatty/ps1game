@@ -29,6 +29,11 @@
 #define DIR_STATE_USED   0x51   /* in use, first (and, for us, only) block */
 #define DIR_STATE_FREE   0xA0   /* available */
 
+/* Where a title frame says its save is a New Game Plus, and what it says there.
+   One of the bytes the format reserves (68..79), so an older save has 0. */
+#define TITLE_NGP_AT     68
+#define TITLE_NGP_MARK   '+'
+
 /* All our files share this product-code prefix so listing/overwrite only ever
    touches OUR saves, never another game's on the same card. */
 #define SAVE_PREFIX      "BESLES-00000GRV"
@@ -51,6 +56,8 @@ _Static_assert(sizeof(WorldDelta) <= SAVE_DELTA_MAX_BYTES,
    bytes today. */
 _Static_assert(sizeof(SaveData) <= MC_FRAME_SIZE,
                "SaveData outgrew one memory-card frame");
+_Static_assert(SAVE_AMMO_TYPES == AMMO_ATOMIC && MAX_AMMO_TYPES == AMMO_ATOMIC + 1,
+               "an AmmoType has no place in SaveData");
 _Static_assert(OD_TANK_COUNT <= sizeof(((SaveData *)0)->disp_oil),
                "a new oil tank needs a byte in SaveData.disp_oil");
 
@@ -77,14 +84,16 @@ void savegame_capture(SaveData *sd) {
     sd->health  = player_health;
     {
         int a;
-        for (a = 0; a < MAX_AMMO_TYPES; a++) sd->ammo[a] = player_ammo[a];
+        for (a = 0; a < SAVE_AMMO_TYPES; a++) sd->ammo[a] = player_ammo[a];
     }
     sd->loaded      = graveolver_loaded;
     sd->loaded_type = (int32_t)graveolver_ammo;
     sd->weapons = player_weapons;
     sd->keys    = player_keys;
     sd->items   = player_items;
-    sd->hatch_keys = player_hatch_keys;
+    sd->hatch_keys  = (int16_t)player_hatch_keys;
+    sd->ammo_atomic = (int16_t)(player_ammo[AMMO_ATOMIC] > 32767 ? 32767
+                                                       : player_ammo[AMMO_ATOMIC]);
     sd->blood_pearls = (int16_t)player_blood_pearls;
     sd->medpacks     = (int16_t)player_medpacks;
     sd->oil        = player_oil;
@@ -114,9 +123,10 @@ static int dir_is_ours(const uint8_t *dir) {
 
 /* Decode a save block's title frame into an ASCII string (Shift-JIS, but our
    titles are plain ASCII, a Shift-JIS subset). Falls back to "SAVE" on error. */
-static void read_title(int port, int block, char *out /*33*/) {
+static void read_title(int port, int block, char *out /*33*/, int *ngp) {
     uint8_t frame[128];
     strcpy(out, "SAVE");
+    *ngp = 0;
     if (memcard_read_frame(port, block * MC_FRAMES_PER_BLOCK + TITLE_FRAME, frame) != MC_OK)
         return;
     if (frame[0] != 'S' || frame[1] != 'C') return;
@@ -127,6 +137,9 @@ static void read_title(int port, int block, char *out /*33*/) {
         out[i] = (c >= 0x20 && c < 0x7F) ? (char)c : ' ';
     }
     out[i] = '\0';
+    /* The text as well, for a credits save from before the mark. */
+    *ngp = frame[TITLE_NGP_AT] == TITLE_NGP_MARK ||
+           strcmp(out, SAVE_TITLE_NEW_GAME_PLUS) == 0;
 }
 
 int savegame_list(int port, SaveSlotInfo *out, int max) {
@@ -142,7 +155,7 @@ int savegame_list(int port, SaveSlotInfo *out, int max) {
         if (!dir_is_ours(dir)) continue;
         out[count].used  = 1;
         out[count].block = b;
-        read_title(port, b, out[count].title);
+        read_title(port, b, out[count].title, &out[count].ngp);
         count++;
     }
     memcard_end();
@@ -242,6 +255,10 @@ void savegame_stage_load(const SaveData *sd) {
     load_pending = 1;
 }
 
+int savegame_pending_hard(void) {
+    return load_pending ? staged_load.flags2 & (1 << (FLAG_HARD_MODE - 32)) : 0;
+}
+
 void savegame_apply_pending(void) {
     if (!load_pending) return;
     load_pending = 0;
@@ -255,7 +272,8 @@ void savegame_apply_pending(void) {
     player_health     = sd->health;
     {
         int a;
-        for (a = 0; a < MAX_AMMO_TYPES; a++) player_ammo[a] = sd->ammo[a];
+        for (a = 0; a < SAVE_AMMO_TYPES; a++) player_ammo[a] = sd->ammo[a];
+        player_ammo[AMMO_ATOMIC] = sd->ammo_atomic < 0 ? 0 : sd->ammo_atomic;
     }
     graveolver_loaded = sd->loaded;
     /* Clamp the chambered type: a corrupt or out-of-range value would index
@@ -409,6 +427,8 @@ int savegame_write(int port, int block, const SaveData *sd, const char *title) {
         if (n > 32) n = 32;
         if (title) memcpy(frame + 4, title, n);   /* ASCII == Shift-JIS subset */
     }
+    if (sd->flags2 & (1 << (FLAG_NEW_GAME_PLUS - 32)))
+        frame[TITLE_NGP_AT] = TITLE_NGP_MARK;
     memcpy(frame + 96, save_icon_clut, sizeof(save_icon_clut));   /* clut at offset 96 */
     if (memcard_write_frame(port, block * MC_FRAMES_PER_BLOCK + TITLE_FRAME, frame) != MC_OK) {
         memcard_end(); return MC_BAD_DATA;

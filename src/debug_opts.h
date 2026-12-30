@@ -259,6 +259,10 @@ typedef enum {
     /* MEDPACKS_MAX small medipacs in the inventory. Listed under the weapons
        through title.c's order table. */
     DBG_MAX_MEDPACKS,
+    /* A NEW GAME PLUS ON HARD, from the jump on: every enemy at twice its health
+       and Atomic Rounds to be made at any save point. NEW GAME takes no notice of
+       it - that is always easy. Listed last under PLAYER in title.c's table. */
+    DBG_HARD_MODE,
     DEBUG_OPT_COUNT
 } DebugOpt;
 
@@ -271,6 +275,10 @@ extern const char *const debug_opt_names[DEBUG_OPT_COUNT];
 
 #define DEBUG_GRAVEOLVER_ROUNDS 999   /* reserve granted by DBG_HAS_GRAVEOLVER */
 
+/* What reset_game() is to start game_flags2 at: the two New Game Plus bits while a
+   jump with DBG_HARD_MODE is on its way, else 0. Earlier than the grants, because
+   the enemies are spawned in between. */
+int  debug_opts_start_flags2(void);
 void debug_opts_arm_grants(void);    /* debug menu: a jump is starting */
 void debug_opts_apply_grants(void);  /* main.c: room is up — consume the latch */
 

@@ -3,6 +3,7 @@
 
 #include <stdint.h>
 #include "render.h"
+#include "player.h"   /* enemy_hp */
 #include "damage.h"
 #include "title.h"   /* GameState — each spider is tagged with its area */
 
@@ -43,7 +44,7 @@
  * ----------------------------------------------------------------------- */
 
 #define MAX_SPIDERS           6
-#define SPD_MAX_HEALTH        6    /* six crucifaxe swings or six rounds       */
+#define SPD_MAX_HEALTH        enemy_hp(6) /* six crucifaxe swings or six rounds       */
 #define SPD_SPEED             8    /* same ground speed as a zombie            */
 #define SPD_WAKE_RADIUS     600    /* true radial XZ distance to the player    */
 #define SPD_CATCH_DIST      180

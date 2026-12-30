@@ -723,7 +723,11 @@ typedef enum {
     SFX_SNARE      = 77,  /* BANKED (anzu sky). snare, 1.03 s, voice 13        */
     SFX_ENL_SPEECH = 78,  /* BANKED (anzu sky). enlightened speech, 4.01 s, voice 20 */
     SFX_LIGHT_BEAM = 79,  /* BANKED (anzu sky). light beam, 3.66 s, voice 15   */
-    SFX_COUNT      = 80,
+    /* AN ATOMIC ROUND GOING OFF (src/graveolver.c). RESIDENT: New Game Plus fires
+       them in every room. 16,128 SPU bytes. Voice 12, SFX_BACK's, which only a menu
+       plays: its own pool slot is the footsteps', and one step would cut it. */
+    SFX_ATOMIC     = 80,  /* RESIDENT. atomic, 2.55 s, voice 12                */
+    SFX_COUNT      = 81,
 } SfxID;
 
 /* Which set of effects the shared SPU region currently holds.

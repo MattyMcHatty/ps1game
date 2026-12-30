@@ -112,6 +112,7 @@ static const char *sfx_files[SFX_COUNT] = {
     "\\SND\\SNARE.VAG;1",
     "\\SND\\ENLSPEK.VAG;1",
     "\\SND\\LGHTBEAM.VAG;1",
+    "\\SND\\ATOMIC.VAG;1",
 };
 
 /* Which bank(s) each effect belongs to — a MASK of SoundBank bits, so an effect
@@ -470,6 +471,8 @@ static const uint16_t sfx_bank[SFX_COUNT] = {   /* eleven banks: 16 bits */
     [SFX_SNARE]      = SND_BANK_ANZU_SKY,
     [SFX_ENL_SPEECH] = SND_BANK_ANZU_SKY,
     [SFX_LIGHT_BEAM] = SND_BANK_ANZU_SKY,
+    /* An Atomic Round: the gun goes everywhere, so RESIDENT (see sound.h). */
+    [SFX_ATOMIC]     = SND_RESIDENT,
 };
 
 /* Which SPU voice a sound plays on. Short one-shot effects share a small pool
@@ -886,6 +889,7 @@ static int sfx_channel(SfxID id) {
     if (id == SFX_SNARE)       return 13;   /* SFX_ROAR's      (ANZU) one-shot */
     if (id == SFX_ENL_SPEECH)  return 20;   /* SFX_DMNSPEAK's  (ANZU) one-shot */
     if (id == SFX_LIGHT_BEAM)  return 15;   /* SFX_LASER's     (ANZU) one-shot */
+    if (id == SFX_ATOMIC)      return 12;   /* SFX_BACK's: menus only          */
     if (id == SFX_CURSOR)      return 10;
     if (id == SFX_SELECT)      return 11;
     if (id == SFX_BACK)        return 12;

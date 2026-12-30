@@ -3,6 +3,7 @@
 
 #include <stdint.h>
 #include "render.h"
+#include "player.h"   /* enemy_hp */
 #include "damage.h"
 #include "title.h"         /* GameState - each Column is tagged with its area */
 
@@ -95,7 +96,7 @@
                                       seeded, all in the Lava Maze (3 alive) */
 #define MAX_ALIVE_COLUMNS      8   /* ...of which alive (one save bit each)  */
 
-#define COL_MAX_HEALTH         2
+#define COL_MAX_HEALTH         enemy_hp(2)
 
 /* ---- Size, 100 units to the metre. */
 #define COL_SQ               100   /* one square: 1 m                        */

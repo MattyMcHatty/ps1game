@@ -1,0 +1,63 @@
+NEW GAME PLUS - CHECKLIST
+=========================
+30 Dec 2026. Ticked off as each part is built AND checked.
+
+THE SAVE
+  [x] The credits' save carries the weapons the player finished with
+        Grave-olver   6 standard rounds in the cylinder, none in reserve
+        Helluminator  full tank
+        Sharur
+  [x] Nothing else carries: no ammo, medipacs or items
+  [x] A carried weapon is not in its usual place
+  [x] A weapon that was never found still is
+  [x] Every save of a New Game Plus is in rainbow, in both lists
+  [x] Saves from before this still load
+
+DIFFICULTY
+  [x] Loading a NEW New Game Plus save asks SELECT YOUR DIFFICULTY; a save made
+      later in it does not ask again
+  [x] Easy: enemy health as in a normal game
+  [x] Hard: every enemy and boss has double health, and so do their bars
+  [x] The choice is kept in every save made from it
+
+ATOMIC ROUNDS
+  [x] CREATE ATOMIC ROUNDS, yellow, under the two cards, New Game Plus only
+  [x] CONVERT HOW MANY?, the two icons and counts, up and down, 6 for 1
+  [x] ARE YOU SURE? YES / NO, and X backs out of every step
+  [x] The icon, in every room of every chapter
+  [x] In the ammo wheel's free box
+  [x] A reticule and an aim field half the Standard Rounds' size
+  [x] The 'atomic' sound, in every room
+  [x] The yellow/green explosion where it lands
+  [x] 50 HP to whatever it hits. Hadad and the Living Statues too (they ignore
+      every other round); NOT Adapa, who is the Helluminator's alone
+  [x] Saved and loaded; the Incinerator takes them and gives them back
+
+SETTING EVERYTHING RIGHT
+  [x] New Game is always a normal game on Easy
+  [x] New Game Plus, quit, then New Game or a normal save: nothing left over
+  [x] The other way round too
+
+DEBUG
+  [x] HARD MODE under PLAYER: Hard, and Atomic Rounds at any save point
+
+CHECKS
+  [x] Heap, SPU budget, VRAM maps, disc root
+  [x] Seen running in the emulator, no exceptions
+
+HOW IT WAS CHECKED (headless PCSX-Redux, isolated memory cards)
+  Played through the real menus: debug Hard -> make rounds -> save -> load; the
+  credits' save -> Hard and Easy; every weapon carried, and only the Grave-olver;
+  a normal save and New Game straight after; an NG+ save from before this.
+  Double health was read in play off the zombie, tentacle, delivery dog, Hadad
+  and Living Statue. Every other enemy and boss goes through the same enemy_hp()
+  but was not fought. The Incinerator, the sound and the icon outside the menu,
+  the wheel and the save window were checked in the code, not played.
+  Anzu clips: Bird Cage 16/12/15/22, Caged Pillars 14/19/19, Sky 20/27/27.
+  Explosion in the Kitchen: a frame every vblank.
+
+RULES WORTH KNOWING
+  - An enemy's *_MAX_HEALTH is enemy_hp(N) and is not a constant: a new enemy's
+    must be too, and its reset must SET health from it, never copy a default.
+  - The difficulty question is asked while an NG+ save's save count is 0.
+  - A miss explodes on the wall, prop or floor it meets.

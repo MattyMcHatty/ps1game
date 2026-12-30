@@ -329,7 +329,9 @@ typedef struct {
     int32_t  area;                  /* GameState of the room being saved in */
     int32_t  cam_x, cam_y, cam_z, cam_rot;
     int32_t  health;
-    int32_t  ammo[MAX_AMMO_TYPES];  /* reserve ammo, per AmmoType */
+#define SAVE_AMMO_TYPES 3
+    int32_t  ammo[SAVE_AMMO_TYPES]; /* reserve ammo: Standard, Flame, Scattershot.
+                                       The Atomic Rounds are in ammo_atomic. */
     /* 16 bits each, not 32: SaveData fills its 128-byte frame exactly, and the
        third AmmoType's slot in ammo[] above had to come from somewhere. Both
        are tiny (0..GRAVEOLVER_CAPACITY, 0..MAX_AMMO_TYPES-1), and the pair
@@ -339,7 +341,11 @@ typedef struct {
     int32_t  weapons;               /* owned-weapon bitmask */
     int32_t  keys;                  /* held-key bitmask */
     int32_t  items;                 /* held non-key item bitmask (player_items) */
-    int32_t  hatch_keys;            /* hatch keys carried, 0..HATCH_KEYS_MAX */
+    int16_t  hatch_keys;            /* hatch keys carried, 0..HATCH_KEYS_MAX */
+    int16_t  ammo_atomic;           /* Atomic Rounds in reserve. The high half of
+                                       what was an int32 hatch_keys (0..2), so a
+                                       v40 save from before it reads as none and
+                                       no version bump was needed. */
     int16_t  blood_pearls;          /* Blood Pearls carried, 0..BLOOD_PEARLS_MAX */
     int16_t  medpacks;              /* small medipacs carried, 0..MEDPACKS_MAX.
                                        Taken from the high half of what was an
@@ -407,14 +413,20 @@ typedef struct {
 } SaveData;                          /* well under 128 bytes */
 
 /* The title of the save the end credits write. The menus that list saves draw it
-   in rainbow (rainbow_text_draw), and know it by this text. */
+   in rainbow (rainbow_text_draw), and every save made from it: SaveSlotInfo.ngp. */
 #define SAVE_TITLE_NEW_GAME_PLUS "NEW GAME PLUS"
 
 typedef struct {
     int  used;                      /* 1 if this entry holds one of our saves */
     int  block;                     /* card block 1..15 */
     char title[33];                 /* human title shown in the menu */
+    int  ngp;                       /* 1 = a New Game Plus, or a continuation */
 } SaveSlotInfo;
+
+/* FLAG_HARD_MODE as the staged load will have it, as a game_flags2 mask; 0 when no
+   load is staged. For reset_game(), which runs before the save is applied but has
+   to set every enemy's health down at the right difficulty. */
+int savegame_pending_hard(void);
 
 /* Snapshot the live game state into sd. */
 void savegame_capture(SaveData *sd);

@@ -72,7 +72,7 @@
 
    20 HP is therefore three and a third cylinders of standard rounds, ten flame
    rounds, or any mix eked out with deflects. */
-#define RBS_MAX_HEALTH        20
+#define RBS_MAX_HEALTH        enemy_hp(20)
 #define RBS_BAR_TIMER_MAX    120   /* frames the health bar stays up after a hit */
 
 /* --- Mesh-derived geometry ---------------------------------------------

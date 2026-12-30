@@ -3,6 +3,7 @@
 
 #include <stdint.h>
 #include "render.h"
+#include "player.h"   /* enemy_hp */
 #include "damage.h"
 #include "title.h"         /* GameState - each Ahriman is tagged with its area */
 #include "crucifaxe.h"     /* SWING_RANGE - the axe test is measured from it   */
@@ -110,7 +111,7 @@
                                        Destinys Cabin */
 
 /* ---- Health, in half-points - see above. */
-#define AHR_MAX_HEALTH         3
+#define AHR_MAX_HEALTH         enemy_hp(3)
 #define AHR_HP_SCALE           2
 
 /* ---- Heights. The body centre is anchor + offset (negative is up). */

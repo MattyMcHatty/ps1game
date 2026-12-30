@@ -79,19 +79,29 @@ static uint8_t wheel(int h) {
     return h <= 32 ? 128 : h >= 64 ? 24 : 128 - (h - 32) * 104 / 32;
 }
 
-void rainbow_text_draw(RenderContext *ctx, int x, int y, const char *s, int ot_idx) {
+/* FntSort writes the letter's SPRT_8 first and sets it to ignore its colour, so
+   turn that off and give it one (128 = the font's own white). */
+static void letter(RenderContext *ctx, int x, int y, char c,
+                   uint8_t r, uint8_t g, uint8_t b, int ot_idx) {
     uint32_t *ot = ctx->buffers[ctx->active_buffer].ot;
+    char      one[2] = { c, 0 };
+    SPRT_8   *p = (SPRT_8 *)ctx->next_packet;
+    if (c == ' ') return;
+    ctx->next_packet = FntSort(&ot[ot_idx], ctx->next_packet, x, y, one);
+    setShadeTex(p, 0);
+    setRGB0(p, r, g, b);
+}
+
+void rainbow_text_draw(RenderContext *ctx, int x, int y, const char *s, int ot_idx) {
     int now = VSync(-1), i;
-    char one[2] = { 0, 0 };
     for (i = 0; s[i]; i++) {
         int h = i * 14 + 191 - now % 192;
-        if (s[i] == ' ') continue;
-        /* FntSort writes the letter's SPRT_8 first and sets it to ignore its
-           colour, so turn that off and give it one (128 = the font's own white). */
-        SPRT_8 *p = (SPRT_8 *)ctx->next_packet;
-        one[0] = s[i];
-        ctx->next_packet = FntSort(&ot[ot_idx], ctx->next_packet, x + i * 8, y, one);
-        setShadeTex(p, 0);
-        setRGB0(p, wheel(h), wheel(h + 128), wheel(h + 64));
+        letter(ctx, x + i * 8, y, s[i], wheel(h), wheel(h + 128), wheel(h + 64), ot_idx);
     }
+}
+
+void colour_text_draw(RenderContext *ctx, int x, int y, const char *s,
+                      uint8_t r, uint8_t g, uint8_t b, int ot_idx) {
+    int i;
+    for (i = 0; s[i]; i++) letter(ctx, x + i * 8, y, s[i], r, g, b, ot_idx);
 }

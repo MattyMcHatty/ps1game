@@ -3,6 +3,7 @@
 
 #include <stdint.h>
 #include "render.h"
+#include "player.h"   /* enemy_hp */
 #include "cage_mesh.h"
 #include "anzu_fx.h"        /* AnzuBody */
 
@@ -87,7 +88,7 @@
 #define ANR_PARTS           3
 #define ANR_PART_RADII  { 85, 100, 70 }
 
-#define ANR_MAX_HEALTH     20
+#define ANR_MAX_HEALTH     enemy_hp(20)
 
 void anzu_enraged_load_model(void);         /* STATE_LOADING, after textures  */
 void anzu_enraged_free_model(void);         /* every other transition; title  */

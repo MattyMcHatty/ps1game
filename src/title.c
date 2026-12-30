@@ -64,13 +64,15 @@ static int debug_fnt         = -1;   /* left column, top-left  */
    Load Game walks card slot -> save file, reads the chosen SaveData, stages it
    (savegame_stage_load) and routes into the saved area exactly like the level
    select does; main.c applies the staged state once the area is initialised. */
-enum { TM_CLOSED, TM_MAIN, TM_CARD, TM_FILE };
+enum { TM_CLOSED, TM_MAIN, TM_CARD, TM_FILE, TM_DIFF };
 static int tmenu        = TM_CLOSED;
 static int tmenu_cursor = 0;
 static int tmenu_port   = 0;                 /* chosen card slot (0/1) */
 static const char *tmenu_msg = 0;            /* inline error line, if any */
 static SaveSlotInfo tmenu_slots[SAVE_MAX_SLOTS];
 static int tmenu_slot_count = 0;
+static SaveData tmenu_save;                  /* read, and waiting on TM_DIFF */
+static int tmenu_file = 0;                   /* the TM_FILE row it came from */
 static int load_list_fnt    = -1;            /* wider stream for save titles */
 
 /* The menu sits in the band under the logo (which ends at y=164), with nothing
@@ -520,6 +522,7 @@ static const DebugOpt debug_opt_order[] = {
     DBG_HAS_DESTINY_TABLET,
     DBG_MAX_MEDPACKS,
     DBG_INFINITE_LIFE,  DBG_INFINITE_STAMINA,
+    DBG_HARD_MODE,
     /* CH1 - MANSION: the house's items and the Attic Exit's door */
     DBG_HAS_WAX_AND_POT, DBG_HAS_PIANO_KEY,
     DBG_HAS_KEY_STONES,  DBG_EXIT_DOOR_SOLVED,
@@ -544,10 +547,10 @@ typedef char debug_opt_order_is_complete
 
 static const DebugGroup debug_opt_groups[] = {
     {  0, "PLAYER"           },
-    {  7, "CH1 - MANSION"    },
-    { 11, "CH2 - GARDEN"     },
-    { 17, "CH3 - CATACOMBS"  },
-    { 28, "CH4 - UNDERWORLD" },   /* Sharur's Tablet onwards */
+    {  8, "CH1 - MANSION"    },
+    { 12, "CH2 - GARDEN"     },
+    { 18, "CH3 - CATACOMBS"  },
+    { 29, "CH4 - UNDERWORLD" },   /* Sharur's Tablet onwards */
 };
 
 static DebugTree debug_levels = {
@@ -1108,10 +1111,11 @@ void draw_title(RenderContext *ctx) {
             const char *title = tmenu_slots[k].title;
             /* A New Game Plus save is in rainbow, which a font stream cannot do:
                the stream leaves its letters blank and they are drawn over them. */
-            if (strcmp(title, SAVE_TITLE_NEW_GAME_PLUS) == 0) {
+            if (tmenu_slots[k].ngp) {
+                static const char blank[] = "                                ";
                 rainbow_text_draw(ctx, 8 + 2 * 8,
                                   TMENU_Y + (2 + k - first) * TMENU_ROW, title, 1);
-                title = "             ";   /* as long as the title */
+                title = blank + sizeof(blank) - 1 - strlen(title);   /* as long */
             }
             FntPrint(fnt, "%s %s %s\n",
                      TMENU_MARK(k == tmenu_cursor), title,
@@ -1120,6 +1124,13 @@ void draw_title(RenderContext *ctx) {
         if (tmenu_msg)
             FntPrint(fnt, "%s\n", tmenu_msg);
         FntFlush(fnt);
+    } else if (tmenu == TM_DIFF) {
+        /* 22 and 8 characters, each centred on 160. */
+        btn_prompt_draw(ctx, 72, TMENU_Y, "SELECT YOUR DIFFICULTY", 1);
+        btn_prompt_draw(ctx, 128, TMENU_Y + 2 * TMENU_ROW,
+                        tmenu_cursor == 0 ? "- EASY -" : "  EASY", 1);
+        btn_prompt_draw(ctx, 128, TMENU_Y + 3 * TMENU_ROW,
+                        tmenu_cursor == 1 ? "- HARD -" : "  HARD", 1);
     } else {
         title_flash++;
         if ((title_flash & 63) < 40)
@@ -1205,6 +1216,24 @@ static int input_rebase = 0;
 
    Called from main.c's return-to-title hook, so every route in is covered. */
 void title_input_arm(void) { input_rebase = 1; }
+
+/* A GameFlag of the second word, as a save's flags2 mask. */
+#define TM_FLAG2(f)  (1 << ((f) - 32))
+
+/* Start the game in tmenu_save: stage the state for main.c to apply once the area
+   is set up, then route into the saved area exactly like the level select. */
+static void load_save(void) {
+    savegame_stage_load(&tmenu_save);
+    tmenu = TM_CLOSED;
+    /* The delivery area is entered directly; every other area is set up by
+       STATE_LOADING (kitchen, reception, piano room, conservatory). */
+    if (tmenu_save.area == (int32_t)STATE_DELIVERY_AREA) {
+        game_state = STATE_DELIVERY_AREA;
+    } else {
+        pending_area = (GameState)tmenu_save.area;
+        game_state   = STATE_LOADING;
+    }
+}
 
 void update_title(void) {
     /* Nothing to press while the logo fades in; a button held through it is
@@ -1378,23 +1407,30 @@ void update_title(void) {
             tmenu_cursor = (tmenu_cursor + 1) % tmenu_slot_count;
         if (back) { tmenu = TM_CARD; tmenu_cursor = tmenu_port; tmenu_msg = 0; return; }
         if (confirm) {
-            SaveData sd;
-            if (savegame_read(tmenu_port, tmenu_slots[tmenu_cursor].block, &sd) != MC_OK) {
+            if (savegame_read(tmenu_port, tmenu_slots[tmenu_cursor].block, &tmenu_save) != MC_OK) {
                 tmenu_msg = "LOAD FAILED";
                 return;
             }
-            /* Stage the state for main.c to apply once the area is set up, then
-               route into the saved area exactly like the level select. */
-            savegame_stage_load(&sd);
-            tmenu = TM_CLOSED;
-            /* The delivery area is entered directly; every other area is set up
-               by STATE_LOADING (kitchen, reception, piano room, conservatory). */
-            if (sd.area == (int32_t)STATE_DELIVERY_AREA) {
-                game_state = STATE_DELIVERY_AREA;
-            } else {
-                pending_area = (GameState)sd.area;
-                game_state   = STATE_LOADING;
+            /* A New Game Plus nobody has started - the credits' own save, the only
+               one with no saves counted - asks how hard it is to be. Once it has
+               been saved the answer is in it, and it is not asked again. */
+            if ((tmenu_save.flags2 & TM_FLAG2(FLAG_NEW_GAME_PLUS)) &&
+                tmenu_save.counter == 0) {
+                tmenu        = TM_DIFF;
+                tmenu_file   = tmenu_cursor;
+                tmenu_cursor = 0;
+                tmenu_msg    = 0;
+                return;
             }
+            load_save();
+        }
+    } else if (tmenu == TM_DIFF) {
+        if (pressed & (PAD_UP | PAD_DOWN)) tmenu_cursor ^= 1;
+        if (back) { tmenu = TM_FILE; tmenu_cursor = tmenu_file; return; }
+        if (confirm) {
+            tmenu_save.flags2 &= ~TM_FLAG2(FLAG_HARD_MODE);
+            if (tmenu_cursor == 1) tmenu_save.flags2 |= TM_FLAG2(FLAG_HARD_MODE);
+            load_save();
         }
     }
 }

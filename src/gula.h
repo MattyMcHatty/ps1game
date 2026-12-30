@@ -3,6 +3,7 @@
 
 #include <stdint.h>
 #include "render.h"
+#include "player.h"   /* enemy_hp */
 #include "damage.h"
 #include "title.h"   /* GameState */
 
@@ -68,7 +69,7 @@
  * texture window (tools/ADDING_AN_ENEMY.txt STEP 4).
  * ----------------------------------------------------------------------- */
 
-#define GULA_MAX_HEALTH        20
+#define GULA_MAX_HEALTH        enemy_hp(20)
 
 /* ---- Where she stands ------------------------------------------------------
    On the 4x4 gula-tablet inlay in the Kennels' floor, x[-400,400]

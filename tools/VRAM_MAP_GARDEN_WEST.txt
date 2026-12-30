@@ -73,6 +73,7 @@ RESERVED  (a global; overwriting it breaks something)
   grn_ky_stn.tim       4     552   256    32    32     0  208,511     green key stone
   sml_med.tim          4     640   256    32    32     0  0,482       small medkit
   ylw_ky_stn.tim       4     648   256    32    32     0  256,489     yellow key stone
+  atomic_rnds.tim      4     656   256    64    64     0  944,480     Atomic Rounds - New Game+ makes them in any chapter
   stnd_rnds.tim        4     832   256    64    64     0  0,509       standard rounds
   flm_rnds.tim         4     848   256    64    64     0  256,481     flame rounds
   sharur.tim           8     864   256    64    64     0  272,482     Sharur's icon - New Game+ carries it into every room
@@ -137,7 +138,7 @@ WHAT IS LEFT FOR THE GREENHOUSE
   x448  y256  FREE - 8bpp full page  [RESTORE: din_cl.tim]
   x512  y256  IN USE by this bank: pipe_button_off.tim, pipe_button_on.tim
   x576  y256  4bpp ONLY - right half reserved: vlv_hndl.tim
-  x640  y256  TAKEN - reserved: sml_med.tim, ylw_ky_stn.tim
+  x640  y256  TAKEN - reserved: atomic_rnds.tim, sml_med.tim, ylw_ky_stn.tim
   x704  y256  IN USE by this bank: vines.tim
   x768  y256  FREE - 8bpp full page  [RESTORE: wd_dr.tim]
   x832  y256  TAKEN - reserved: flm_rnds.tim, helluminator.tim, mgn_ky_stn.tim

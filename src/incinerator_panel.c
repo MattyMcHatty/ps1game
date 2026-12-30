@@ -343,7 +343,7 @@ static void ip_icon_count(RenderContext *ctx, int count, int x, int y, int size)
    INC_AMMO_MAX); everything else goes on it whole and has no number. */
 static int ip_is_ammo(int slot) {
     return slot == MENU_SLOT_ROUNDS || slot == MENU_SLOT_FLAME_ROUNDS ||
-           slot == MENU_SLOT_SCATTER_ROUNDS;
+           slot == MENU_SLOT_SCATTER_ROUNDS || slot == MENU_SLOT_ATOMIC_ROUNDS;
 }
 
 void incinerator_panel_draw(RenderContext *ctx) {

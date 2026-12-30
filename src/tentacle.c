@@ -202,8 +202,10 @@ void tentacles_silence(void) {
 
 void tentacles_reset(void) {
     int i;
-    for (i = 0; i < tentacle_count; i++)
+    for (i = 0; i < tentacle_count; i++) {
         tentacles[i] = tent_defaults[i];
+        tentacles[i].health = TENTACLE_MAX_HEALTH;   /* the difficulty's, not boot's */
+    }
     if (wrath_on) { sound_stop(SFX_TNTCL_WRTH); wrath_on = 0; }
 }
 

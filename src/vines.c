@@ -358,12 +358,12 @@ void vines_shoot(int i, int damage_type) {
 
     vine_burst(v);
 
-    /* ONLY FIRE CLEARS THEM, and it clears them outright. A Standard Round tears
+    /* ONLY FIRE CLEARS THEM (an Atomic Round is fire enough), and outright. A Standard Round tears
        leaves off and changes nothing — which is the point of the pairing: the
        Flame Rounds are the answer to overgrowth, and the player is meant to work
        that out by trying the other one first. An indestructible curtain burns
        exactly as badly as it chops: not at all. */
-    if (damage_type != DMG_FLAME || !v->destructible) {
+    if ((damage_type != DMG_FLAME && damage_type != DMG_ATOMIC) || !v->destructible) {
         sound_play(SFX_AXEHIT);
         return;
     }

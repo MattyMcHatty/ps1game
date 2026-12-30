@@ -74,7 +74,7 @@ static int8_t  burning;
 static int16_t shake;
 
 /* ---- The fight's state ------------------------------------------------------ */
-static int16_t lms_health = LMS_MAX_HEALTH;
+static int16_t lms_health;            /* lamashtu_reset() fills it */
 static int16_t lms_flash;
 static int8_t  hit_latch;
 static int16_t cry_timer;

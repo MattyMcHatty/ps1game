@@ -3,6 +3,7 @@
 
 #include <stdint.h>
 #include "render.h"
+#include "player.h"   /* enemy_hp */
 #include "cage_mesh.h"
 #include "anzu_fx.h"        /* AnzuBody */
 
@@ -104,7 +105,7 @@ void anzu_enlightened_draw(RenderContext *ctx, const MATRIX *view, const CageLoo
 const AnzuBody *anzu_enlightened_body(void);
 
 /* ---- The fight (src/anzu_enlightened_fight.c) ------------------------------------ */
-#define ANL_MAX_HEALTH     30
+#define ANL_MAX_HEALTH     enemy_hp(30)
 
 void anzu_enlightened_fight_reset(void);    /* nothing in the air, full health */
 void anzu_enlightened_fight_begin(void);

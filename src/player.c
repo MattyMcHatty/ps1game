@@ -34,13 +34,15 @@ int      player_medpacks = 0;                      /* 0..MEDPACKS_MAX          *
    not a typo. */
 const AmmoInfo ammo_info[MAX_AMMO_TYPES] = {
     { "Standard Rounds",    "Loaded Standard Rounds",    DMG_KINETIC, 255, 255, 255,
-      14, 14, 0, 255, 255, 255 },
+      14, 14, 0, 255, 255, 255, 1 },
     { "Flame Rounds",       "Loaded Fire Rounds",        DMG_FLAME,   255, 140,  20,
-      14, 14, 0, 255, 255, 255 },
+      14, 14, 0, 255, 255, 255, 1 },
     /* Kinetic, so every weakness table treats a pellet as a Standard Round;
        what sets it apart is the field and the spread, not the damage. */
     { "Scattershot Rounds", "Loaded Scattershot Rounds", DMG_KINETIC, 150, 255, 150,
-      96, 26, 1, 150, 255, 150 },
+      96, 26, 1, 150, 255, 150, 1 },
+    { "Atomic Rounds",      "Loaded Atomic Rounds",      DMG_ATOMIC,  210, 255,  40,
+       7,  7, 0, 210, 255,  40, ATOMIC_DAMAGE },
 };
 
 void player_oil_refill(void) {

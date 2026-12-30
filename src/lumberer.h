@@ -3,6 +3,7 @@
 
 #include <stdint.h>
 #include "render.h"
+#include "player.h"   /* enemy_hp */
 #include "damage.h"
 #include "title.h"   /* GameState — each lumberer is tagged with its area */
 #include "crucifaxe.h"   /* SWING_RANGE — LMB_AXE_REACH is derived from it */
@@ -116,7 +117,7 @@
 #define MAX_LUMBERERS        13    /* WHOLE-GAME budget — see above. 11 placed
                                       before the Dead Ends; Benj and Mark hold
                                       one each                                 */
-#define LMB_MAX_HEALTH       10    /* ten crucifaxe swings or ten rounds        */
+#define LMB_MAX_HEALTH       enemy_hp(10) /* ten crucifaxe swings or ten rounds        */
 
 /* ---- Speed, in units per frame. ONE number, because the brief is one gait:
    it lumbers toward its next patrol point and it lumbers toward the player at

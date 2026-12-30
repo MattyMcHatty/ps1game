@@ -3,10 +3,11 @@
 
 #include <stdint.h>
 #include "render.h"
+#include "player.h"   /* enemy_hp */
 #include "damage.h"
 
 #define MAX_DEMON_DOGS        8
-#define DDOG_MAX_HEALTH       3
+#define DDOG_MAX_HEALTH       enemy_hp(3)
 #define DDOG_SPEED           10
 #define DDOG_WAKE_RADIUS      2400
 #define DDOG_WAKE_RADIUS_CONS 1800  /* conservatory dogs: at most the ~1880 gap

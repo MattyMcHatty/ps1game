@@ -95,6 +95,10 @@
 #define TIM_TPAGE_ASGWALL  0x0088
 #define TIM_CLUT_ASGWALL   0x7d2a
 
+/* atomic_rnds.tim  4bpp  VRAM ( 656,256)  \TEX\ATMCRNDS.TIM */
+#define TIM_TPAGE_ATMCRNDS 0x001a
+#define TIM_CLUT_ATMCRNDS  0x783b
+
 /* bars.tim        4bpp  VRAM ( 512,256)  \TEXCTCMB\BARS.TIM */
 #define TIM_TPAGE_BARS     0x0018
 #define TIM_CLUT_BARS      0x7c40
@@ -171,6 +175,10 @@
 #define TIM_TPAGE_CPPRPOT  0x000a
 #define TIM_CLUT_CPPRPOT   0x7e40
 
+/* credits_atomic.tim  4bpp  VRAM ( 704, 64)  \TEXCRED\CRATOMIC.TIM */
+#define TIM_TPAGE_CRATOMIC 0x000b
+#define TIM_CLUT_CRATOMIC  0x082a
+
 /* crawler_a.tim   4bpp  VRAM ( 320,128)  \TEXCTCMB\CRAWLRA.TIM */
 #define TIM_TPAGE_CRAWLRA  0x0005
 #define TIM_CLUT_CRAWLRA   0x7eaa
@@ -183,6 +191,10 @@
 #define TIM_TPAGE_CREEP    0x001a
 #define TIM_CLUT_CREEP     0x7fea
 
+/* er_logo_128.tim  4bpp  VRAM ( 672,128)  \TEXCRED\CRERLOGO.TIM */
+#define TIM_TPAGE_CRERLOGO 0x000a
+#define TIM_CLUT_CRERLOGO  0x7f20
+
 /* crucifaxe.tim   4bpp  VRAM ( 320,384)  \CRFXICON.TIM */
 #define TIM_TPAGE_CRFXICON 0x0015
 #define TIM_CLUT_CRFXICON  0x7d00
@@ -190,6 +202,14 @@
 /* crib.tim        4bpp  VRAM ( 576,  0)  \TEXCTCMB\CRIB.TIM */
 #define TIM_TPAGE_CRIB     0x0009
 #define TIM_CLUT_CRIB      0x7910
+
+/* title_logo_a.tim  8bpp  VRAM ( 512,  0)  \TEXCRED\CRLOGOA.TIM */
+#define TIM_TPAGE_CRLOGOA  0x0088
+#define TIM_CLUT_CRLOGOA   0x7d2a
+
+/* title_logo_b.tim  8bpp  VRAM (  64,484)  \TEXCRED\CRLOGOB.TIM */
+#define TIM_TPAGE_CRLOGOB  0x0091
+#define TIM_CLUT_CRLOGOB   0x7d2a
 
 /* catacomb inner door.tim  4bpp  VRAM ( 832,  0)  \TEXCTCMB\CTCMBDR.TIM */
 #define TIM_TPAGE_CTCMBDR  0x000d
@@ -766,6 +786,14 @@
 /* tblt_dst.tim    8bpp  VRAM ( 704,320)  \TEX\TBLTDST.TIM */
 #define TIM_TPAGE_TBLTDST  0x009b
 #define TIM_CLUT_TBLTDST   0x78d1
+
+/* title_logo_b.tim  8bpp  VRAM (  64,484)  \TEX\TITLLOG2.TIM */
+#define TIM_TPAGE_TITLLOG2 0x0091
+#define TIM_CLUT_TITLLOG2  0x7d2a
+
+/* title_logo_a.tim  8bpp  VRAM ( 512,  0)  \TEX\TITLLOGO.TIM */
+#define TIM_TPAGE_TITLLOGO 0x0088
+#define TIM_CLUT_TITLLOGO  0x7d2a
 
 /* tntcl_actv.tim  4bpp  VRAM ( 352,  0)  \TEX\TNTCLACT.TIM */
 #define TIM_TPAGE_TNTCLACT 0x0005

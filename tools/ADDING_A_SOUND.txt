@@ -231,6 +231,9 @@ clip in sound.c first, or ask "what if" without editing anything:
     py tools\spu_budget.py
     py tools\spu_budget.py SFX_TNTCL_DIE:CATACOMBS
 
+As of THE ATOMIC ROUND (30 Dec 2026): ATOMIC is RESIDENT, 16,128 bytes, since it
+can be fired in any room. spare is 43,632.
+
 As of THE ANZU ENLIGHTENED'S DEATH (Dec 2026): the Sky has a bank of its own,
 SND_BANK_ANZU_SKY, because EMERGE did not fit the Anzu's. CATACOMBS is still the
 largest and sets `spare`, 59,760. 8192 is the next free bit; sfx_bank[] is 16 wide.

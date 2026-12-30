@@ -3,6 +3,7 @@
 
 #include <stdint.h>
 #include "render.h"
+#include "player.h"   /* enemy_hp */
 #include "damage.h"
 #include "title.h"   /* GameState — each tentacle is tagged with its area */
 
@@ -16,7 +17,7 @@
    through world.c. */
 
 #define MAX_TENTACLES          8
-#define TENTACLE_MAX_HEALTH    3
+#define TENTACLE_MAX_HEALTH    enemy_hp(3)
 
 typedef struct {
     int32_t   x, y, z;        /* y = floor "standing" reference (as other props) */

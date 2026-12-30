@@ -3,6 +3,7 @@
 
 #include <stdint.h>
 #include "render.h"
+#include "player.h"   /* enemy_hp */
 #include "damage.h"
 #include "title.h"   /* GameState — each creep is tagged with its area */
 
@@ -117,7 +118,7 @@
    deadlock an encounter that is waiting on ten of them. */
 #define MAX_CREEPS            12
 
-#define CRP_MAX_HEALTH         1   /* anything that connects kills it          */
+#define CRP_MAX_HEALTH         enemy_hp(1) /* anything that connects kills it          */
 #define CRP_SPEED             11   /* a shade quicker than the demon dog's 10  */
 
 /* Contact: a quarter of MAX_HEALTH (100) per second, i.e. 5 points every 12

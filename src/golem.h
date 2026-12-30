@@ -3,6 +3,7 @@
 
 #include <stdint.h>
 #include "render.h"
+#include "player.h"   /* enemy_hp */
 #include "damage.h"
 #include "title.h"         /* GameState - each Golem is tagged with its area */
 #include "crucifaxe.h"     /* SWING_RANGE - the axe test is measured from it  */
@@ -162,7 +163,7 @@
                                        Destiny Tablet is solved) its south */
 
 /* ---- Health, in half-points - see above. */
-#define GLM_MAX_HEALTH        10
+#define GLM_MAX_HEALTH        enemy_hp(10)
 #define GLM_HP_SCALE           2
 
 /* ---- Sprite. 500 wide x 440 tall (see SIZE above). GLM_Y_OFFSET + GLM_HALF_H

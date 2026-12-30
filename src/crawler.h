@@ -3,6 +3,7 @@
 
 #include <stdint.h>
 #include "render.h"
+#include "player.h"   /* enemy_hp */
 #include "damage.h"
 #include "title.h"   /* GameState — each crawler is tagged with its area */
 
@@ -67,7 +68,7 @@
                                       End;
                                       WD_MAX_CRAWLERS (16) is the ceiling */
 
-#define CRW_MAX_HEALTH        6    /* six crucifaxe swings or six rounds      */
+#define CRW_MAX_HEALTH        enemy_hp(6) /* six crucifaxe swings or six rounds      */
 
 /* SPEED. "Faster than the demon dogs", which run at DDOG_SPEED 10; the zombie
    and the spider are both 8. 14 is a real gap rather than a nominal one — it

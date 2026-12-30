@@ -13,7 +13,7 @@ int32_t vampire_x         = 1200;
 int32_t vampire_y         = 0;
 int32_t vampire_vy        = 0;
 int32_t vampire_z         = 1200;
-int     vampire_health    = VAMPIRE_MAX_HEALTH;
+int     vampire_health;               /* reset_game() fills it */
 int32_t vampire_kb_vx     = 0;
 int32_t vampire_kb_vz     = 0;
 int     vampire_hit_timer = 0;

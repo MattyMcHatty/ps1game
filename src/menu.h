@@ -38,7 +38,8 @@ void menu_draw(RenderContext *ctx);
 #define MENU_SLOT_LIGHTNING_BOLT   19
 #define MENU_SLOT_FAKE_TABLET_OF_DESTINIES 20   /* shown as "Tablet of Destinies" */
 #define MENU_SLOT_MEDPACK          21   /* small medipac: Use/Move box, sml_med.h */
-#define MENU_ITEM_SLOTS           22   /* number of item IDs that exist */
+#define MENU_SLOT_ATOMIC_ROUNDS    22   /* made at a save point in New Game Plus */
+#define MENU_ITEM_SLOTS           23   /* number of item IDs that exist */
 
 /* ---- Inventory order ------------------------------------------------------
    The ITEMS column is 3x4 = 12 CELLS, and which item ID lives in which cell is

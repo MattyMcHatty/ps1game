@@ -200,8 +200,10 @@ void demon_dogs_init(void) {
    before rebuilding a room from a save delta. */
 void demon_dogs_reset(void) {
     int i;
-    for (i = 0; i < ddog_default_count; i++)
+    for (i = 0; i < ddog_default_count; i++) {
         demon_dogs[i] = ddog_defaults[i];
+        demon_dogs[i].health = DDOG_MAX_HEALTH;   /* the difficulty's, not boot's */
+    }
     demon_dog_count = ddog_default_count;
 }
 

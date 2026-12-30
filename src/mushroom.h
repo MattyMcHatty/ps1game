@@ -3,6 +3,7 @@
 
 #include <stdint.h>
 #include "render.h"
+#include "player.h"   /* enemy_hp */
 #include "damage.h"
 #include "title.h"   /* GameState — each mushroom is tagged with its area */
 
@@ -77,7 +78,7 @@
  * ----------------------------------------------------------------------- */
 
 #define MAX_MUSHROOMS         9    /* WHOLE-GAME budget — see above       */
-#define MSH_MAX_HEALTH        5    /* five crucifaxe swings or five rounds     */
+#define MSH_MAX_HEALTH        enemy_hp(5) /* five crucifaxe swings or five rounds     */
 
 /* ---- Speeds, in units per frame. The player walks at 12 and sprints at 20
    (camera.c), and both of those numbers are load-bearing here:

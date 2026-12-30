@@ -16,6 +16,7 @@
 #include "reception.h"
 #include "garden_stairs.h"
 #include "sound.h"
+#include "menu.h"      /* the rounds' icons and counts */
 
 extern volatile uint8_t pad_buff[2][34];
 extern volatile size_t  pad_buff_len[2];
@@ -27,6 +28,8 @@ enum {
     SM_CONFIRM,       /* confirm an overwrite                     */
     SM_SAVING,        /* writing to the card (blocking)           */
     SM_RESULT,        /* "save complete" / error                  */
+    SM_CONVERT,       /* New Game Plus: how many Atomic Rounds?   */
+    SM_CONVERT_SURE,  /* ...and is the player sure?               */
 };
 
 /* ---- Panel layout (screen pixels, 320x240) --------------------------------- */
@@ -65,12 +68,30 @@ static int  sm_free_block;
 static char sm_label[MAX_OPTS][40];
 static int  sm_block[MAX_OPTS];   /* target card block for this option */
 static int  sm_isnew[MAX_OPTS];
+static int  sm_rain[MAX_OPTS];    /* 1 = a New Game Plus save: in rainbow */
 static int  sm_opt_count;
 
 static int  sm_target_block;
 static int  sm_target_isnew;
 static int  sm_save_delay;        /* defers the write one frame so "SAVING" shows */
 static int  sm_result;            /* MC_* code from the last write               */
+
+/* ---- Making Atomic Rounds --------------------------------------------------- */
+static int  sm_make;              /* Atomic Rounds asked for                     */
+static int  sm_yes;               /* SM_CONVERT_SURE's cursor is on YES          */
+static int  sm_held;              /* frames a direction has been held            */
+
+/* The third line of the card screen: New Game Plus only, and not on the save the
+   end credits offer, which has no rounds in it. */
+static int can_convert(void) { return game_flag(FLAG_NEW_GAME_PLUS) && !sm_ngp; }
+/* The RESERVE pays, not the cylinder: it is the number the inventory shows. */
+static int convert_max(void)  { return player_ammo[AMMO_STANDARD] / ATOMIC_COST; }
+
+static void enter_convert(void) {
+    sm_make   = convert_max() > 0 ? 1 : 0;
+    sm_held   = 0;
+    sm_screen = SM_CONVERT;
+}
 
 static const char *area_name(int area) {
     switch (area) {
@@ -196,9 +217,10 @@ static void draw_text(RenderContext *ctx, int x, int y, const char *s) {
     ctx->next_packet = FntSort(&ot[OT_TEXT], ctx->next_packet, x, y, s);
 }
 
-/* A save's name in a list: a New Game Plus one is in rainbow. */
-static void draw_label(RenderContext *ctx, int x, int y, const char *s) {
-    if (strcmp(s, SAVE_TITLE_NEW_GAME_PLUS) == 0)
+/* A save's name in a list: a New Game Plus one, or a continuation of one, is in
+   rainbow. */
+static void draw_label(RenderContext *ctx, int x, int y, const char *s, int rain) {
+    if (rain)
         rainbow_text_draw(ctx, x, y, s, OT_TEXT);
     else
         draw_text(ctx, x, y, s);
@@ -234,6 +256,7 @@ static void enter_file_select(void) {
         strcpy(sm_label[sm_opt_count], "* NEW SAVE *");
         sm_block[sm_opt_count] = sm_free_block;
         sm_isnew[sm_opt_count] = 1;
+        sm_rain[sm_opt_count]  = 0;
         sm_opt_count++;
     }
     int i;
@@ -241,6 +264,7 @@ static void enter_file_select(void) {
         snprintf(sm_label[sm_opt_count], sizeof(sm_label[0]), "%s", sm_slots[i].title);
         sm_block[sm_opt_count] = sm_slots[i].block;
         sm_isnew[sm_opt_count] = 0;
+        sm_rain[sm_opt_count]  = sm_slots[i].ngp;
         sm_opt_count++;
     }
 
@@ -297,6 +321,11 @@ void save_menu_open_new_game_plus(void) {
 
 int save_menu_closed(void) { return sm_closed; }
 
+int save_menu_converting(void) {
+    return game_state == STATE_SAVE_MENU &&
+           (sm_screen == SM_CONVERT || sm_screen == SM_CONVERT_SURE);
+}
+
 void save_menu_open(void) {
     sm_ngp    = 0;
     sm_closed = 0;
@@ -330,7 +359,8 @@ void save_menu_update(void) {
     switch (sm_screen) {
     case SM_CARD_SELECT:
         if (pressed & (PAD_UP | PAD_DOWN)) {
-            sm_cursor = (sm_cursor + 1) & 1;
+            int n = can_convert() ? 3 : 2;
+            sm_cursor = (sm_cursor + ((pressed & PAD_UP) ? n - 1 : 1)) % n;
             sound_play(SFX_CURSOR);
         }
         if (cancel || back) { sound_play(SFX_BACK); close_menu(); return; }
@@ -338,6 +368,7 @@ void save_menu_update(void) {
             /* The blip is on the press, not on the outcome: a missing card
                still took the input, and the RESULT screen is what says so. */
             sound_play(SFX_SELECT);
+            if (sm_cursor == 2) { enter_convert(); return; }
             sm_port = sm_cursor;
             memcard_begin();
             int present = memcard_present(sm_port);
@@ -376,6 +407,43 @@ void save_menu_update(void) {
         else if (back || cancel) { sound_play(SFX_BACK); sm_screen = SM_FILE_SELECT; seed_buttons(); }
         break;
 
+    case SM_CONVERT: {
+        /* Up and down, and held they run: a tap a frame after a third of a second. */
+        int dir = (btn & PAD_UP) ? 1 : (btn & PAD_DOWN) ? -1 : 0;
+        int max = convert_max();
+        sm_held = dir ? sm_held + 1 : 0;
+        if (dir && max > 0 && (sm_held == 1 || (sm_held > 20 && sm_held % 4 == 0))) {
+            int n = sm_make + dir;
+            if (n >= 1 && n <= max) { sm_make = n; sound_play(SFX_CURSOR); }
+        }
+        if (back) { sound_play(SFX_BACK); sm_screen = SM_CARD_SELECT; sm_cursor = 2; return; }
+        if (cancel) { sound_play(SFX_BACK); close_menu(); return; }
+        if (confirm && sm_make > 0) {
+            sound_play(SFX_SELECT);
+            sm_yes    = 1;
+            sm_screen = SM_CONVERT_SURE;
+        }
+        break;
+    }
+
+    case SM_CONVERT_SURE:
+        if (pressed & (PAD_UP | PAD_DOWN | PAD_LEFT | PAD_RIGHT)) {
+            sm_yes = !sm_yes;
+            sound_play(SFX_CURSOR);
+        }
+        if (back || cancel || (confirm && !sm_yes)) {
+            sound_play(SFX_BACK);
+            sm_screen = SM_CONVERT;
+            sm_held   = 0;
+        } else if (confirm) {
+            player_ammo[AMMO_STANDARD] -= sm_make * ATOMIC_COST;
+            player_ammo[AMMO_ATOMIC]   += sm_make;
+            menu_inventory_sync();
+            sound_play(SFX_PICKUP);
+            enter_convert();
+        }
+        break;
+
     case SM_RESULT:
         /* The prompt is a bare "O OK", so every key that dismisses it is an
            acknowledgement rather than a retreat — SELECT, even for Cross. */
@@ -395,6 +463,58 @@ void save_menu_update(void) {
     default:
         break;
     }
+}
+
+/* The rounds that go in, the arrow, and the rounds that come out. */
+#define CV_ICON     64
+#define CV_LEFT_X  (PANEL_X + 34)
+#define CV_RIGHT_X (PANEL_X + PANEL_W - 34 - CV_ICON)
+#define CV_ICON_Y  (PANEL_Y + 34)
+#define CV_COUNT_Y (CV_ICON_Y + CV_ICON + 4)
+
+static void draw_centred(RenderContext *ctx, int cx, int y, const char *s) {
+    draw_text(ctx, cx - (int)strlen(s) * 4, y, s);
+}
+
+static void draw_convert(RenderContext *ctx) {
+    uint8_t *buf_end = ctx->buffers[ctx->active_buffer].buffer + BUFFER_LENGTH;
+    char s[24];
+    const int mid = PANEL_X + PANEL_W / 2, ay = CV_ICON_Y + CV_ICON / 2;
+
+    draw_text(ctx, PANEL_X + 10, PANEL_Y + 8, "CONVERT HOW MANY?");
+
+    /* The room's texture window, off: it is still up at this point in the frame. */
+    if (ctx->next_packet + sizeof(DR_TWIN) <= buf_end) {
+        RECT full = {0, 0, 0, 0};
+        DR_TWIN *tw = (DR_TWIN *)ctx->next_packet;
+        setTexWindow(tw, &full);
+        addPrim(&ctx->buffers[ctx->active_buffer].ot[OT_PANEL], tw);
+        ctx->next_packet += sizeof(DR_TWIN);
+    }
+    menu_draw_item_icon_any(ctx, MENU_SLOT_ROUNDS,        CV_LEFT_X,  CV_ICON_Y, CV_ICON, OT_HILITE);
+    menu_draw_item_icon_any(ctx, MENU_SLOT_ATOMIC_ROUNDS, CV_RIGHT_X, CV_ICON_Y, CV_ICON, OT_HILITE);
+
+    /* The arrow, with what is being asked for over and under it. */
+    draw_rect(ctx, mid - 26, ay - 3, 36, 6, 220, 200, 60, OT_HILITE);
+    if (ctx->next_packet + sizeof(POLY_F3) <= buf_end) {
+        POLY_F3 *p = (POLY_F3 *)ctx->next_packet;
+        setPolyF3(p);
+        setRGB0(p, 220, 200, 60);
+        setXY3(p, mid + 10, ay - 11, mid + 26, ay, mid + 10, ay + 11);
+        addPrim(&ctx->buffers[ctx->active_buffer].ot[OT_HILITE], p);
+        ctx->next_packet += sizeof(POLY_F3);
+    }
+    snprintf(s, sizeof(s), "MAKE %d", sm_make);
+    colour_text_draw(ctx, mid - (int)strlen(s) * 4, ay - 24, s, 128, 128, 24, OT_TEXT);
+    snprintf(s, sizeof(s), "USE %d", sm_make * ATOMIC_COST);
+    draw_centred(ctx, mid, ay + 18, s);
+
+    draw_centred(ctx, CV_LEFT_X  + CV_ICON / 2, CV_COUNT_Y, "STANDARD");
+    draw_centred(ctx, CV_RIGHT_X + CV_ICON / 2, CV_COUNT_Y, "ATOMIC");
+    snprintf(s, sizeof(s), "HELD %d", player_ammo[AMMO_STANDARD]);
+    draw_centred(ctx, CV_LEFT_X  + CV_ICON / 2, CV_COUNT_Y + 10, s);
+    snprintf(s, sizeof(s), "HELD %d", player_ammo[AMMO_ATOMIC]);
+    draw_centred(ctx, CV_RIGHT_X + CV_ICON / 2, CV_COUNT_Y + 10, s);
 }
 
 void save_menu_draw(RenderContext *ctx) {
@@ -434,6 +554,12 @@ void save_menu_draw(RenderContext *ctx) {
                 draw_rect(ctx, PANEL_X + 8, y - 2, PANEL_W - 16, 12, 70, 55, 110, OT_HILITE);
             draw_text(ctx, PANEL_X + 14, y, cards[i]);
         }
+        if (can_convert()) {
+            int y = OPT_Y0 + 2 * OPT_DY;
+            if (sm_cursor == 2)
+                draw_rect(ctx, PANEL_X + 8, y - 2, PANEL_W - 16, 12, 70, 55, 110, OT_HILITE);
+            colour_text_draw(ctx, PANEL_X + 14, y, "CREATE ATOMIC ROUNDS", 128, 128, 24, OT_TEXT);
+        }
         btn_prompt_draw(ctx, PANEL_X + 10, PANEL_Y + PANEL_H - 14,
                         BTN_CIRCLE " SELECT   " BTN_CROSS " BACK", OT_TEXT);
         break;
@@ -448,7 +574,7 @@ void save_menu_draw(RenderContext *ctx) {
             int y = OPT_Y0 + (i - first) * OPT_DY;
             if (i == sm_cursor)
                 draw_rect(ctx, PANEL_X + 8, y - 2, PANEL_W - 16, 12, 70, 55, 110, OT_HILITE);
-            draw_label(ctx, PANEL_X + 14, y, sm_label[i]);
+            draw_label(ctx, PANEL_X + 14, y, sm_label[i], sm_rain[i]);
         }
         if (sm_opt_count == 0)
             draw_text(ctx, PANEL_X + 14, OPT_Y0, "CARD FULL");
@@ -458,10 +584,35 @@ void save_menu_draw(RenderContext *ctx) {
     }
     case SM_CONFIRM: {
         draw_text(ctx, PANEL_X + 10, PANEL_Y + 8, "OVERWRITE?");
-        draw_label(ctx, PANEL_X + 14, OPT_Y0,         sm_label[sm_cursor]);
+        draw_label(ctx, PANEL_X + 14, OPT_Y0,         sm_label[sm_cursor], sm_rain[sm_cursor]);
         draw_text(ctx, PANEL_X + 14, OPT_Y0 + OPT_DY, "This will be replaced.");
         btn_prompt_draw(ctx, PANEL_X + 10, PANEL_Y + PANEL_H - 14,
                         BTN_CIRCLE " YES   " BTN_CROSS " NO", OT_TEXT);
+        break;
+    }
+    case SM_CONVERT:
+        draw_convert(ctx);
+        if (sm_make > 0)
+            btn_prompt_draw(ctx, PANEL_X + 10, PANEL_Y + PANEL_H - 14,
+                            BTN_CIRCLE " CONVERT   " BTN_CROSS " BACK", OT_TEXT);
+        else
+            btn_prompt_draw(ctx, PANEL_X + 10, PANEL_Y + PANEL_H - 14,
+                            "6 STANDARD MAKE 1   " BTN_CROSS " BACK", OT_TEXT);
+        break;
+    case SM_CONVERT_SURE: {
+        char s[40];
+        int  i;
+        draw_text(ctx, PANEL_X + 10, PANEL_Y + 8, "ARE YOU SURE?");
+        snprintf(s, sizeof(s), "%d STANDARD INTO %d ATOMIC", sm_make * ATOMIC_COST, sm_make);
+        draw_text(ctx, PANEL_X + 14, OPT_Y0, s);
+        for (i = 0; i < 2; i++) {
+            int y = OPT_Y0 + (2 + i) * OPT_DY;
+            if (i == !sm_yes)
+                draw_rect(ctx, PANEL_X + 8, y - 2, PANEL_W - 16, 12, 70, 55, 110, OT_HILITE);
+            draw_text(ctx, PANEL_X + 14, y, i ? "NO" : "YES");
+        }
+        btn_prompt_draw(ctx, PANEL_X + 10, PANEL_Y + PANEL_H - 14,
+                        BTN_CIRCLE " SELECT   " BTN_CROSS " BACK", OT_TEXT);
         break;
     }
     case SM_SAVING: {

@@ -3,6 +3,7 @@
 
 #include <stdint.h>
 #include "render.h"
+#include "player.h"   /* enemy_hp */
 #include "damage.h"
 #include "title.h"   /* GameState — each creep is tagged with its area */
 
@@ -50,7 +51,7 @@
    deadlock an encounter that is waiting on ten of them. */
 #define MAX_LMS_CREEPS            12
 
-#define LCR_MAX_HEALTH         1   /* anything that connects kills it          */
+#define LCR_MAX_HEALTH         enemy_hp(1) /* anything that connects kills it          */
 #define LCR_SPEED             11   /* a shade quicker than the demon dog's 10  */
 
 /* Contact: 1 point every 12 frames (5 per second), for the WHOLE SWARM, not

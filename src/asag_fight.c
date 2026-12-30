@@ -465,7 +465,7 @@ static int af_in_vomit_zone(void) {
 #define AF_VOM_PARTICLES      23
 
 /* ---- The boils ------------------------------------------------------------ */
-#define AF_BOIL_HEALTH         3   /* as briefed                               */
+#define AF_BOIL_HEALTH         enemy_hp(3) /* as briefed                               */
 
 /* >>> AND THE ONE EXCEPTION TO "EVERY WEAPON DEALS 1x DAMAGE TO ASAG". <<<
    That brief is why neither the head nor the boils had a weakness table at all

@@ -78,6 +78,7 @@ RESERVED = {
     "helluminator.tim":   "the Helluminator (menu icon in every room)",
     "vlv_hndl.tim":       "the Valve Handle item (menu icon in every room)",
     "sharur.tim":         "Sharur's icon - New Game+ carries it into every room",
+    "atomic_rnds.tim":    "Atomic Rounds - New Game+ makes them in any chapter",
     # --- The door-transition panels ----------------------------------------
     "grdngtl.tim":        "GATE panel, left half - THIS bank's own transition",
     "grdngtr.tim":        "GATE panel, right half - THIS bank's own transition",

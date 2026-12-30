@@ -745,6 +745,18 @@ void world_leave(GameState area) {
  * spider_add_at() with an explicit ceiling rather than spider_add(), which
  * probes collision_ceiling_y().
  */
+/* NEW GAME PLUS: a weapon the player brought with them is not lying where it is
+   normally found. Its pickup is spawned and then put out, not left unspawned: the
+   save counts the room's pickups by slot, so every one after it has to keep its
+   place. Call it once the room's pickups are ALL down, or the next one spawned
+   takes the slot. */
+static void carried_over(int kind, int weapon) {
+    int i;
+    if (!game_flag(FLAG_NEW_GAME_PLUS) || !(player_weapons & (1 << weapon))) return;
+    for (i = 0; i < item_pickup_count; i++)
+        if (item_pickups[i].kind == kind) item_pickups[i].active = 0;
+}
+
 void world_seed_room(GameState area) {
     memset(demon_dogs, 0, sizeof demon_dogs); demon_dog_count = 0;
     memset(zombies,    0, sizeof zombies);    zombie_count    = 0;
@@ -785,6 +797,7 @@ void world_seed_room(GameState area) {
     if (area == STATE_RECEPTION) {
         item_pickup_spawn(580, -149, 898,  PICKUP_GRAVEOLVER);
         item_pickup_spawn(580, -149, 1018, PICKUP_ROUNDS);
+        carried_over(PICKUP_GRAVEOLVER, WEAPON_GRAVEOLVER);
     }
 
     if (area == STATE_CONSERVATORY) {
@@ -1602,6 +1615,7 @@ void world_seed_room(GameState area) {
            change the six rounds asked for here. */
         sml_med_spawn(-2090, -149, -2894);
         item_pickup_spawn_amount(-763, -50, -2894, PICKUP_ROUNDS, 6);
+        carried_over(PICKUP_HELLUMINATOR, WEAPON_HELLUMINATOR);
 
         /* THE FLOOD'S FOUR MUSHROOM HEADS, and they are seeded ONLY once the
            room has flooded. Unlike the Helluminator above, these do not exist

@@ -3,6 +3,7 @@
 
 #include <stdint.h>
 #include "render.h"
+#include "player.h"   /* enemy_hp */
 #include "damage.h"
 #include "title.h"   /* GameState */
 
@@ -72,7 +73,7 @@
  * Voff 128, so every draw brackets a full texture window (STEP 4).
  * ----------------------------------------------------------------------- */
 
-#define ADP_MAX_HEALTH          5    /* five seconds of lantern, one per arrival */
+#define ADP_MAX_HEALTH          enemy_hp(5) /* five seconds of lantern, one per arrival */
 
 /* Sprite: 280 x 280 world units — a robed figure a head taller than the
    zombie's 250 and as broad as he is tall, because the art is square and

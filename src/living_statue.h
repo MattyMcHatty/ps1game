@@ -3,6 +3,7 @@
 
 #include <stdint.h>
 #include "render.h"
+#include "player.h"   /* enemy_hp */
 #include "damage.h"
 #include "title.h"   /* GameState — each statue is tagged with its area */
 
@@ -154,7 +155,7 @@
  * ----------------------------------------------------------------------- */
 
 #define MAX_LIVING_STATUES   10    /* WHOLE-GAME budget — see above       */
-#define LST_MAX_HEALTH        2    /* two crucifaxe swings in ATTACK, or two    */
+#define LST_MAX_HEALTH        enemy_hp(2) /* two crucifaxe swings in ATTACK, or two    */
                                    /* seconds of the Helluminator (which can   */
                                    /* also reach it in STALK — see the states) */
 

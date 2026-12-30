@@ -48,11 +48,17 @@ const char *const debug_opt_names[DEBUG_OPT_COUNT] = {
     "CABIN SOLVED",
     "STATUE SOLVED",
     "MAX MED PACKS",
+    "HARD MODE",
 };
 
 static int grants_pending = 0;
 
 void debug_opts_arm_grants(void) { grants_pending = 1; }
+
+int debug_opts_start_flags2(void) {
+    if (!grants_pending || !debug_opts[DBG_HARD_MODE]) return 0;
+    return 1 << (FLAG_NEW_GAME_PLUS - 32) | 1 << (FLAG_HARD_MODE - 32);
+}
 
 /* The Attic Exit's exit-door puzzle, put where a player who had solved it would
    have left it. Two options grant it — DBG_EXIT_DOOR_SOLVED, which is nothing

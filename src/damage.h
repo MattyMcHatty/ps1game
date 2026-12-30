@@ -48,6 +48,11 @@ typedef enum {
        all while it stalks — a STATE gate, not a multiplier, and it lives in
        living_statue_burn rather than in any table here. */
     DMG_HOLY,
+    /* An Atomic Round. In no weakness table, so every enemy takes the round's
+       damage as it is (ammo_info[].damage_amount). Its own type because three
+       things ask WHICH round hit them, not how hard: Hadad and the Living
+       Statues, which no other round can hurt, and the vine curtains. */
+    DMG_ATOMIC,
     MAX_DAMAGE_TYPES
 } DamageType;
 

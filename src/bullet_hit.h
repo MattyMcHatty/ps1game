@@ -25,4 +25,9 @@ void bullet_hits_update(void);
 void bullet_hits_draw(RenderContext *ctx);
 void bullet_hits_reset(void);
 
+/* AN ATOMIC ROUND GOING OFF: a large yellow and green fireball, its shock ring
+   and its sparks. For the eye only - the damage is the round's (graveolver.c).
+   Updated, drawn and reset by the three calls above. */
+void atomic_blast_spawn(int32_t x, int32_t y, int32_t z);
+
 #endif

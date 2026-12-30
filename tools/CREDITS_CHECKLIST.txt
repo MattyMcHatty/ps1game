@@ -38,6 +38,4 @@ THE OVERLAY (tools/ADDING_AN_OVERLAY.txt)
   [x] Every run above again on it; a quit half way and a second ending; a
       damaged file goes to the title
 
-NOT BUILT YET (New Game Plus itself)
-  [ ] Atomic Rounds: the ammunition, its icon in every room, the trade
-  [ ] What a FLAG_NEW_GAME_PLUS game does differently
+NEW GAME PLUS ITSELF is built: tools/NEW_GAME_PLUS_CHECKLIST.txt

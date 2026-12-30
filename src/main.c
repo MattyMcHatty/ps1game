@@ -341,7 +341,10 @@ void reset_game(RenderContext *ctx) {
     player_health = MAX_HEALTH;
     player_save_count = 0;   /* fresh playthrough: no saves recorded yet */
     game_flags        = 0;   /* ...and no puzzle has happened yet */
-    game_flags2       = 0;   /* ...in either word (player.h, "BIT 32 ON") */
+    /* ...in either word (player.h, "BIT 32 ON"). Except HARD MODE, if that is what
+       is about to start: the enemies reset below take their health from it. A New
+       Game has neither, so it is always easy. */
+    game_flags2       = savegame_pending_hard() | debug_opts_start_flags2();
     swing_timer    = 0;
     sharur_reset();         /* ...and no charge or blade of light carried over */
     vampire_kb_vx    = 0;
@@ -492,6 +495,7 @@ void reset_game(RenderContext *ctx) {
    return-to-title hook nothing of it to give back. */
 static void begin_credits(RenderContext *ctx) {
     int with_tablet = (player_items & (1 << ITEM_TABLET_OF_DESTINIES)) != 0;
+    int weapons     = player_weapons;
     world_silence_monsters();
     cdaudio_stop();
     DrawSync(0);                      /* the last frame may still be drawing */
@@ -507,6 +511,12 @@ static void begin_credits(RenderContext *ctx) {
     render_set_clear_colour(ctx, TITLE_BG_R, TITLE_BG_G, TITLE_BG_B);
     current_area = STATE_DELIVERY_AREA;
     world_new_game();
+    /* WHAT NEW GAME PLUS CARRIES OVER: the weapons, and nothing else. The gun has
+       the six Standard Rounds reset_game() leaves in the cylinder; the lantern is
+       full; Sharur's plinth is bare. One not owned here is still to be found. */
+    player_weapons |= weapons;
+    if (weapons & (1 << WEAPON_HELLUMINATOR)) player_oil_refill();
+    if (weapons & (1 << WEAPON_SHARUR))       game_flag_set(FLAG_SHARUR_TAKEN);
     area_bank_sync(STATE_CREDITS);
     credits_upload_textures();
     texmgr_loading_done();
@@ -8694,6 +8704,14 @@ int main(int argc, const char **argv) {
                    STATE_LOADING, and its load — the one that most needs the axe
                    — has not run yet. */
                 loading_screen_up = 0;
+            } else {
+                /* Any other room: STATE_LOADING builds it, but the session starts
+                   from the same clean slate. >>> NOT ONLY TIDINESS. <<< This is
+                   what sets a Hard game's enemies down with twice the health: the
+                   ones placed once for the whole game (the tentacles, the
+                   rafflesias) take it from game_flags2 here, and the rest from it
+                   as STATE_LOADING seeds their rooms. */
+                reset_game(&ctx);
             }
             /* The room we are "coming from" is now the fresh start, not
                whatever room the previous session ended in. STATE_LOADING reads

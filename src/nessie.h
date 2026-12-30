@@ -3,6 +3,7 @@
 
 #include <stdint.h>
 #include "render.h"
+#include "player.h"   /* enemy_hp */
 #include "damage.h"
 #include "title.h"         /* GameState — each Nessie is tagged with its area */
 #include "crucifaxe.h"     /* SWING_RANGE — NSS_AXE_REACH is derived from it  */
@@ -106,7 +107,7 @@
                                        Cabin. The save field (nessies_dead) is 16
                                        bits wide, so up to 16 needs no format
                                        change - only this number.                 */
-#define NSS_MAX_HEALTH         8    /* eight swings, eight non-flame rounds       */
+#define NSS_MAX_HEALTH         enemy_hp(8) /* eight swings, eight non-flame rounds       */
 
 /* ---- Speed, in 1/256 units per frame. "Very slowly": 384 is 1.5 units a
    frame, 90 a second. The player walks at 12 a frame and the Lumberer, the
