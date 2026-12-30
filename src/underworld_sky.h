@@ -45,11 +45,13 @@
    "Chamber of Destiny Skybox.smx" (\TEXUNDW\CDSKY.SMD): 48 faces, twelve of
    them triangles at the crown, modelled IN THE ROOM'S OWN COORDINATES, so
    that room draws it centred on (0,0,0). Same draw - unfogged, unculled,
-   behind everything, cut into cells - with two differences:
+   behind everything, cut into cells - with three differences:
      - its texture is the room's own night sky (4bpp x384 y256), uploaded by
        src/chamber_of_destiny.c, not hell bg;
      - its UVs are MADE AT DRAW TIME, one 128 tile per ~1600 units of edge,
        because the exporter clamped the model's own at 255.
+     - IT TURNS, about nine minutes a time round, and so does the Anzu's cloud
+       (src/anzu_sky.h). The ring never does.
    The room loads it with underworld_sky_load_destiny() instead of
    underworld_sky_load(). One model is held at a time: entering a room that
    draws the other one frees this and reads that (~2.7 KB / ~1.2 KB). */

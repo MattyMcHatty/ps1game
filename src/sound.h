@@ -657,9 +657,9 @@ typedef enum {
                       and the player is anchored while they play, so the
                       footsteps (ids 16/17, voices 1/2) cannot cut them. */
     SFX_SPIRIT_DESC = 65, /* BANKED (plinth). spirit_decend, 4.40 s            */
-    SFX_TWINKLE1   = 66,  /* BANKED (plinth, anzu). twinkle1, 0.94 s           */
-    SFX_TWINKLE2   = 67,  /* BANKED (plinth, anzu). twinkle2, 0.94 s           */
-    SFX_TWINKLE3   = 68,  /* BANKED (plinth, anzu). twinkle3, 0.94 s           */
+    SFX_TWINKLE1   = 66,  /* BANKED (plinth, anzu sky). twinkle1, 0.94 s       */
+    SFX_TWINKLE2   = 67,  /* BANKED (plinth, anzu sky). twinkle2, 0.94 s       */
+    SFX_TWINKLE3   = 68,  /* BANKED (plinth, anzu sky). twinkle3, 0.94 s       */
     /* DESTINY'S DOOR's transition (src/door_anim.c, DOOR_PANEL_DESTINY), both
        ways between Hero's Plinth and the Chamber of Destiny. BANKED (plinth)
        and nowhere else - both rooms load it. 11025 Hz mono ONE-SHOTS, loop
@@ -711,15 +711,19 @@ typedef enum {
                       Voice 13, SFX_GAS's (GARDEN). */
     SFX_CLMN_RUMBLE = 75, /* BANKED (anzu). rumble column, 1.70 s, C-looped, v16 */
     SFX_ROAR       = 76,  /* BANKED (anzu). roar, 1.64 s, voice 13             */
-    /* THE ANZU ENLIGHTENED'S TWO, SND_BANK_ANZU, its opening only (src/anzu_boss3.c).
+    /* THE ANZU ENLIGHTENED'S THREE, SND_BANK_ANZU_SKY (src/anzu_boss3.c, anzu_enlightened_fight.c).
        Each on the voice of a clip the earlier stages play and this one does not;
        loop flags on their last blocks.
          SNARE        every jump cut. 22050 Hz: it is all top. Voice 13, SFX_ROAR's.
          ENL_SPEECH   its first and third lines, and AS LONG AS ONE: B3_T_LINE is its
-                      length in frames. Voice 20, SFX_DMNSPEAK's. */
-    SFX_SNARE      = 77,  /* BANKED (anzu). snare, 1.03 s, voice 13            */
-    SFX_ENL_SPEECH = 78,  /* BANKED (anzu). enlightened speech, 4.01 s, voice 20 */
-    SFX_COUNT      = 79,
+                      length in frames. In the fight, each time it glides across.
+                      Voice 20, SFX_DMNSPEAK's.
+         LIGHT_BEAM   the light coming up, in both attacks that have it: 220 frames, which
+                      is E_L_WHITE + E_L_TURN + E_L_RED. Voice 15, SFX_LASER's. */
+    SFX_SNARE      = 77,  /* BANKED (anzu sky). snare, 1.03 s, voice 13        */
+    SFX_ENL_SPEECH = 78,  /* BANKED (anzu sky). enlightened speech, 4.01 s, voice 20 */
+    SFX_LIGHT_BEAM = 79,  /* BANKED (anzu sky). light beam, 3.66 s, voice 15   */
+    SFX_COUNT      = 80,
 } SfxID;
 
 /* Which set of effects the shared SPU region currently holds.
@@ -926,9 +930,8 @@ typedef enum {
        PICKUP, DOOR, UNLOCK and SLAM are SND_RESIDENT and play under every
        bank, so the bank holds only what the fight adds: DMNSPEAK (the
        opening's two lines), SLAM_ASAG (its paws landing), EXPLODE (its
-       death), and the second stage's LASER, CLMN_RUMBLE and ROAR, and the
-       third's SNARE, ENL_SPEECH and TWINKLE1-3. CAGED PILLARS and THE SKY, its other arenas, are
-       on it too. Tag any more
+       death), and the second stage's LASER, CLMN_RUMBLE and ROAR. CAGED
+       PILLARS, its second arena, is on it too. Tag any more
        clips SND_BANK_ANZU as they are added, and re-run
        tools/spu_budget.py: free until it is the largest bank.
 
@@ -936,6 +939,11 @@ typedef enum {
        chapter test it would otherwise match. The swap is read behind the
        anzu gate's transition. */
     SND_BANK_ANZU       = 2048,
+    /* THE SKY, the Anzu fight's third arena, alone: with SFX_EMERGE (70 KB, the death)
+       the three stages did not fit one bank. SNARE, ENL_SPEECH, LIGHT_BEAM, TWINKLE1-3
+       and EMERGE; the rest of what is heard there is resident. Read behind the white
+       the second stage ends in. */
+    SND_BANK_ANZU_SKY   = 4096,
 } SoundBank;
 
 void sound_init(void);

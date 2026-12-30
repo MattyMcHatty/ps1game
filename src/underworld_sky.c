@@ -35,20 +35,19 @@ static int sky_model = UW_SKY_NONE;
    repeats without a seam worth seeing. See draw_face. */
 static int sky_gen_uv = 0;
 
-/* THE DOME TURNS (the user's ask, Nov 2026: the stars should be seen to move).
-   Only the dome - the ring stays still. Every vertex is turned about the
+/* THE DOME TURNS (the user's ask, Nov 2026: the stars should be seen to move), AND
+   SO DOES THE CLOUD (Dec 2026), at the same rate. The ring stays still. Every vertex is turned about the
    vertical axis through the dome's own XZ centre (its bounding box, found on
    load, so the turn never swings it off the room), by sky_spin_clock >>
    UW_SKY_SPIN_SHIFT in isin units: 4096 << 3 frames a full turn, ~9 minutes.
    The angle is drawn-frame based, and the generated UVs come from edge
    lengths, which a turn leaves alone - so the stars ride on their faces. */
 #define UW_SKY_SPIN_SHIFT  3
-static int     sky_spin       = 0;     /* set per draw: this model turns   */
 static int32_t sky_spin_clock = 0;
+static int32_t turned_at      = -1;    /* the angle turned[] holds          */
 static int32_t sky_light = 256;         /* underworld_sky_set_light */
 void underworld_sky_set_light(int32_t light) { sky_light = light; }
 static int32_t spin_cx = 0, spin_cz = 0;
-static int32_t spin_s = 0, spin_c = 4096;
 
 static void sky_find_spin_centre(void) {
     int i;
@@ -125,6 +124,7 @@ static void sky_load_model(int model, const char *path) {
             sky_smd   = smdInitData(sky_buff);
             sky_model = model;
             sky_find_spin_centre();
+            turned_at = -1;
         }
     }
     cdaudio_resume();
@@ -164,8 +164,9 @@ void underworld_sky_load_clouds(void) {
 #define UW_SKY_ROW     (UW_SKY_SUB + 1)
 #define UW_SKY_NEAR    32
 
-static DVECTOR g_sv[UW_SKY_ROW * UW_SKY_ROW];
-static int32_t g_sz[UW_SKY_ROW * UW_SKY_ROW];
+/* One spare: a row is projected as two threes, its sixth point the next row's first. */
+static DVECTOR g_sv[UW_SKY_ROW * UW_SKY_ROW + 1];
+static int32_t g_sz[UW_SKY_ROW * UW_SKY_ROW + 1];
 static uint8_t g_u [UW_SKY_ROW * UW_SKY_ROW];
 static uint8_t g_v [UW_SKY_ROW * UW_SKY_ROW];
 static uint8_t g_ok[UW_SKY_ROW * UW_SKY_ROW];
@@ -196,6 +197,30 @@ static int32_t sky_tile_span(int32_t len) {
     return s;
 }
 
+/* >>> THE MODEL AS IT STANDS THIS FRAME: its own corners, or those TURNED ONCE FOR
+   EACH ANGLE. <<< The angle lasts 1 << UW_SKY_SPIN_SHIFT frames; turned again at every
+   corner of every face it cost the Anzu's glide its frame rate. */
+#define UW_SKY_TURNED  64               /* the dome has 49, the cloud 38      */
+static SVECTOR        turned[UW_SKY_TURNED];
+static const SVECTOR *sky_v;
+
+static void sky_turn(void) {
+    int i, n = sky_smd->n_verts;
+    int32_t a = (++sky_spin_clock >> UW_SKY_SPIN_SHIFT) & 4095;
+    if (n > UW_SKY_TURNED) return;      /* it stands still                    */
+    sky_v = turned;
+    if (a == turned_at) return;
+    turned_at = a;
+    int32_t sn = isin(a), cs = icos(a);
+    for (i = 0; i < n; i++) {
+        const SVECTOR *v = &sky_smd->p_verts[i];
+        int32_t dx = v->vx - spin_cx, dz = v->vz - spin_cz;
+        turned[i].vx = (int16_t)(spin_cx + ((dx * cs - dz * sn) >> 12));
+        turned[i].vy = v->vy;
+        turned[i].vz = (int16_t)(spin_cz + ((dx * sn + dz * cs) >> 12));
+    }
+}
+
 static void draw_face(RenderContext *ctx, uint8_t *p, uint8_t *buf_end,
                       int32_t cx, int32_t cy, int32_t cz, int is_quad) {
     uint16_t *vi  = (uint16_t *)(p + 4);
@@ -221,15 +246,9 @@ static void draw_face(RenderContext *ctx, uint8_t *p, uint8_t *buf_end,
     }
 
     for (k = 0; k < 4; k++) {
-        SVECTOR *v = &sky_smd->p_verts[vk[k]];
-        if (sky_spin) {
-            int32_t dx = v->vx - spin_cx, dz = v->vz - spin_cz;
-            qx[k] = spin_cx + ((dx * spin_c - dz * spin_s) >> 12) + cx;
-            qz[k] = spin_cz + ((dx * spin_s + dz * spin_c) >> 12) + cz;
-        } else {
-            qx[k] = v->vx + cx;
-            qz[k] = v->vz + cz;
-        }
+        const SVECTOR *v = &sky_v[vk[k]];
+        qx[k] = v->vx + cx;
+        qz[k] = v->vz + cz;
         qy[k] = v->vy + cy;
         if (sky_gen_uv) {
             qu[k] = (k & 1) ? gu : 0;
@@ -282,19 +301,24 @@ static void draw_face(RenderContext *ctx, uint8_t *p, uint8_t *buf_end,
         int32_t ru = qu[1] + (((qu[3] - qu[1]) * t) >> UW_SKY_SHIFT);
         int32_t rv = qv[1] + (((qv[3] - qv[1]) * t) >> UW_SKY_SHIFT);
         int g = t * UW_SKY_ROW;
+        SVECTOR w[UW_SKY_ROW + 1];
+        for (s = 0; s <= UW_SKY_SUB; s++) {
+            w[s].vx = (int16_t)(lx + (((rx - lx) * s) >> UW_SKY_SHIFT));
+            w[s].vy = (int16_t)(ly + (((ry - ly) * s) >> UW_SKY_SHIFT));
+            w[s].vz = (int16_t)(lz + (((rz - lz) * s) >> UW_SKY_SHIFT));
+        }
+        w[UW_SKY_ROW] = w[UW_SKY_SUB];
+        gte_ldv3c(w);
+        gte_rtpt();
+        gte_stsxy3c(&g_sv[g]);
+        gte_stsz3c(&g_sz[g]);
+        gte_ldv3c(w + 3);
+        gte_rtpt();
+        gte_stsxy3c(&g_sv[g + 3]);
+        gte_stsz3c(&g_sz[g + 3]);
         for (s = 0; s <= UW_SKY_SUB; s++, g++) {
-            SVECTOR w;
-            w.vx  = (int16_t)(lx + (((rx - lx) * s) >> UW_SKY_SHIFT));
-            w.vy  = (int16_t)(ly + (((ry - ly) * s) >> UW_SKY_SHIFT));
-            w.vz  = (int16_t)(lz + (((rz - lz) * s) >> UW_SKY_SHIFT));
-            w.pad = 0;
             g_u[g] = (uint8_t)(lu + (((ru - lu) * s) >> UW_SKY_SHIFT));
             g_v[g] = (uint8_t)(lv + (((rv - lv) * s) >> UW_SKY_SHIFT));
-
-            gte_ldv0(&w);
-            gte_rtps();
-            gte_stsxy(&g_sv[g]);
-            gte_stsz(&g_sz[g]);
             g_ok[g] = (g_sz[g] > UW_SKY_NEAR) && on_screen(&g_sv[g]);
         }
     }
@@ -375,8 +399,8 @@ static void draw_upright_face(RenderContext *ctx, const uint8_t *p, uint8_t *buf
                               int32_t cx, int32_t cy, int32_t cz) {
     const uint16_t *vi = (const uint16_t *)(p + 4);
     const uint8_t  *uv = p + 20;
-    const SVECTOR  *a = &sky_smd->p_verts[vi[0]], *b = &sky_smd->p_verts[vi[1]];
-    int32_t  y0 = a->vy + cy, y1 = sky_smd->p_verts[vi[2]].vy + cy;
+    const SVECTOR  *a = &sky_v[vi[0]], *b = &sky_v[vi[1]];
+    int32_t  y0 = a->vy + cy, y1 = sky_v[vi[2]].vy + cy;
     int32_t  xl = a->vx + cx, zl = a->vz + cz, xd = b->vx - a->vx, zd = b->vz - a->vz;
     SVECTOR  w[6];
     uint32_t xy[2][6];
@@ -472,12 +496,8 @@ void underworld_sky_draw(RenderContext *ctx, int32_t cx, int32_t cy, int32_t cz)
     if (!sky_smd) return;
     uint8_t *buf_end = ctx->buffers[ctx->active_buffer].buffer + BUFFER_LENGTH;
 
-    sky_spin = (sky_model == UW_SKY_DOME);
-    if (sky_spin) {
-        int32_t a = (++sky_spin_clock >> UW_SKY_SPIN_SHIFT) & 4095;
-        spin_s = isin(a);
-        spin_c = icos(a);
-    }
+    sky_v = sky_smd->p_verts;
+    if (sky_model != UW_SKY_RING) sky_turn();
 
     uint8_t *p = (uint8_t *)sky_smd->p_prims;
     int i, n = sky_smd->n_prims;

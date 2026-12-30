@@ -109,8 +109,8 @@ static void clear_attacks(void) {
     light_t = lit = staff = 0;
     flash_t = bar_t = 0;
     for (i = 0; i < E_FB_POOL; i++) ball[i].t = 0;
-    sound_stop(SFX_LASER);
-    sound_stop(SFX_ROAR);
+    sound_stop(SFX_LIGHT_BEAM);
+    sound_stop(SFX_ENL_SPEECH);
 }
 
 void anzu_enlightened_fight_reset(void) {
@@ -126,9 +126,11 @@ void anzu_enlightened_fight_begin(void) {
 }
 
 /* ---- The light ---------------------------------------------------------------------------- */
+/* Its sound starts with the white and is as long as white and red together. */
 static void light_begin(void) {
     light_t   = 1;
     light_hit = 0;
+    sound_play(SFX_LIGHT_BEAM);
 }
 
 static int cell_of(int32_t p) {
@@ -178,11 +180,9 @@ static void light_tick(void) {
     int k;
     if (light_t <= 0) return;
     light_t++;
-    if (light_t == E_L_WHITE + E_L_TURN) sound_play(SFX_LASER);
     out = light_t - (E_L_WHITE + E_L_TURN + E_L_RED);
-    if (out >= E_L_GONE) { light_t = 0; sound_stop(SFX_LASER); return; }
-    if (out > 0) { sound_set_volume(SFX_LASER, SOUND_VOL_MAX - (SOUND_VOL_MAX * out) / E_L_GONE); return; }
-    if (light_t < E_L_WHITE + E_L_TURN || light_hit || game_over) return;
+    if (out >= E_L_GONE) { light_t = 0; return; }
+    if (out > 0 || light_t < E_L_WHITE + E_L_TURN || light_hit || game_over) return;
     for (k = 0; k < boxes; k++)
         if (px >= box[k].x0 && px < box[k].x1 && pz >= box[k].z0 && pz < box[k].z1) {
             light_hit = 1;
@@ -295,7 +295,6 @@ static void glide_pass(int k) {
     leg  = 0;
     anzu_enlightened_play(ANL_GLIDE, 0, ANL_HOLD - 1, 0, ANL_TICKS);
     light_lanes();
-    sound_play(SFX_ROAR);
     enter(E_GLIDE);
 }
 
@@ -312,7 +311,8 @@ static void glide_tick(void) {
         anzu_enlightened_play(ANL_GLIDE, ANL_HOLD, ANL_HOLD_LAST, 1, ANL_TICKS);
     if (t < leg_t[leg]) return;
     t = 0;
-    if (++leg == E_LEGS && pass) enter(E_IDLE);
+    if (++leg == E_LEG_OVER) sound_play(SFX_ENL_SPEECH);    /* at the edge, and across */
+    if (leg == E_LEGS && pass) enter(E_IDLE);
 }
 
 /* ---- All of it ---------------------------------------------------------------------------------- */

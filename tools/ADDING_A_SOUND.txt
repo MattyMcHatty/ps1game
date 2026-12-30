@@ -231,6 +231,10 @@ clip in sound.c first, or ask "what if" without editing anything:
     py tools\spu_budget.py
     py tools\spu_budget.py SFX_TNTCL_DIE:CATACOMBS
 
+As of THE ANZU ENLIGHTENED'S DEATH (Dec 2026): the Sky has a bank of its own,
+SND_BANK_ANZU_SKY, because EMERGE did not fit the Anzu's. CATACOMBS is still the
+largest and sets `spare`, 59,760. 8192 is the next free bit; sfx_bank[] is 16 wide.
+
 As of SHARUR'S CHARGE HUM AND FIREBALL (Nov 2026), both made RESIDENT:
 
     bank_base 0x3A710   region 284912

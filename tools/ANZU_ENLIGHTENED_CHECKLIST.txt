@@ -82,7 +82,7 @@ src/anzu_boss3.c. The parts it is hit on: tools/gen_anzu_enlightened_parts.py.
       tail and the camera after it, white, a fade twice as long as the others', the
       Tablet to the camera, the 'thank you' screen. From mid-glide it is flown back
       over the edge first
-  [x] EXPLODE twice; twinkle 1, 2 and 3 as the Tablet comes, at half and full speed
+  [x] EMERGE once as it whitens and fades (EXPLODE twice at first); twinkle 1, 2 and 3 as the Tablet comes, at half and full speed
 
 CHECKED IN HEADLESS REDUX, no exceptions
   [x] Pictures of every attack, and of the death from the beams and from mid-glide
@@ -102,10 +102,22 @@ DECIDED ALONG THE WAY - each is one constant or one line
   - The four corner squares are never lit: the walls cut them off.
   - The tail counts as a hit, or Sharur's blade would pass under it.
   - Shots go through this arena's invisible walls; the player still does not.
-  - Sounds the brief did not name: ROAR as it dives, LASER as the light turns red,
-    FIREBALL a ball. The music stops when it dies.
+  - A sound the brief did not name: FIREBALL, one a ball. The music stops when it dies.
   - The red and the fire take the blue out of the sky first: added alone, they came
     out pink and white.
 
 NOT TESTED BY HAND: how hard it is, and real hardware, where filling the screen with
 see-through light costs time that the emulator does not count.
+
+SOUNDS CHANGED, AND THE SKY TURNS (30 Dec 2026)
+  [x] 'light beam' as the white comes up, in the Light Beams and in both passes of the
+      Glide. 220 frames: it ends as the red starts to go. The laser is out of this fight
+  [x] 'enlightened speech' as it comes over the edge and starts across, both passes.
+      The roar is out of this fight. Both sounds stop if it dies
+  [x] The cloud turns at the Chamber of Destiny's rate, about nine minutes a time round
+      (UW_SKY_SPIN_SHIFT, src/underworld_sky.c). No holes at any angle; the Chamber's own
+      dome looked at too
+  [x] 60 fps, none dropped, over every angle of the sky: 250 of 262 hblanks at worst. The
+      sky's corners are turned once an angle, not once a face, or the glide dropped frames
+  [x] EMERGE did not fit the Anzu bank with the rest, so this arena has a sound bank of
+      its own, SND_BANK_ANZU_SKY. Loads coming from Caged Pillars too

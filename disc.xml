@@ -324,6 +324,7 @@
                 <file name="ROAR.VAG"     type="data" source="C:\Users\virtu\Documents\ps1game\sounds\roar.vag"/>
                 <file name="SNARE.VAG"    type="data" source="C:\Users\virtu\Documents\ps1game\sounds\snare.vag"/>
                 <file name="ENLSPEK.VAG"  type="data" source="C:\Users\virtu\Documents\ps1game\sounds\enlspeech.vag"/>
+                <file name="LGHTBEAM.VAG" type="data" source="C:\Users\virtu\Documents\ps1game\sounds\lightbeam.vag"/>
             </dir>
             <!-- Room textures live in a subdirectory too (same reason as SND):
                  adding them to the ROOT pushed its directory records past one

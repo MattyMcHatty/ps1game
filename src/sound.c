@@ -111,6 +111,7 @@ static const char *sfx_files[SFX_COUNT] = {
     "\\SND\\ROAR.VAG;1",
     "\\SND\\SNARE.VAG;1",
     "\\SND\\ENLSPEK.VAG;1",
+    "\\SND\\LGHTBEAM.VAG;1",
 };
 
 /* Which bank(s) each effect belongs to — a MASK of SoundBank bits, so an effect
@@ -241,8 +242,9 @@ static const uint16_t sfx_bank[SFX_COUNT] = {   /* eleven banks: 16 bits */
                        SND_BANK_ANZU |      /* ...and the Anzu's */
                        SND_BANK_SEAL,       /* ...and the Seal's blasts */
     /* ...and THE SEAL's lines lighting (src/seal.c), in that room's own bank:
-       70 KB did not fit Lamashtu's. */
-    [SFX_EMERGE]     = SND_BANK_BOSS | SND_BANK_SEAL,
+       70 KB did not fit Lamashtu's. And the Anzu Enlightened's death, whose
+       arena has a bank to itself for the same reason. */
+    [SFX_EMERGE]     = SND_BANK_BOSS | SND_BANK_SEAL | SND_BANK_ANZU_SKY,
     /* THE DEMON SPEAKS IN BOTH BOSS ROOMS, so it is in both banks — the same
        two-copies answer SFX_GATE and SFX_RUMBLE below already take. Asag's
        opening puts one line of it over each of its two subtitles, exactly as
@@ -442,11 +444,11 @@ static const uint16_t sfx_bank[SFX_COUNT] = {   /* eleven banks: 16 bits */
     /* Destiny's Door's ceremony, PLINTH only: src/heros_plinth.c is the one
        caller. See sound.h for lengths and voices. */
     [SFX_SPIRIT_DESC] = SND_BANK_PLINTH,
-    /* ...and ANZU: the Tablet of Destinies at the end of the game (src/anzu_boss3.c).
-       17,856 B more in a bank that stays under the largest. */
-    [SFX_TWINKLE1]   = SND_BANK_PLINTH | SND_BANK_ANZU,
-    [SFX_TWINKLE2]   = SND_BANK_PLINTH | SND_BANK_ANZU,
-    [SFX_TWINKLE3]   = SND_BANK_PLINTH | SND_BANK_ANZU,
+    /* ...and ANZU_SKY: the Tablet of Destinies at the end of the game
+       (src/anzu_boss3.c). */
+    [SFX_TWINKLE1]   = SND_BANK_PLINTH | SND_BANK_ANZU_SKY,
+    [SFX_TWINKLE2]   = SND_BANK_PLINTH | SND_BANK_ANZU_SKY,
+    [SFX_TWINKLE3]   = SND_BANK_PLINTH | SND_BANK_ANZU_SKY,
     /* Destiny's Door's transition (src/door_anim.c, DOOR_PANEL_DESTINY),
        PLINTH only. A door sound's bank is the bank of the room being LEFT,
        and the door runs both ways between Hero's Plinth and the Chamber of
@@ -465,8 +467,9 @@ static const uint16_t sfx_bank[SFX_COUNT] = {   /* eleven banks: 16 bits */
     [SFX_CLMN_RUMBLE] = SND_BANK_ANZU,
     [SFX_ROAR]       = SND_BANK_ANZU,
     /* The Anzu Enlightened's: the Sky only (sound.h). */
-    [SFX_SNARE]      = SND_BANK_ANZU,
-    [SFX_ENL_SPEECH] = SND_BANK_ANZU,
+    [SFX_SNARE]      = SND_BANK_ANZU_SKY,
+    [SFX_ENL_SPEECH] = SND_BANK_ANZU_SKY,
+    [SFX_LIGHT_BEAM] = SND_BANK_ANZU_SKY,
 };
 
 /* Which SPU voice a sound plays on. Short one-shot effects share a small pool
@@ -882,6 +885,7 @@ static int sfx_channel(SfxID id) {
     if (id == SFX_ROAR)        return 13;   /* SFX_GAS's     (GARDEN) one-shot */
     if (id == SFX_SNARE)       return 13;   /* SFX_ROAR's      (ANZU) one-shot */
     if (id == SFX_ENL_SPEECH)  return 20;   /* SFX_DMNSPEAK's  (ANZU) one-shot */
+    if (id == SFX_LIGHT_BEAM)  return 15;   /* SFX_LASER's     (ANZU) one-shot */
     if (id == SFX_CURSOR)      return 10;
     if (id == SFX_SELECT)      return 11;
     if (id == SFX_BACK)        return 12;

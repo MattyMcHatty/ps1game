@@ -29,7 +29,7 @@
              goes round with it, to one. SFX_TWINKLE1 as it appears, 2 at half speed, 3
              at full
      BURN    at full speed: it shakes and turns white, then fades away, twice as long as
-             any other boss, SFX_EXPLODE twice over
+             any other boss, SFX_EMERGE over it all
      CLOSE   the camera stops, and the Tablet comes tumbling up to it
      END     main.c starts the sign-off screen (src/trial_end.h) over that picture
 

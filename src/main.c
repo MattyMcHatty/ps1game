@@ -6015,8 +6015,8 @@ int main(int argc, const char **argv) {
                    SND_BANK_ANZU in src/sound.h. Before the chapter test,
                    which it would otherwise match. */
                 (pending_area == STATE_BIRD_CAGE ||
-                 pending_area == STATE_CAGED_PILLARS ||
-                 pending_area == STATE_ANZU_SKY) ? SND_BANK_ANZU :
+                 pending_area == STATE_CAGED_PILLARS) ? SND_BANK_ANZU :
+                (pending_area == STATE_ANZU_SKY) ? SND_BANK_ANZU_SKY :
                 area_is_underworld(pending_area) ? SND_BANK_UNDERWORLD :
                 area_is_catacombs(pending_area) ? SND_BANK_CATACOMBS :
                 SND_BANK_HOUSE);

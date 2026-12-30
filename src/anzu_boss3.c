@@ -36,9 +36,9 @@
 #define B3_T_D_IN       90      /* ...the first of it coming past the camera  */
 #define B3_D_TABLET  34953      /* 2 turns a second, in 256ths of 4096ths a frame */
 #define B3_D_CAMERA  17476      /* 1 turn a second                            */
-/* >>> TWICE EVERY OTHER BOSS'S, WHICH IS SFX_EXPLODE TWICE. <<< Theirs is 232 of
-   shaking and 90 of fading, 322 frames, the length of the clip (src/lamashtu_boss.c). */
-#define B3_T_D_EXPLODE 322
+/* >>> TWICE EVERY OTHER BOSS'S. <<< Theirs is 232 of shaking and 90 of fading
+   (src/lamashtu_boss.c). Over it, SFX_EMERGE once: 668 frames, so it is still dying
+   away as the Tablet comes up to the camera. */
 #define B3_T_D_WHITE   120      /* it turns white ...                         */
 #define B3_T_D_BURN    464      /* ... shaking harder all the while           */
 #define B3_T_D_GONE    180      /* and fades away                             */
@@ -155,7 +155,7 @@ void anzu_boss3_reset(void) {
     tails = 0;
     sound_stop(SFX_SNARE);
     sound_stop(SFX_ENL_SPEECH);
-    sound_stop(SFX_EXPLODE);
+    sound_stop(SFX_EMERGE);
     anzu_enlightened_reset();
     anzu_enlightened_fight_reset();
 }
@@ -342,7 +342,7 @@ void anzu_boss3_update(void) {
         tablet_to(from_x, from_y, from_z);
         tab_turn = (tab_turn + 90) & 4095;
         if (state == B3_D_BURN) {
-            if (t == 1 || t == 1 + B3_T_D_EXPLODE) sound_play(SFX_EXPLODE);
+            if (t == 1) sound_play(SFX_EMERGE);
             anzu_enlightened_glow(t >= B3_T_D_WHITE ? 255 : (255 * t) / B3_T_D_WHITE);
             anzu_enlightened_shake((B3_D_SHAKE * t) / B3_T_D_BURN);
             /* All white, the light alone is the same picture, and can go out. */

@@ -18,7 +18,7 @@
    is what clears the second stage's memory.
 
    THE SKYBOX is src/underworld_sky.c's third model: a closed ring, radius 20000,
-   centred on the arena. Its texture is OURS: clouds, 4bpp as supplied (16 colours),
+   centred on the arena, turning like the Chamber of Destiny's stars. Its texture is OURS: clouds, 4bpp as supplied (16 colours),
    at the hay's place, x768 y0 CLUT (80,511).
 
    NOT SAVED, like Caged Pillars: no save point, no slot in world.c's table.
