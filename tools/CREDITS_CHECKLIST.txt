@@ -1,0 +1,43 @@
+THE END CREDITS AND THE NEW GAME PLUS SAVE - CHECKLIST
+======================================================
+30 Dec 2026. The whole sequence is src/credits.c; its beats are in
+src/credits.h. It replaced src/trial_end.c, the old 'thank you' screen.
+
+THE CREDITS
+  [x] Both endings lead here (the Enraged without the Tablet, the Enlightened)
+  [x] Fade to the title's purple; 3 s of silence; the Enraged's music
+  [x] A texture bank of its own (TEXBANK_CREDITS, \TEXCRED\)
+  [x] Text and both logos fade in off the bottom and scroll up
+  [x] Stops with the Electric Reload logo in the middle, holds, fades with
+      the music
+
+THE PAGES AFTER THEM
+  [x] Atomic Rounds, with the texture
+  [x] 'You failed to save the world', only without the Tablet of Destinies
+  [x] Do you wish to save? / Are you sure?
+  [x] The save menu, then the title
+
+THE SAVE
+  [x] A brand new game in the Delivery Area, titled NEW GAME PLUS
+  [x] That title in rainbow, in the save menu and in Load Game
+  [x] Loads
+
+CHECKS
+  [x] Seen running in the emulator, no exceptions, no dropped frames
+  [x] The heap: every boss clip still loads (Bird Cage 16/12/15/22, Caged
+      Pillars 14/19/19, The Sky 20/27/27), and since the overlay the program is
+      0.4 KB SMALLER than before the credits: 11 KB spare in Caged Pillars
+  [x] The scroll runs on the vblank clock: 1 px every 2, none missed in 2300
+  [x] A new game holds no items. The Wax Cube and the Green and Yellow Key
+      Stones used to survive into one (item_pickups_reset)
+  [x] VRAM maps, texture banks, disc root
+
+THE OVERLAY (tools/ADDING_AN_OVERLAY.txt)
+  [x] src/credits_ovl.c is on the disc until an ending; src/credits.c, the fade
+      and the loader, is all that stays in RAM. 5.1 KB back
+  [x] Every run above again on it; a quit half way and a second ending; a
+      damaged file goes to the title
+
+NOT BUILT YET (New Game Plus itself)
+  [ ] Atomic Rounds: the ammunition, its icon in every room, the trade
+  [ ] What a FLAG_NEW_GAME_PLUS game does differently

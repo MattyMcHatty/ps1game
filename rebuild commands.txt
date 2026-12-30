@@ -59,8 +59,13 @@ MANUAL REBUILD (if cmake --build is unavailable or ninja is used directly)
 MANUAL elf2x (only needed if the post-build hook somehow did not run)
 ----------------------------------------------------------------------
     "C:\Users\virtu\Documents\PSn00bSDK\bin\elf2x.exe" ^
-        "C:\Users\virtu\Documents\ps1game\build\HORROR.exe" ^
+        "C:\Users\virtu\Documents\ps1game\build\HORROR_main.elf" ^
         "C:\Users\virtu\Documents\ps1game\build\HORROR2.BIN"
+
+    HORROR_main.elf, NOT HORROR.exe: since 30 Dec 2026 HORROR.exe also holds the
+    overlays (tools\ADDING_AN_OVERLAY.txt). The same hook makes HORROR_main.elf
+    (HORROR.exe without them) and build\CREDITS.OVL, which disc.xml packs. All
+    three must come from the same build.
 
     Run this BEFORE mkpsxiso if you suspect HORROR2.BIN is stale.
     Confirm by checking that HORROR2.BIN's timestamp is newer than HORROR.exe.

@@ -199,7 +199,7 @@
 #include "hadad.h"
 #include "rabisu.h"
 #include "rabisu_boss.h"
-#include "trial_end.h"
+#include "credits.h"
 #include "delivery_intro.h"
 #include "world.h"
 #include "fatdoor.h"
@@ -439,7 +439,7 @@ void reset_game(RenderContext *ctx) {
                               the title mid-scene, which would otherwise carry a
                               pitched camera and a running speech clip out of the
                               room with it. */
-    trial_end_reset();     /* ...and the sign-off screen The Hatch drops into */
+    credits_reset();       /* ...and the end credits */
     delivery_intro_reset();/* ...and any half-played arrival sequence. This runs
                               BEFORE the arrival is armed on the New Game path
                               (see the frontend hook), so it never cancels the
@@ -480,6 +480,35 @@ void reset_game(RenderContext *ctx) {
                                the rest of game_flags.                      */
     setRGB0(&ctx->buffers[0].draw_env, 0, 0, 0);
     setRGB0(&ctx->buffers[1].draw_env, 0, 0, 0);
+}
+
+/* From an ending's room, faded to the title's purple, into STATE_CREDITS.
+
+   >>> THE SESSION IS OVER HERE, not when the credits are. <<< The game is reset and
+   the world rebuilt as New Game does it, so what the save menu at the end of the
+   credits writes is a brand new game in the Delivery Area. That also leaves the
+   return-to-title hook nothing of it to give back. */
+static void begin_credits(RenderContext *ctx) {
+    int with_tablet = (player_items & (1 << ITEM_TABLET_OF_DESTINIES)) != 0;
+    world_silence_monsters();
+    cdaudio_stop();
+    DrawSync(0);                      /* the last frame may still be drawing */
+    /* The boss's model first, as ever: everything below reads the disc. */
+    rabisus_free_model();
+    asags_free_model();
+    lamashtus_free_model();
+    anzus_free_model();
+    anzu_enraged_free_model();
+    anzu_enlightened_free_model();
+    reset_game(ctx);                  /* ...which stops the credits too, so: */
+    credits_start(with_tablet);
+    render_set_clear_colour(ctx, TITLE_BG_R, TITLE_BG_G, TITLE_BG_B);
+    current_area = STATE_DELIVERY_AREA;
+    world_new_game();
+    area_bank_sync(STATE_CREDITS);
+    credits_upload_textures();
+    texmgr_loading_done();
+    game_state = STATE_CREDITS;
 }
 
 /* Read one area's mesh into the shared room arena, evicting whatever room was
@@ -687,6 +716,8 @@ static int soft_reset_allowed(GameState s) {
         case STATE_LADDER_ANIM:
         case STATE_SAVE_MENU:
             return 0;
+        case STATE_CREDITS:
+            return !credits_card_open();   /* its save menu, the same */
         default:
             return 1;
     }
@@ -911,10 +942,10 @@ static void update_current_area(GameState area) {
            WITH BOTH OF THE CHAMBER OF DESTINY'S PRIZES, Sharur and the REAL
            Tablet (the fake one is another item), there is a third stage: the
            sky is loaded under that white, which is also what frees this stage.
-           WITHOUT BOTH, THE END OF THE GAME AS IT STANDS: the sign-off screen
-           comes up out of the white (src/trial_end.h). Its branch at the foot of
-           main() owns the frame from the next one on. */
-        if (anzu_boss2_finished() && !trial_end_active()) {
+           WITHOUT BOTH, THE END OF THE GAME: the white fades to the end credits
+           (src/credits.h). Their branch at the foot of main() owns the frame from
+           the next one on. */
+        if (anzu_boss2_finished() && !credits_fading()) {
             if ((player_weapons & (1 << WEAPON_SHARUR)) &&
                 (player_items & (1 << ITEM_TABLET_OF_DESTINIES))) {
                 pending_area      = STATE_ANZU_SKY;
@@ -923,7 +954,7 @@ static void update_current_area(GameState area) {
                 white_transition  = 1;
                 game_state        = STATE_LOADING;
             } else {
-                trial_end_start();
+                credits_fade_start();
             }
         }
         return;
@@ -933,15 +964,14 @@ static void update_current_area(GameState area) {
         anzu_boss3_update();
         player_status_update();
         update_particles();
-        /* Its death is THE END OF THE GAME: the sign-off screen (src/trial_end.h)
-           fades in over the Tablet, held in front of the camera. */
-        if (anzu_boss3_finished() && !trial_end_active()) trial_end_start();
+        /* Its death is THE END OF THE GAME: the Tablet, held in front of the
+           camera, fades to the end credits (src/credits.h). */
+        if (anzu_boss3_finished() && !credits_fading()) credits_fade_start();
         return;
     }
     /* ...and THE SEAL's scene (src/seal.h): the camera rising off the player
        and circling the seal while its lines light and it blows. Nothing else
-       is in the room. It runs on into the sign-off screen, whose own branch at
-       the foot of main() owns the frame from then on. */
+       is in the room. */
     if (area == STATE_SEAL && seal_cutscene()) {
         seal_cutscene_update();
         player_status_update();
@@ -1267,11 +1297,7 @@ static void update_current_area(GameState area) {
 
        THE DROP'S TRANSITION IS TAKEN HERE and not in the room's block below,
        because the descent never reaches it: hatch_puzzle_active() is true for
-       the whole of the fall. It lands in STATE_ASAG_ARENA (src/asag_arena.h).
-
-       For one build this line armed src/trial_end.c instead, which ended the
-       trial at the bottom of the shaft. That screen now follows the Anzu
-       Enraged's death (Caged Pillars, above). */
+       the whole of the fall. It lands in STATE_ASAG_ARENA (src/asag_arena.h). */
     if (area == STATE_THE_HATCH && hatch_puzzle_active()) {
         update_zombies();
         update_spiders();
@@ -1302,10 +1328,7 @@ static void update_current_area(GameState area) {
                not been decided, so the only ways out of it are the debug level
                select and dying. That is deliberate and it is written down in
                the arena's header — it means a save made BEFORE this drop is the
-               only route back into the rest of the game.
-
-               For one build this line armed the trial-end sign-off instead
-               (src/trial_end.h). That screen follows the Anzu Enraged's death now. */
+               only route back into the rest of the game. */
             pending_area = STATE_ASAG_ARENA;
             /* >>> THE MUSIC STOPS BEFORE THE TRANSITION STARTS, NOT AFTER. <<<
                It used to be the other way round and could not stay that way:
@@ -5377,6 +5400,8 @@ int main(int argc, const char **argv) {
     anzu_enraged_load_assets();   /* ...and that stage's skin. */
     anzu_sky_load_assets();       /* ...and the third's: ONE (the clouds) */
     anzu_enlightened_load_assets(); /* ...and that stage's skin. */
+    credits_load_assets();        /* ...and the end credits': FOUR, in a bank of
+                                     their own. */
     anzu_load_assets();           /* ...and its boss's skin: ONE deferred
                                      registration, header only. Its mesh and
                                      clip are ROOM-SCOPED, read on the way
@@ -5784,6 +5809,14 @@ int main(int argc, const char **argv) {
             if (intro_finished()) {
                 handle_menu_open_arm();   /* Start may still be down from a skip */
                 game_state = STATE_DELIVERY_AREA;
+            }
+        } else if (game_state == STATE_CREDITS) {
+            /* THE END CREDITS (src/credits.h), out of the fade below. */
+            credits_update();
+            credits_draw(&ctx);
+            if (credits_finished()) {
+                reset_game(&ctx);
+                game_state = STATE_TITLE;
             }
         } else if (game_state == STATE_MENU) {
             /* The area keeps running in the background (enemies move, gravity
@@ -8262,24 +8295,16 @@ int main(int argc, const char **argv) {
                    game_state == STATE_ANZU_SKY) {
             if (game_over) {
                 draw_lose_screen(&ctx);
-            } else if (trial_end_active()) {
-                /* THE END OF THE BUILD (src/trial_end.h), armed by The Hatch the
-                   frame the descent reaches the bottom of the shaft. It owns the
-                   screen exactly the way the game-over screen does: nothing in
-                   the room ticks, no menu, no HUD, and Start goes to the title.
-
-                   The room is still DRAWN for the four seconds of the fade —
-                   that is what is being faded — and not for a frame longer. It
-                   is drawn WITHOUT its update, so the hatch descent is frozen on
-                   its last frame under the wash, which is what is wanted: the
-                   fall is over. */
-                trial_end_update();
-                if (trial_end_world_visible())
+            } else if (credits_fading()) {
+                /* AN ENDING, FADING TO THE CREDITS (src/credits.h). Nothing in the
+                   room ticks, no menu, no HUD; it is drawn, frozen, because it is
+                   what is being faded. */
+                credits_fade_update();
+                if (credits_fade_done()) {
+                    begin_credits(&ctx);
+                } else {
                     draw_current_area(&ctx, game_state);
-                trial_end_draw(&ctx);
-                if (trial_end_finished()) {
-                    reset_game(&ctx);
-                    game_state = STATE_TITLE;
+                    credits_fade_draw(&ctx);
                 }
             } else {
                 /* Capture the area first: handle_menu_open may switch game_state
@@ -8691,9 +8716,9 @@ int main(int argc, const char **argv) {
         if (!IS_FRONTEND(prev_state) && game_state == STATE_TITLE) {
             cdaudio_stop();
             /* Every route back to this screen arrives with buttons still down —
-               Start from the game-over and trial-end screens, all six of the
-               soft-reset combo from a quit — and the title's edge detector would
-               otherwise treat the release-and-repress of nothing as a fresh
+               Start from the game-over screen, Circle from the credits, all six
+               of the soft-reset combo from a quit — and the title's edge
+               detector would otherwise treat the release-and-repress of nothing as a fresh
                press. Swallow the lot. */
             title_input_arm();
             /* A session abandoned part way through Asag's ending must not arm a

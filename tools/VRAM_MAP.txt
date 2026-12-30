@@ -144,6 +144,7 @@ TEXTURE PIXEL SLOTS  (Voff = y %% 256; Voff>=128 is window-sensitive)
   graveolver.tim       4       912     0    64    64     0   0,508
   hadad_stp1_64.tim    4       928     0   128   128     0   256,508
   tntcl_idle.tim       4       352    64    64    64    64   128,511
+  credits_atomic.tim   4       704    64    64    64    64   672,32
   ghit.tim             4       896    64    16    16    64   0,510
   scat_rnds.tim        4       904    64    32    32    64   560,481
   bld_prl.tim          4       912    64    32    32    64   512,481
@@ -247,6 +248,7 @@ TEXTURE PIXEL SLOTS  (Voff = y %% 256; Voff>=128 is window-sensitive)
   title_logo_b.tim     8        64   484   128    16   228   672,500  <-- Voff>=128
 
 CLUT SLOTS  (8bpp = 256 words wide, 4bpp = 16)
+  y=32   x[672,688)  credits_atomic.tim
   y=480  x[80,96)  adapa_a.tim
   y=480  x[96,112)  adapa_b.tim
   y=480  x[272,288)  bed.tim
@@ -735,6 +737,7 @@ OVERLAP CHECK
   shelf_incinerator.tim                    trees.tim            time-shared (streaming)
   shelf_incinerator.tim                    hell bg.tim          time-shared (streaming)
   chain.tim                                gravel_gs.tim        time-shared (streaming)
+  chain.tim                                credits_atomic.tim   time-shared (streaming)
   chain.tim                                poison_flower_base_gh.tim time-shared (streaming)
   chain.tim                                rusty.tim            time-shared (streaming)
   chain.tim                                rusty_fence.tim      time-shared (streaming)
@@ -909,6 +912,7 @@ OVERLAP CHECK
   gaol door.tim                            trck_clue.tim        time-shared (streaming)
   gaol door.tim                            trees.tim            time-shared (streaming)
   gaol door.tim                            hell bg.tim          time-shared (streaming)
+  gravel_gs.tim                            credits_atomic.tim   time-shared (streaming)
   gravel_gs.tim                            poison_flower_base_gh.tim time-shared (streaming)
   gravel_gs.tim                            rusty.tim            time-shared (streaming)
   gravel_gs.tim                            rusty_fence.tim      time-shared (streaming)
@@ -1090,6 +1094,17 @@ OVERLAP CHECK
   lumberer_b.tim                           xt_dr_lft_hlf.tim    time-shared (streaming)
   mansion.tim                              column.tim           time-shared (streaming)
   mansion.tim                              ninurta statue bottom.tim time-shared (streaming)
+  credits_atomic.tim                       rusty.tim            time-shared (streaming)
+  credits_atomic.tim                       rusty_fence.tim      time-shared (streaming)
+  credits_atomic.tim                       stable glyphs.tim    time-shared (streaming)
+  credits_atomic.tim                       destiny tablet.tim   time-shared (streaming)
+  credits_atomic.tim                       destinys door frame bottom right.tim time-shared (streaming)
+  credits_atomic.tim                       heavens gate right.tim time-shared (streaming)
+  credits_atomic.tim                       lightning tablet puzzle.tim time-shared (streaming)
+  credits_atomic.tim                       ninurta tablet bottom right.tim time-shared (streaming)
+  credits_atomic.tim                       sharur tablet.tim    time-shared (streaming)
+  credits_atomic.tim                       wing tablet.tim      time-shared (streaming)
+  credits_atomic.tim                       upstairs.tim         time-shared (streaming)
   title_logo_a.tim                         destinys door frame top right.tim time-shared (streaming)
   title_logo_a.tim                         heavens stairs.tim   time-shared (streaming)
   title_logo_a.tim                         ninurta tablet top right.tim time-shared (streaming)

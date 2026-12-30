@@ -9,6 +9,13 @@
    overwrite -> confirm -> write -> result, then returns to the game. */
 
 void save_menu_open(void);              /* enter the flow (seeds button edges) */
+
+/* The same flow for the END CREDITS (src/credits.c), which have already reset the
+   game: it writes that brand new game as SAVE_TITLE_NEW_GAME_PLUS, and closing it
+   sets save_menu_closed() instead of going back to a room. A save that fails goes
+   back to the card choice, so a missing card does not cost the player the prize. */
+void save_menu_open_new_game_plus(void);
+int  save_menu_closed(void);
 void save_menu_update(void);            /* per-frame input + the deferred write */
 void save_menu_draw(RenderContext *ctx);
 

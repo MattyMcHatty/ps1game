@@ -33,4 +33,8 @@ const uint8_t *btn_glyph_lookup(char c, uint8_t *r, uint8_t *g, uint8_t *b);
    button codes as coloured 5x7 pixel tiles — sorted at ot[ot_idx]. */
 void btn_prompt_draw(RenderContext *ctx, int x, int y, const char *s, int ot_idx);
 
+/* `s` in the debug font at (x,y), every letter its own colour and the colours
+   running through it. For a NEW GAME PLUS save's title. */
+void rainbow_text_draw(RenderContext *ctx, int x, int y, const char *s, int ot_idx);
+
 #endif

@@ -68,7 +68,7 @@ THE ENRAGED'S FIGHT (src/anzu_enraged_fight.c; what it does: src/anzu_enraged.h)
   [x] After three sets: the middle, the spin, the fire, the wave. 20 HP and
       carried to the wall
   [x] Death: red pulses quickening, white, the screen white, then the
-      'thank you' screen (src/trial_end.c). Start from there to the title is
+      'thank you' screen (the end credits, src/credits.c, since 30 Dec). Start from there to the title is
       that screen's own code, unchanged, and was not pressed in testing
   [x] 20 HP, nothing it is weak to
 

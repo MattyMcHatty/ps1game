@@ -307,8 +307,7 @@ static const DhLine LINES[DH_LINE_COUNT] = {
 #define DH_RED_G     0
 #define DH_RED_B     0
 
-/* OT slot 2: in front of the scene, behind trial_end's wash at ot[1], so the
-   sign-off dissolves the lines away with the white. Sorted BEFORE the white's
+/* OT slot 2: in front of the scene, behind ot[1]. Sorted BEFORE the white's
    tile in the same slot: LIFO, so the text is drawn after the white, never
    under it (src/seal.c's line, the same note). */
 #define DH_OT_TEXT   2
@@ -396,8 +395,7 @@ static void draw_lines(RenderContext *ctx) {
 }
 
 /* ---- The white -------------------------------------------------------------
-   src/seal.c's draw_white: an ADDITIVE full-screen tile at ot[2], which
-   trial_end's wash at ot[1] subtracts back down and dissolves to its purple.
+   src/seal.c's draw_white: an ADDITIVE full-screen tile at ot[2].
    Up out of the Seal's white at the start, back to white at the end. */
 static int32_t white_level(void) {
     if (state == DH_WHITE) return 255;

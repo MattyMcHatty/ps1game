@@ -70,6 +70,7 @@ TEXMGR REGISTRATIONS  (bytes READ at a door - since Nov 2026 texmgr streams
   ahriman.c                2         36864
   attic_exit.c             2         36864
   crawler.c                2         36864
+  credits.c                4         36864
   golem.c                  2         36864
   lightning_tablet.c       2         36864
   lumberer.c               2         36864
@@ -139,8 +140,8 @@ TEXMGR REGISTRATIONS  (bytes READ at a door - since Nov 2026 texmgr streams
   lms_creep.c              1          6144
   maggot.c                 1          6144
   creep.c                  1          4096
-  TOTAL                    145     1810432
-  TEXMGR_MAX               152               <- src/texmgr.c; 7 spare, checked at build time
+  TOTAL                    149     1847296
+  TEXMGR_MAX               152               <- src/texmgr.c; 3 spare, checked at build time
 
 DEFERRED REGISTRATIONS  (registered at startup, NOT read until a chapter door)
   none
@@ -224,9 +225,9 @@ ROOM-SCOPED LOADS  (read on entry, freed again - NOT permanent)
   so FREE AT REST must stay comfortably above the largest of them.
 
 THE HEAP
-  _end (heap start)   0x80192558
+  _end (heap start)   0x801923BC
   heap top            0x801FFFF8   <- InitHeap; the STACK starts at 0x801FFF00
-  heap size             301032 bytes (294 KB)
+  heap size             301444 bytes (294 KB)
   stack floor         0x801DBD40   <- MEASURED $sp; main()'s RenderContext
   stack reserve         148152 bytes (145 KB)  <- NOT usable heap
 
@@ -234,10 +235,10 @@ THE HEAP
   (streamed, not held: largest room set 260096 bytes, CHAMBER_OF_DESTINY; one TIM at a
    time, so the door's transient is the largest TIM, 18432 bytes)
   kept buffers           19500 bytes (19 KB)   6.5%
-  chapter-scoped         18816 bytes (18 KB)   6.3%
-  PERMANENT TOTAL        75180 bytes (73 KB)  25.0%
-  FREE AT REST          225852 bytes (221 KB)  75.0%   <- STACK ALREADY SUBTRACTED
-                                  (was 374004 before the stack was counted;
+  chapter-scoped         18816 bytes (18 KB)   6.2%
+  PERMANENT TOTAL        75180 bytes (73 KB)  24.9%
+  FREE AT REST          226264 bytes (221 KB)  75.1%   <- STACK ALREADY SUBTRACTED
+                                  (was 374416 before the stack was counted;
                                    THAT figure is what the old cliff was measured in)
 
   >>> THIS IS A RESTING TOTAL AND IT DOES NOT MODEL A TRANSITION'S PEAK.

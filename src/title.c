@@ -1,5 +1,6 @@
 #include <stdint.h>
 #include <stdlib.h>
+#include <string.h>
 #include <psxgpu.h>
 #include <psxgte.h>
 #include <psxetc.h>
@@ -1103,10 +1104,19 @@ void draw_title(RenderContext *ctx) {
         int k;
         /* 11 characters, 13 spaces in from x=8: centred on 160 like LOAD GAME. */
         FntPrint(fnt, "             SELECT SAVE\n\n");
-        for (k = first; k < tmenu_slot_count && k < first + rows; k++)
+        for (k = first; k < tmenu_slot_count && k < first + rows; k++) {
+            const char *title = tmenu_slots[k].title;
+            /* A New Game Plus save is in rainbow, which a font stream cannot do:
+               the stream leaves its letters blank and they are drawn over them. */
+            if (strcmp(title, SAVE_TITLE_NEW_GAME_PLUS) == 0) {
+                rainbow_text_draw(ctx, 8 + 2 * 8,
+                                  TMENU_Y + (2 + k - first) * TMENU_ROW, title, 1);
+                title = "             ";   /* as long as the title */
+            }
             FntPrint(fnt, "%s %s %s\n",
-                     TMENU_MARK(k == tmenu_cursor), tmenu_slots[k].title,
+                     TMENU_MARK(k == tmenu_cursor), title,
                      TMENU_MARK(k == tmenu_cursor));
+        }
         if (tmenu_msg)
             FntPrint(fnt, "%s\n", tmenu_msg);
         FntFlush(fnt);
@@ -1162,9 +1172,7 @@ void title_init(void) {
 #define NAV_RATE    4   /* frames between repeats after that    */
 #define NAV_DIRS   (PAD_UP | PAD_DOWN | PAD_LEFT | PAD_RIGHT)
 
-/* What has to be held at once to open the debug menu from the title screen.
-   Kept in step with the hint the trial-end screen prints (src/trial_end.c) —
-   change one and the other is wrong. */
+/* What has to be held at once to open the debug menu from the title screen. */
 #define DEBUG_COMBO (PAD_L1 | PAD_L2 | PAD_R1 | PAD_R2 | PAD_SELECT | PAD_START)
 
 /* Returns the directions that should act THIS frame: the newly pressed ones,
@@ -1190,8 +1198,8 @@ static int input_rebase = 0;
 /* SWALLOW WHATEVER IS STILL HELD when the title comes back. The edge detector
    below is a function-local static, so returning to this screen resumes with
    whatever was down the LAST time it ran — and every route back arrives with
-   buttons down: Start on the game-over and trial-end screens, and all six of
-   DEBUG_COMBO on the in-game soft reset, which is the same six that open the
+   buttons down: Start on the game-over screen, Circle at the end of the credits,
+   and all six of DEBUG_COMBO on the in-game soft reset, which is the same six that open the
    debug menu. Without this, quitting to the title with the soft reset dropped
    the player straight into the debug menu on arrival.
 

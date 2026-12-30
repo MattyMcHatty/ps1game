@@ -397,6 +397,10 @@ typedef enum {
                                 the second one's death ends in, for a player with
                                 Sharur and the Tablet of Destinies. Not saved.
                                 See src/anzu_sky.h. Appended, not inserted. */
+    STATE_CREDITS,           /* THE END CREDITS and the pages after them, out of
+                                either ending's fade (src/credits.h). Not a room,
+                                though it has a texture bank like one. Never
+                                saved. Appended, not inserted. */
 } GameState;
 
 /* Is `a` one of the five Dead Ends? See the note on STATE_DEAD_END_BENJ. */

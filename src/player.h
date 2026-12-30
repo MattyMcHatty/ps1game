@@ -618,6 +618,11 @@ typedef enum {
     FLAG_STATUE_ARM,
     FLAG_STATUE_BOLT,
     FLAG_STATUE_TABLET,
+    /* THIS PLAYTHROUGH IS A NEW GAME PLUS: set in the save the end credits write
+       (src/credits.h) and carried by every save made from it. Nothing reads it
+       yet - it is there so that saves made now are New Game Plus saves once that
+       mode is built. Bit 28 of game_flags2. */
+    FLAG_NEW_GAME_PLUS,
     MAX_GAME_FLAGS
 } GameFlag;
 extern int     game_flags;     /* bitmask — GameFlags 0..31                     */

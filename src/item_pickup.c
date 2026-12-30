@@ -186,17 +186,10 @@ void item_pickups_reset(void) {
     graveolver_ammo   = AMMO_STANDARD;
     graveolver_loaded = GRAVEOLVER_CAPACITY;
     current_weapon = WEAPON_CRUCIFAXE;
-    /* The flag items this module grants from a pickup with no other owner.
-       Cleared here (this runs on a new game via crates_reset) or they survive
-       into a fresh playthrough. (The yellow stone is not in this list: the Anzu
-       puzzle is what awards it, and that module clears it.) */
-    player_items &= ~((1 << ITEM_PIANO_KEY) | (1 << ITEM_BLUE_KEY_STONE) |
-                      (1 << ITEM_MAGENTA_KEY_STONE) |
-                      (1 << ITEM_MEAT_SACK) | (1 << ITEM_GAOL_KEY) |
-                      (1 << ITEM_NINURTAS_ARM) | (1 << ITEM_NINURTAS_WINGS) |
-                      (1 << ITEM_TABLET_OF_DESTINIES) |
-                      (1 << ITEM_LIGHTNING_BOLT) |
-                      (1 << ITEM_FAKE_TABLET_OF_DESTINIES));
+    /* Every flag item, not a list of them: a new game holds none. It was a list,
+       and the Wax Cube and the Green and Yellow Key Stones were on nobody's, so
+       a game started after one that had held them began with them. */
+    player_items = 0;
     player_hatch_keys   = 0;
     player_blood_pearls = 0;
     player_medpacks     = 0;

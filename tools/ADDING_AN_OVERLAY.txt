@@ -1,0 +1,30 @@
+ADDING AN OVERLAY - CODE THAT IS ON THE DISC UNTIL IT IS WANTED
+==============================================================
+Every function and variable in the program is in RAM in every room, and comes out
+of the heap that a boss's model and clips have to fit in. An overlay is not: it is
+a file on the disc, linked to run at one fixed address, read there when needed.
+The first is the end credits: src/credits_ovl.c, loaded by src/credits.c.
+
+WHERE IT GOES: THE ROOM ARENA (src/room_arena.c), 88 KB that already exists, so it
+costs no heap. >>> THE ARENA IS THE ROOM ON SCREEN'S MESH. <<< So this suits only
+code that runs with NO room loaded. Code for a boss or a puzzle runs with one, and
+needs a buffer of its own at a fixed address first; that is not built.
+
+HOW
+  1. Split the module. x_ovl.c holds what goes; the name must end _ovl.c, which is
+     what keeps it out of the program (ldscripts/game.ld). x.c stays, and holds
+     anything called while the overlay is not loaded: startup texture registration,
+     resets, a fade over the last room, and the loader. Only x.c may call x_ovl.c.
+  2. ldscripts/game.ld: a section like .ovl_credits, same address, its file name.
+  3. CMakeLists.txt: x_ovl.c in the sources, and the POST_BUILD hook: an
+     --only-section to cut it out and a second --remove-section.
+  4. disc.xml: the .OVL from build/.
+  5. Load it with room_arena_load(), then FlushCache() in a critical section (or
+     the CPU can run the arena's old bytes), then check the tag at each end: _end's
+     address, so a bad read or another build's file is refused.
+
+GOOD TO KNOW
+  Its variables start afresh at every load, and are gone when a room loads.
+  A CD read: stop the music first, and only behind a black or still screen.
+  HORROR.exe still holds the overlays, for nm. An address in the arena can
+  therefore belong to several symbols.

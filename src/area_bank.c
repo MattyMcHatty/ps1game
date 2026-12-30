@@ -276,6 +276,10 @@ TexBank area_bank_of(GameState area) {
     case STATE_ANZU_SKY:
         return TEXBANK_UNDERWORLD;
 
+    /* ---- THE END CREDITS: no room, but a bank of its own --------------- */
+    case STATE_CREDITS:
+        return TEXBANK_CREDITS;
+
     default:
         return TEXBANK_MANSION;
     }

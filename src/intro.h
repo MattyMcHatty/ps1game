@@ -26,9 +26,10 @@ void intro_draw(RenderContext *ctx);
 int  intro_finished(void);           /* 1 once, when the sequence is over       */
 
 /* ---- The 5x7 fade-able font ------------------------------------------------
-   Shared with src/trial_end.c, which is the same job (a screenful of text that
+   Shared with src/credits.c, which is the same job (a screenful of text that
    fades on over a flat background) and must not be a second copy of the glyph
-   table. Uppercase, ", . @ ' !" and space; anything else draws as a blank cell.
+   table. Uppercase, digits, ", . @ ' ! ? / ( ) - _", the button codes of
+   btn_glyph.h and space; anything else draws as a blank cell.
    `level` is 0-255 and `ot` is the OT bucket the runs are sorted into — the
    caller owns it, because the two screens draw over different things. Lines are
    centred horizontally; intro_text_width is exposed for checking a reworded line
@@ -39,5 +40,8 @@ void intro_text_draw(RenderContext *ctx, const char *s, int y, int level, int ot
    intro.c). Descent to Hell's lines use it. */
 void intro_text_draw_at(RenderContext *ctx, const char *s, int x, int y,
                         uint8_t r, uint8_t g, uint8_t b, int ot, int semi);
+/* ...and at a whole multiple of the size, which intro_text_width does not include. */
+void intro_text_draw_scaled(RenderContext *ctx, const char *s, int x, int y, int scale,
+                            uint8_t r, uint8_t g, uint8_t b, int ot, int semi);
 
 #endif

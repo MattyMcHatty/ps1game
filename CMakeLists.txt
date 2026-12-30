@@ -172,7 +172,8 @@ add_executable(horror_game
     src/greenhouse.c
     src/stables.c
     src/rabisu_boss.c
-    src/trial_end.c
+    src/credits.c
+    src/credits_ovl.c
     src/hadad_library.c
     src/hadad_grinder.c
     src/reception_hadad.c
@@ -336,7 +337,8 @@ set_source_files_properties(
     src/hadad_grinder.c
     src/hadad_library.c
     src/rabisu_boss.c
-    src/trial_end.c
+    src/credits.c
+    src/credits_ovl.c
     # THE ANZU'S THREE DIRECTORS AND THREE FIGHTS, and its last arena, which draws no mesh: a few hundred instructions a frame -
     # the draws that loop are in anzu_model.c, anzu_fx.c and anzu_light.c, at -O2 - and every
     # byte of them comes out of the Bird Cage's heap, the tightest there is (src/anzu.h).
@@ -393,7 +395,7 @@ target_compile_options(horror_game PRIVATE
 )
 
 target_link_options(horror_game PRIVATE
-    -T "${PSN00BSDK_LIBS}/ldscripts/exe.ld"
+    -T "${CMAKE_SOURCE_DIR}/ldscripts/game.ld"
     -march=r3000 -mabi=32 -mfp32
     -nostdlib -G0
     -Wl,--gc-sections
@@ -412,6 +414,7 @@ target_link_libraries(horror_game PRIVATE
 
 set_target_properties(horror_game PROPERTIES
     OUTPUT_NAME "HORROR"
+    LINK_DEPENDS "${CMAKE_SOURCE_DIR}/ldscripts/game.ld"
     SUFFIX ".exe"
 )
 
@@ -469,8 +472,16 @@ add_dependencies(horror_game tex_rooms)
 # Without this the disc keeps packing a stale executable and code changes
 # never reach the game.
 add_custom_command(TARGET horror_game POST_BUILD
+    # The overlays (ldscripts/game.ld): each cut out to a file of its own, and out
+    # of the program, which must not carry them - HORROR.exe keeps them, for nm.
+    COMMAND "${PSN00BSDK}/bin/mipsel-none-elf-objcopy.exe" -O binary
+            --only-section=.ovl_credits
+            "$<TARGET_FILE:horror_game>" "${CMAKE_BINARY_DIR}/CREDITS.OVL"
+    COMMAND "${PSN00BSDK}/bin/mipsel-none-elf-objcopy.exe"
+            --remove-section=.ovl_credits
+            "$<TARGET_FILE:horror_game>" "${CMAKE_BINARY_DIR}/HORROR_main.elf"
     COMMAND "${PSN00BSDK}/bin/elf2x.exe"
-            "$<TARGET_FILE:horror_game>"
+            "${CMAKE_BINARY_DIR}/HORROR_main.elf"
             "${CMAKE_BINARY_DIR}/HORROR2.BIN"
     COMMENT "Converting ELF to PS-EXE (HORROR2.BIN)"
 )

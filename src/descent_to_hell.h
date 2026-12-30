@@ -42,8 +42,7 @@
      WHITE     the last line held 4 s in it, then descent_to_hell_leaving()
                goes true and main.c loads HELL HATH NO FURY under the white
                (a silent transition, its loading frame white), which fades up
-               out of it (src/hell_hath_no_fury.h). Until Chapter 4 had a
-               second room this was trial_end_start(), the thank-you screen.
+               out of it (src/hell_hath_no_fury.h).
 
    Its two textures are its own, both 4bpp: LAVA.TIM at x576 y0 on Lamashtu's
    CLUT line (the Seal's terms) and HELLBG.TIM at x640 y0 on the gaol door's.

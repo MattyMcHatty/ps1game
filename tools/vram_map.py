@@ -1766,6 +1766,19 @@ FIXED_REGIONS = [
 ]
 
 
+# Uploaded ONCE, at boot, and put back by nobody - the RESERVED lists of the
+# chapter maps, plus the other chapters' items. Nothing in the credits may land here.
+BOOT_ONLY = {
+    "bl_ky_stn.tim", "bld_prl.tim", "cppr_pt.tim", "crucifaxe.tim", "er_logo_128.tim",
+    "fk_tblt_dst.tim", "flm_rnds.tim", "ghit.tim", "gl_ky.tim", "graveolver.tim",
+    "grn_ky_stn.tim", "hatch_key.tim", "helluminator.tim", "hud.tim", "inr_dbl_dr.tim",
+    "key.tim", "ltng_bolt.tim", "mgn_ky_stn.tim", "mt_sck.tim", "nnrt_arm.tim",
+    "nnrt_wngs.tim", "pno_key.tim", "scat_rnds.tim", "shadow.tim", "sharur.tim",
+    "sml_med.tim", "stnd_rnds.tim", "tblt_dst.tim", "tntcl_actv.tim", "tntcl_idle.tim",
+    "wd_dr.tim", "wx_cb.tim", "ylw_ky_stn.tim",
+}
+
+
 def read_tim(path):
     with open(path, "rb") as f: d = f.read()
     if d[0] != 0x10: return None
@@ -1883,6 +1896,11 @@ def main():
     # Overlap detection.
     print("OVERLAP CHECK")
     def pair_is_known(a, b):
+        # THE END CREDITS' own TIMs (src/credits.c, THE CREDITS' VRAM) go where
+        # any ROOM's art may, because no room is loaded and none is coming back.
+        # Only what is loaded once at boot is out of bounds to them.
+        for c, other in ((a, b), (b, a)):
+            if c.startswith("credits_") and other not in BOOT_ONLY: return True
         for x, y in KNOWN_STREAM_PAIRS:
             if {a, b} == {x, y}: return True
         return False
@@ -1916,6 +1934,8 @@ def main():
         crect = (cx, cy, cw, ch)
         for other, ro in sorted(tims.items()):
             prect = (ro["x"], ro["y"], ro["cols"], ro["h"])
+            if name.startswith("credits_") and other not in BOOT_ONLY:
+                continue      # over room art, as pair_is_known says
             if rects_overlap(crect, prect):
                 print("  !! %s's CLUT x[%d,%d) y=%d lands in %s's PIXELS x[%d,%d) y[%d,%d)"
                       % (name, cx, cx + cw, cy, other,

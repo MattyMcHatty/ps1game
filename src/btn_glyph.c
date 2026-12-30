@@ -71,3 +71,27 @@ void btn_prompt_draw(RenderContext *ctx, int x, int y, const char *s, int ot_idx
         }
     }
 }
+
+/* One channel of the colour wheel, `h` of 192 round it. */
+static uint8_t wheel(int h) {
+    h %= 192;
+    if (h >= 96) h = 192 - h;                      /* 0..96, how far from its peak */
+    return h <= 32 ? 128 : h >= 64 ? 24 : 128 - (h - 32) * 104 / 32;
+}
+
+void rainbow_text_draw(RenderContext *ctx, int x, int y, const char *s, int ot_idx) {
+    uint32_t *ot = ctx->buffers[ctx->active_buffer].ot;
+    int now = VSync(-1), i;
+    char one[2] = { 0, 0 };
+    for (i = 0; s[i]; i++) {
+        int h = i * 14 + 191 - now % 192;
+        if (s[i] == ' ') continue;
+        /* FntSort writes the letter's SPRT_8 first and sets it to ignore its
+           colour, so turn that off and give it one (128 = the font's own white). */
+        SPRT_8 *p = (SPRT_8 *)ctx->next_packet;
+        one[0] = s[i];
+        ctx->next_packet = FntSort(&ot[ot_idx], ctx->next_packet, x + i * 8, y, one);
+        setShadeTex(p, 0);
+        setRGB0(p, wheel(h), wheel(h + 128), wheel(h + 64));
+    }
+}

@@ -751,7 +751,7 @@ static void draw_blasts(RenderContext *ctx) {
    An ADDITIVE full-screen tile (ABR=1) at ot[2], in front of the scene. At
    full it is the white the room hands Descent to Hell (src/descent_to_hell.h),
    which fades up out of the same white. The DR_TPAGE goes in AFTER the tile:
-   an OT node is LIFO, and the GPU must see the blend mode first (trial_end.c's
+   an OT node is LIFO, and the GPU must see the blend mode first (src/credits.c's
    wash, the same note). */
 #define SL_OT_WHITE  2
 

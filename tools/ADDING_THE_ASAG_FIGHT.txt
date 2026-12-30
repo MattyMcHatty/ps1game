@@ -510,13 +510,6 @@ CHANGE to disc.xml.
   src/save_menu.c    the area's display name
   CMakeLists.txt     all three new sources; the collision table in the cold list
 
->>> AND src/trial_end.c IS NOW THE THING THAT IS BOXED OUT. <<< For one build
-the drop armed that sign-off screen instead of this room. The fight is back, so
-trial_end_start() is called from NOWHERE: trial_end_active() is false forever
-and main()'s branch for it is dead code. All of it still compiles and
-src/trial_end.h says what the one line to re-arm it is. That gating runs in
-exactly the opposite direction to the way this file described it last pass.
-
 WHERE THE ENCOUNTER'S OWN CODE GOES. >>> EVERY HOOK BELOW IS NOW WIRED, NOT
 MARKED. <<< The opening scene uses all of them, so the fight inherits the wiring
 and should not need to touch main.c at all:

@@ -37,8 +37,8 @@
    stops and the camera goes to it and stays; it opens itself and pulses red, faster
    and faster, until it is one red light; that turns white, and so does the screen.
    The white is held, and main.c takes it from there: to the third stage if the player
-   carries Sharur and the Tablet of Destinies (src/anzu_sky.h), or else to the sign-off
-   screen (src/trial_end.h).
+   carries Sharur and the Tablet of Destinies (src/anzu_sky.h), or else to the end
+   credits (src/credits.h).
    If the player died on the same frame, they died.
    ========================================================================= */
 

@@ -51,6 +51,8 @@ enum {
 #define OT_TEXT     4   /* FntSort text (front-most)      */
 
 static int  sm_screen;
+static int  sm_ngp;           /* 1 = the end credits' New Game Plus save */
+static int  sm_closed;        /* ...and it has been left                 */
 static int  sm_port;          /* 0 = card slot 1, 1 = slot 2 */
 static int  sm_cursor;
 static int  sm_dpad_prev;
@@ -194,6 +196,14 @@ static void draw_text(RenderContext *ctx, int x, int y, const char *s) {
     ctx->next_packet = FntSort(&ot[OT_TEXT], ctx->next_packet, x, y, s);
 }
 
+/* A save's name in a list: a New Game Plus one is in rainbow. */
+static void draw_label(RenderContext *ctx, int x, int y, const char *s) {
+    if (strcmp(s, SAVE_TITLE_NEW_GAME_PLUS) == 0)
+        rainbow_text_draw(ctx, x, y, s, OT_TEXT);
+    else
+        draw_text(ctx, x, y, s);
+}
+
 /* ---- Flow transitions ------------------------------------------------------ */
 
 /* Seed the d-pad/button edge detector from the current pad so the press that
@@ -240,6 +250,7 @@ static void enter_file_select(void) {
 }
 
 static void close_menu(void) {
+    if (sm_ngp) { sm_closed = 1; return; }   /* no room to go back to */
     /* Re-arm the interaction edges so the confirming Circle/Cross doesn't leak
        into the room and immediately re-open something. */
     save_point_arm();
@@ -260,12 +271,15 @@ static void do_save(void) {
        counter is global — overwrites and saves to other slots/cards all keep
        counting up — and lives in the save data too, so a future load restores
        it. It is only committed once the card write actually succeeds. */
-    int count = player_save_count + 1;
+    int count = sm_ngp ? 0 : player_save_count + 1;
     savegame_capture(&sd);
     sd.counter = (uint32_t)count;
     /* On-card title, e.g. "3. RECEPTION - 005 SAVES". */
-    snprintf(title, sizeof(title), "%d. %s - %03d SAVES",
-             sm_target_block, area_name(sd.area), count);
+    if (sm_ngp)
+        strcpy(title, SAVE_TITLE_NEW_GAME_PLUS);
+    else
+        snprintf(title, sizeof(title), "%d. %s - %03d SAVES",
+                 sm_target_block, area_name(sd.area), count);
     sm_result = savegame_write(sm_port, sm_target_block, &sd, title);
     if (sm_result == MC_OK)
         player_save_count = count;
@@ -275,12 +289,22 @@ static void do_save(void) {
 
 /* ---- Public API ------------------------------------------------------------ */
 
+void save_menu_open_new_game_plus(void) {
+    save_menu_open();
+    sm_ngp = 1;
+    game_flag_set(FLAG_NEW_GAME_PLUS);
+}
+
+int save_menu_closed(void) { return sm_closed; }
+
 void save_menu_open(void) {
+    sm_ngp    = 0;
+    sm_closed = 0;
     sm_screen = SM_CARD_SELECT;
     sm_cursor = 0;
     sm_port   = 0;
     seed_buttons();
-    /* Only ever reached from the Circle press at a save point. */
+    /* Only ever reached from a Circle press. */
     sound_play(SFX_SELECT);
 }
 
@@ -355,7 +379,17 @@ void save_menu_update(void) {
     case SM_RESULT:
         /* The prompt is a bare "O OK", so every key that dismisses it is an
            acknowledgement rather than a retreat — SELECT, even for Cross. */
-        if (confirm || back || cancel) { sound_play(SFX_SELECT); close_menu(); return; }
+        if (confirm || back || cancel) {
+            sound_play(SFX_SELECT);
+            if (sm_ngp && sm_result != MC_OK) {
+                sm_screen = SM_CARD_SELECT;
+                sm_cursor = sm_port;
+                seed_buttons();
+            } else {
+                close_menu();
+            }
+            return;
+        }
         break;
 
     default:
@@ -414,7 +448,7 @@ void save_menu_draw(RenderContext *ctx) {
             int y = OPT_Y0 + (i - first) * OPT_DY;
             if (i == sm_cursor)
                 draw_rect(ctx, PANEL_X + 8, y - 2, PANEL_W - 16, 12, 70, 55, 110, OT_HILITE);
-            draw_text(ctx, PANEL_X + 14, y, sm_label[i]);
+            draw_label(ctx, PANEL_X + 14, y, sm_label[i]);
         }
         if (sm_opt_count == 0)
             draw_text(ctx, PANEL_X + 14, OPT_Y0, "CARD FULL");
@@ -424,7 +458,7 @@ void save_menu_draw(RenderContext *ctx) {
     }
     case SM_CONFIRM: {
         draw_text(ctx, PANEL_X + 10, PANEL_Y + 8, "OVERWRITE?");
-        draw_text(ctx, PANEL_X + 14, OPT_Y0,          sm_label[sm_cursor]);
+        draw_label(ctx, PANEL_X + 14, OPT_Y0,         sm_label[sm_cursor]);
         draw_text(ctx, PANEL_X + 14, OPT_Y0 + OPT_DY, "This will be replaced.");
         btn_prompt_draw(ctx, PANEL_X + 10, PANEL_Y + PANEL_H - 14,
                         BTN_CIRCLE " YES   " BTN_CROSS " NO", OT_TEXT);

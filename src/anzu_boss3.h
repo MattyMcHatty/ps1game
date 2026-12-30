@@ -31,7 +31,7 @@
      BURN    at full speed: it shakes and turns white, then fades away, twice as long as
              any other boss, SFX_EMERGE over it all
      CLOSE   the camera stops, and the Tablet comes tumbling up to it
-     END     main.c starts the sign-off screen (src/trial_end.h) over that picture
+     END     main.c starts the end credits (src/credits.h) over that picture
 
    SFX_SNARE on every jump cut. THE MUSIC is the room's: main.c starts it as the
    load ends, and it plays on through the fight.

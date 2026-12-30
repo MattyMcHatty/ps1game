@@ -76,8 +76,8 @@
                                        Append his track to disc.xml and change
                                        this 6 to a 16.                        */
 /* CHAPTER 4: DESCENT TO HELL's wind, 16.8 s - longer than the scene, so it is
-   played ONCE (no loop) from the first frame of the fade in, and the sign-off
-   screen's own track replaces it (src/descent_to_hell.c). */
+   played ONCE (no loop) from the first frame of the fade in, and the next
+   room's own track replaces it (src/descent_to_hell.c). */
 #define CDAUDIO_WIND_TRACK     10   /* Descent to Hell (16.8 s), one shot    */
 /* CHAPTER 4: kulakovka-dark-synthwave-624644, 139.2 s, the CHAPTER's track -
    the Catacombs' rule: written once, in main.c's STATE_LOADING, keyed on

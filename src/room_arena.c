@@ -10,7 +10,10 @@
    SMD structures smdInitData builds on top expect at least word alignment;
    16 costs nothing in BSS and is the safe side of every DMA rule on this
    machine. Sized by tools/gen_room_arena.py from the largest mesh on the disc. */
-static uint8_t arena[ROOM_ARENA_BYTES] __attribute__((aligned(16)));
+/* A SECTION OF ITS OWN because ldscripts/game.ld links the overlays to run here,
+   so it has to know the address. */
+static uint8_t arena[ROOM_ARENA_BYTES]
+    __attribute__((aligned(16), section(".bss.room_arena")));
 
 static int arena_used = 0;
 static int arena_file_size = 0;   /* exact bytes of the file last loaded */

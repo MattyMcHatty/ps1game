@@ -8,6 +8,7 @@
 #include "title.h"
 #include "cdaudio.h"
 #include "sound.h"
+#include "btn_glyph.h"
 
 /* ============================================================================
    OPENING SEQUENCE
@@ -162,19 +163,19 @@ static const uint8_t FONT[26][GLYPH_H] = {
 
 static const uint8_t GLYPH_COMMA[GLYPH_H] = {0,0,0,0,0x04,0x04,0x02};
 static const uint8_t GLYPH_DOT[GLYPH_H]   = {0,0,0,0,0,0x01,0x01};
-/* Three the opening sequence itself never uses — a handle, a contraction and an
-   exclamation — added for the sign-off screen (src/trial_end.c), which needs all
-   three in "@ELECTRICRELOAD", "WHAT'S TO COME" and "THANK YOU!". Same
-   convention: bit 0 is the left column. */
+/* The rest of the punctuation is the end credits' (src/credits.c); the opening
+   sequence itself uses none of it. Same convention: bit 0 is the left column. */
 static const uint8_t GLYPH_AT[GLYPH_H]    = {0x0E,0x11,0x1D,0x15,0x1D,0x01,0x0E};
 static const uint8_t GLYPH_APOS[GLYPH_H]  = {0x04,0x04,0x02,0,0,0,0};
 static const uint8_t GLYPH_BANG[GLYPH_H]  = {0x04,0x04,0x04,0x04,0x04,0,0x04};
+static const uint8_t GLYPH_ASK[GLYPH_H]   = {0x0E,0x11,0x10,0x08,0x04,0,0x04};
+static const uint8_t GLYPH_SLASH[GLYPH_H] = {0x10,0x10,0x08,0x04,0x02,0x01,0x01};
+static const uint8_t GLYPH_OPEN[GLYPH_H]  = {0x08,0x04,0x02,0x02,0x02,0x04,0x08};
+static const uint8_t GLYPH_CLOSE[GLYPH_H] = {0x02,0x04,0x08,0x08,0x08,0x04,0x02};
+static const uint8_t GLYPH_DASH[GLYPH_H]  = {0,0,0,0x0E,0,0,0};
+static const uint8_t GLYPH_UNDER[GLYPH_H] = {0,0,0,0,0,0,0x1F};
 
-/* Digits, added for the sign-off's debug-mode hint, which has to name the
-   shoulder buttons: "L1, L2, R1, R2". The whole set rather than the two that
-   line happens to need, because a font carrying a 1 and a 2 and no other
-   numeral is a trap for whoever writes the next line. Same 5x7 cell, same
-   convention: bit 0 is the left column. */
+/* Digits. Same 5x7 cell, same convention: bit 0 is the left column. */
 static const uint8_t DIGITS[10][GLYPH_H] = {
     {0x0E,0x11,0x19,0x15,0x13,0x11,0x0E}, /* 0 */
     {0x04,0x06,0x04,0x04,0x04,0x04,0x0E}, /* 1 */
@@ -196,6 +197,16 @@ static const uint8_t *glyph_for(char c) {
     if (c == '@')             return GLYPH_AT;
     if (c == '\'')            return GLYPH_APOS;
     if (c == '!')             return GLYPH_BANG;
+    if (c == '?')             return GLYPH_ASK;
+    if (c == '/')             return GLYPH_SLASH;
+    if (c == '(')             return GLYPH_OPEN;
+    if (c == ')')             return GLYPH_CLOSE;
+    if (c == '-')             return GLYPH_DASH;
+    if (c == '_')             return GLYPH_UNDER;
+    if (c >= BTN_CIRCLE_CH && c <= BTN_TRIANGLE_CH) {
+        uint8_t r, g, b;       /* the caller colours it (btn_glyph.h) */
+        return btn_glyph_lookup(c, &r, &g, &b);
+    }
     return 0;                  /* space, and anything unmapped */
 }
 
@@ -351,7 +362,7 @@ int intro_finished(void) {
 }
 
 /* ------------------------------------------------------------------ drawing */
-static void tile_run(RenderContext *ctx, int x, int y, int w,
+static void tile_run(RenderContext *ctx, int x, int y, int w, int h,
                      uint8_t r, uint8_t g, uint8_t b, int ot, int semi) {
     uint8_t *buf_end = ctx->buffers[ctx->active_buffer].buffer + BUFFER_LENGTH;
     if (ctx->next_packet + sizeof(TILE) > buf_end) return;
@@ -359,7 +370,7 @@ static void tile_run(RenderContext *ctx, int x, int y, int w,
     setTile(tl);
     if (semi) setSemiTrans(tl, 1);
     setXY0(tl, x, y);
-    setWH(tl, w, 1);
+    setWH(tl, w, h);
     setRGB0(tl, r, g, b);
     addPrim(&ctx->buffers[ctx->active_buffer].ot[ot], tl);
     ctx->next_packet += sizeof(TILE);
@@ -376,7 +387,7 @@ int intro_text_width(const char *s) {
    one TILE per pixel, which roughly halves the primitive count for a screenful
    of text.
 
-   PUBLIC because the sign-off screen (src/trial_end.c) fades text on in exactly
+   PUBLIC because the end credits (src/credits.c) fade text on in exactly
    the same way and for the same reason the opening sequence does: the SDK's font
    streams draw at a fixed brightness, so they cannot be faded at all. */
 void intro_text_draw(RenderContext *ctx, const char *s, int y, int level, int ot) {
@@ -394,6 +405,12 @@ void intro_text_draw(RenderContext *ctx, const char *s, int y, int level, int ot
    (src/descent_to_hell.c), which sit at the screen's edges and corners. */
 void intro_text_draw_at(RenderContext *ctx, const char *s, int x, int y,
                         uint8_t r, uint8_t g, uint8_t b, int ot, int semi) {
+    intro_text_draw_scaled(ctx, s, x, y, 1, r, g, b, ot, semi);
+}
+
+/* ...and at `scale` times the size, for the credits' headings. */
+void intro_text_draw_scaled(RenderContext *ctx, const char *s, int x, int y, int scale,
+                            uint8_t r, uint8_t g, uint8_t b, int ot, int semi) {
     for (; *s; s++) {
         const uint8_t *gl = glyph_for(*s);
         if (gl) {
@@ -405,11 +422,12 @@ void intro_text_draw_at(RenderContext *ctx, const char *s, int x, int y,
                     if (!(bits & (1 << col))) { col++; continue; }
                     int start = col;
                     while (col < GLYPH_W && (bits & (1 << col))) col++;
-                    tile_run(ctx, x + start, y + row, col - start, r, g, b, ot, semi);
+                    tile_run(ctx, x + start * scale, y + row * scale,
+                             (col - start) * scale, scale, r, g, b, ot, semi);
                 }
             }
         }
-        x += advance_for(*s);
+        x += advance_for(*s) * scale;
     }
 }
 

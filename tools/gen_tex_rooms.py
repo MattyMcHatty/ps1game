@@ -132,6 +132,8 @@ COLUMN_ROOMS = {"STATE_LAVA_MAZE"}
 
 def extra_rules(room, area):
     e = []
+    if area == "CREDITS":                       # main.c's begin_credits()
+        return ["credits_upload_textures"]
     if area == "CATACOMBS" and room != "STATE_KENNELS":
         e.append("crawlers_upload_textures")
     elif room == "STATE_KENNELS":
@@ -241,7 +243,7 @@ def main():
         return 0
 
     missing = sorted(r for r in areas if r not in ups and r != "STATE_ASAG_ARENA"
-                     and r != "STATE_DELIVERY_AREA")
+                     and r not in ("STATE_DELIVERY_AREA", "STATE_CREDITS"))
     if missing:
         print("gen_tex_rooms: no uploader found for %s - its textures will be"
               " late-loaded (see the head of this file)" % ", ".join(missing))

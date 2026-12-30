@@ -324,16 +324,20 @@ AREAS = {
                   # ...and the COLUMN (src/column.c), likewise, for the rooms
                   # column_room_has_sheet() names - the Lava Maze today.
                   "columns_upload_textures"],
+    # THE END CREDITS (src/credits.c): not a room, but main.c's begin_credits()
+    # runs its uploader in the same window.
+    "CREDITS": ["credits_upload_textures"],
 }
 
 BIT = {"MANSION": 1 << 0, "GARDEN": 1 << 1, "RABISU": 1 << 2,
        "WEST_GARDEN": 1 << 3, "ASAG": 1 << 4, "CATACOMBS": 1 << 5,
-       "UNDERWORLD": 1 << 6}
+       "UNDERWORLD": 1 << 6, "CREDITS": 1 << 7}
 NAME = {v: k for k, v in BIT.items()}
 CONST = {"TEXBANK_MANSION": BIT["MANSION"], "TEXBANK_GARDEN": BIT["GARDEN"],
          "TEXBANK_RABISU": BIT["RABISU"], "TEXBANK_WEST_GARDEN": BIT["WEST_GARDEN"],
          "TEXBANK_ASAG": BIT["ASAG"], "TEXBANK_CATACOMBS": BIT["CATACOMBS"],
          "TEXBANK_UNDERWORLD": BIT["UNDERWORLD"],
+         "TEXBANK_CREDITS": BIT["CREDITS"],
          "TEXBANK_RESIDENT": 0}
 
 

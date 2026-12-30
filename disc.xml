@@ -2363,6 +2363,18 @@
             <file name="COLUMN.TIM"   type="data" source="C:\Users\virtu\Documents\ps1game\textures\underworld\column.tim"/>
         </dir>
 
+        <dir name="TEXCRED">
+        <!-- THE END CREDITS (src/credits.c), TEXBANK_CREDITS. The two logos are the
+             title's and the boot splash's own TIMs under names of their own: texmgr
+             knows a texture by its file name, whatever directory it is in. -->
+            <file name="CRLOGOA.TIM"  type="data" source="C:\Users\virtu\Documents\ps1game\textures\menus\title_logo_a.tim"/>
+            <file name="CRLOGOB.TIM"  type="data" source="C:\Users\virtu\Documents\ps1game\textures\menus\title_logo_b.tim"/>
+            <file name="CRERLOGO.TIM" type="data" source="C:\Users\virtu\Documents\ps1game\textures\menus\er_logo_128.tim"/>
+            <file name="CRATOMIC.TIM" type="data" source="C:\Users\virtu\Documents\ps1game\textures\menus\credits_atomic.tim"/>
+            <!-- Not a texture: the credits' code (src/credits_ovl.c). -->
+            <file name="CREDITS.OVL"  type="data" source="C:\Users\virtu\Documents\ps1game\build\CREDITS.OVL"/>
+        </dir>
+
         </directory_tree>
     </track>
 
@@ -2423,7 +2435,7 @@
     <track type="audio" source="C:\Users\virtu\Documents\ps1game\music\leberch-creepy-511957.wav"/>
 
     <!-- Track 10: DESCENT TO HELL's wind. 16.8 s, played once from the first
-         frame of that room's fade in; the sign-off screen's track replaces it.
+         frame of that room's fade in; the next room's track replaces it.
          APPENDED, for the reason Track 9 gives. 44100 Hz 16-bit stereo:
          ffmpeg -y -i wind.mp3 -ar 44100 -ac 2 -c:a pcm_s16le wind.wav -->
     <track type="audio" source="C:\Users\virtu\Documents\ps1game\music\wind.wav"/>

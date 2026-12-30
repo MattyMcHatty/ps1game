@@ -52,7 +52,7 @@
 #define B2_D_BACK     1400
 #define B2_D_AIM_Y   (-430)     /* its middle, from its origin                */
 #define B2_D_CAM_Y   (-250)     /* from below that: it towers                 */
-#define B2_WHITE_OT      2      /* over the room, under the sign-off's wash   */
+#define B2_WHITE_OT      2      /* over the room, under the credits' wash     */
 
 /* ---- The shots -------------------------------------------------------------------- */
 /* The whole arena, from outside its south side and above. */
@@ -103,7 +103,7 @@ typedef enum {
     B2_D_WHITE,
     B2_D_FADE,
     B2_D_HOLD,
-    B2_END,                     /* white: main starts the sign-off screen */
+    B2_END,                     /* white: main starts the end credits     */
 } B2State;
 
 static B2State state;
@@ -378,7 +378,7 @@ void anzu_boss2_draw_overlay(RenderContext *ctx) {
 
 void anzu_white(RenderContext *ctx, int32_t level) {
     if (level <= 0) return;
-    /* src/descent_to_hell.c's: added over everything, and the sign-off's wash in the
+    /* src/descent_to_hell.c's: added over everything, and the credits' wash in the
        slot in front takes it away again. */
     if (ctx->next_packet + sizeof(TILE) + sizeof(DR_TPAGE) >
         ctx->buffers[ctx->active_buffer].buffer + BUFFER_LENGTH) return;

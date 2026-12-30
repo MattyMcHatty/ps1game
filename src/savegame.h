@@ -406,6 +406,10 @@ typedef struct {
                                        invalidates saves. */
 } SaveData;                          /* well under 128 bytes */
 
+/* The title of the save the end credits write. The menus that list saves draw it
+   in rainbow (rainbow_text_draw), and know it by this text. */
+#define SAVE_TITLE_NEW_GAME_PLUS "NEW GAME PLUS"
+
 typedef struct {
     int  used;                      /* 1 if this entry holds one of our saves */
     int  block;                     /* card block 1..15 */

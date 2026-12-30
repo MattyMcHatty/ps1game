@@ -38,8 +38,7 @@
                screen fades to white.
      WHITE     the room holds full white for half a second, and then
                seal_leaving() has main.c load DESCENT TO HELL under it - no
-               door, no LOADING screen, the white held across the load. That
-               room ends in the sign-off screen now (src/descent_to_hell.h).
+               door, no LOADING screen, the white held across the load.
 
    ONE TEXTURE, AND THE ROOM OWNS IT: seal.tim, 4bpp at x576 y0 on the crib's
    page with Lamashtu's palette line (640,502). Only her arena draws either of
