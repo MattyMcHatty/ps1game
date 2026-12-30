@@ -128,11 +128,11 @@ static const char *const SH_LINES[SH_LINE_COUNT] = {
 #define SH_BREAK_AT          5
 
 /* Where the carving waits: the slab's centre, sprite ~150 off the floor.
-   item_pickup_spawn takes IP_FLOAT_Y (50) back off. Sharur's Trial seeds no
-   pickups (world.c), so a run-time spawn may take any slot; were it ever to
-   seed some, this must become that count (item_pickup_spawn_from). */
+   item_pickup_spawn takes IP_FLOAT_Y (50) back off. The run-time spawn goes
+   AFTER the boxes Sharur's Trial seeds (world.c), or it would take a collected
+   one's save bit: this is their count (item_pickup_spawn_from). */
 #define SH_ARM_Y          (-100)
-#define SH_SEEDED_PICKUPS    0
+#define SH_SEEDED_PICKUPS    2
 
 /* ---- The shards --------------------------------------------------------------
    A FEW LARGE CUBES, real 3D ones, tumbling: the burst pool's TILEs are flat

@@ -479,13 +479,14 @@ static int room_index(GameState area) {
         case STATE_RIBCAGE:           return 69;
         /* THE LAVA MAZE, Chapter 4's ninth room, between Ribcage's north
            door and A Woman Scorned's south-east door. Slot 70. Seeded
-           EMPTY. */
+           with nine Columns and a medipac (world_seed_room). */
         case STATE_LAVA_MAZE:         return 70;
         /* LIGHTNINGS EDGE, Chapter 4's tenth room, behind Ribcage's east
            door. Slot 71. Seeded EMPTY. */
         case STATE_LIGHTNINGS_EDGE:   return 71;
         /* HEAVENS GATE, Chapter 4's eleventh room, behind the Lava Maze's
-           south-east door. Slot 72. Seeded EMPTY. */
+           south-east door. Slot 72. Seeded with one box of
+           rounds. */
         case STATE_HEAVENS_GATE:      return 72;
         /* THE TUBE, Chapter 4's twelfth room, behind Heavens Gate's east
            door. Slot 73. Seeded with one ALERT Golem, in front of the
@@ -496,7 +497,7 @@ static int room_index(GameState area) {
            (world_seed_room). */
         case STATE_DESTINYS_CABIN:    return 74;
         /* STAIRWAY TO HEAVEN, Chapter 4's fourteenth room, behind Heavens
-           Gate's gold gate. Slot 75. Seeds nothing. */
+           Gate's gold gate. Slot 75. Seeded with one medipac. */
         case STATE_STAIRWAY_TO_HEAVEN: return 75;
         /* THE BIRD CAGE, Chapter 4's fifteenth room, the Anzu's arena
            behind Stairway to Heaven's anzu gate. Slot 76. Seeds nothing
@@ -2480,6 +2481,54 @@ void world_seed_room(GameState area) {
         column_add(7346,  844, COL_AXIS_Z, 0, STATE_LAVA_MAZE);
         column_add(7111, 2934, COL_AXIS_Z, 1, STATE_LAVA_MAZE);
     }
+
+    /* ---- CHAPTER 4'S SUPPLIES --------------------------------------------
+       Ammunition and medipacs through the Underworld, the user's placements
+       (room, X/Z, count; Dec 2026). y as Chapter 3's supplies above: -50 / -149
+       on a y=0 floor, the same less 1000 on Stairway to Heaven's lawn.
+
+       >>> SOME ARE IN THE LAVA, <<< and burn whoever goes for them: both of
+       Sharur's Trial's, Ribcage's (6026,-954) medipac and the Lava Maze's.
+
+       >>> SHARUR'S TRIAL AND DESTINYS CABIN ALSO GET A PICKUP AT RUN TIME <<<
+       (the tablets' carvings), which must land in a slot AFTER these or it
+       takes a collected box's save bit. A box added to or taken from either
+       changes SH_SEEDED_PICKUPS (src/sharur_tablet.c) / DT_SEEDED_PICKUPS
+       (src/destiny_tablet.c). */
+    if (area == STATE_SHARURS_TRIAL) {          /* SH_SEEDED_PICKUPS of them */
+        item_pickup_spawn_amount( 1905, -50,  -91, PICKUP_SCATTER_ROUNDS, 3);
+        item_pickup_spawn_amount(-1891, -50,  106, PICKUP_ROUNDS,         6);
+    }
+    if (area == STATE_RIBCAGE) {
+        sml_med_spawn(2644, -149, 2207);
+        sml_med_spawn(6026, -149, -954);
+        item_pickup_spawn_amount(4276, -50, -899, PICKUP_ROUNDS,       6);
+        item_pickup_spawn_amount(2189, -50, -992, PICKUP_FLAME_ROUNDS, 6);
+    }
+    if (area == STATE_A_WOMAN_SCORNED)
+        item_pickup_spawn_amount(466, -50, 4393, PICKUP_SCATTER_ROUNDS, 3);
+    /* At the foot of the middle pool's ALIVE COLUMN, (4900,1300), on its south
+       side: in reach from there past the column's standoff (165 of 200). */
+    if (area == STATE_LAVA_MAZE)
+        sml_med_spawn(4948, -149, 1270);
+    if (area == STATE_HEAVENS_GATE)
+        item_pickup_spawn_amount(3805, -50, 634, PICKUP_ROUNDS, 6);
+    if (area == STATE_DESTINYS_CABIN) {         /* DT_SEEDED_PICKUPS boxes */
+        item_pickup_spawn_amount(4958, -50, 3992, PICKUP_SCATTER_ROUNDS, 3);
+        item_pickup_spawn_amount(4958, -50, 3392, PICKUP_ROUNDS,         6);
+        sml_med_spawn(4958, -149, 2672);
+    }
+    if (area == STATE_STAIRWAY_TO_HEAVEN)
+        sml_med_spawn(4254, -1149, -2190);
+    /* CAGED PILLARS, the Anzu's second arena: one box in the middle of the
+       north, east and west sides, 300 off its wall. None on the south: the
+       player starts there. The room has no slot (area_untracked), so all
+       three are back every time it is entered. */
+    if (area == STATE_CAGED_PILLARS) {
+        item_pickup_spawn_amount(2400, -50, 4500, PICKUP_ROUNDS, 6);  /* N */
+        item_pickup_spawn_amount(4500, -50, 2400, PICKUP_ROUNDS, 6);  /* E */
+        item_pickup_spawn_amount( 300, -50, 2400, PICKUP_ROUNDS, 6);  /* W */
+    }
 }
 
 /* ---- Wingscape's Golem: where it stands depends on the way in --------------
@@ -2516,8 +2565,8 @@ void world_place_wingscape_golem(int from_plinth) {
 }
 
 void world_enter(GameState area) {
-    /* No slot: empty the live arrays (the seed places nothing for this area)
-       and remember nothing. */
+    /* No slot: seed the live arrays afresh every time (only Caged Pillars'
+       boxes of rounds; nothing for the other two) and remember nothing. */
     if (area_untracked(area)) { world_seed_room(area); return; }
     RoomState *r = &world.rooms[room_index(area)];
     if (r->visited) {

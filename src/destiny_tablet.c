@@ -111,10 +111,10 @@ static const char *const DT_LINE_R[DT_BLANKS] = { "IS", "",          "DEFIED & S
 #define DT_SC_END          490
 
 /* ---- The item: the slab's centre, 100 over the floor (the Lightning
-   Tablet's). Destinys Cabin seeds no pickups (world.c), so a run-time spawn
-   may take any slot. */
+   Tablet's). It goes AFTER the boxes Destinys Cabin seeds (world.c), or it
+   would take a collected one's save bit: this is their count. */
 #define DT_ITEM_UP         100
-#define DT_SEEDED_PICKUPS    0
+#define DT_SEEDED_PICKUPS    2
 
 /* ---- The shards: the Lightning Tablet's cubes, in this art's greys (16
    quantiles of its stone, luminance). */

@@ -25,6 +25,7 @@
 #include "oil_dispenser.h"
 #include "bars.h"
 #include "item_pickup.h"
+#include "sml_med.h"
 #include "particles.h"
 #include "btn_glyph.h"
 #include "door.h"
@@ -583,6 +584,7 @@ void lava_maze_draw(RenderContext *ctx) {
        puts down. */
     if (exp != DBG_EXP_NO_ENTITIES) {
         item_pickups_draw(ctx);
+        sml_meds_draw(ctx);
         draw_columns(ctx);
         lm_door_text(ctx, LM_W_X, LM_W_Z, LM_W_TEXT_X, LM_W_TEXT_Y,
                      LM_W_TEXT_Z, LM_W_TEXT_YAW);

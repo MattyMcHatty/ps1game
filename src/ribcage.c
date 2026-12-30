@@ -27,6 +27,7 @@
 #include "oil_dispenser.h"
 #include "bars.h"
 #include "item_pickup.h"
+#include "sml_med.h"
 #include "particles.h"
 #include "btn_glyph.h"
 #include "door.h"
@@ -662,6 +663,7 @@ void ribcage_draw(RenderContext *ctx) {
        puts down. No props. */
     if (exp != DBG_EXP_NO_ENTITIES) {
         item_pickups_draw(ctx);
+        sml_meds_draw(ctx);
         draw_golems(ctx);
         draw_nessies(ctx);
         rc_w_text(ctx);

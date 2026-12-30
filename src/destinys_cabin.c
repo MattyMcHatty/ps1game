@@ -28,6 +28,7 @@
 #include "oil_dispenser.h"
 #include "bars.h"
 #include "item_pickup.h"
+#include "sml_med.h"
 #include "particles.h"
 #include "btn_glyph.h"
 #include "door.h"
@@ -539,6 +540,7 @@ void destinys_cabin_draw(RenderContext *ctx) {
     if (exp != DBG_EXP_NO_ENTITIES) {
         destiny_tablet_draw(ctx);
         item_pickups_draw(ctx);
+        sml_meds_draw(ctx);
         draw_nessies(ctx);
         draw_ahrimans(ctx);
         dc_w_text(ctx);

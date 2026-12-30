@@ -25,6 +25,7 @@
 #include "oil_dispenser.h"
 #include "bars.h"
 #include "item_pickup.h"
+#include "sml_med.h"
 #include "particles.h"
 #include "btn_glyph.h"
 #include "door.h"
@@ -579,6 +580,7 @@ void stairway_to_heaven_draw(RenderContext *ctx) {
     if (exp != DBG_EXP_NO_ENTITIES) {
         save_points_draw(ctx);
         item_pickups_draw(ctx);
+        sml_meds_draw(ctx);
         stw_door_text(ctx, STW_GATE_X, STW_GATE_Z, STW_GATE_TEXT_X, STW_GATE_TEXT_Y,
                       STW_GATE_TEXT_Z, STW_GATE_TEXT_YAW,
                       "Press " BTN_CIRCLE " to descend to Hell", "Hell",

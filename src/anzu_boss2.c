@@ -119,6 +119,7 @@ static int32_t shot_x, shot_z;  /* the death's camera, which it turns to face */
 static const int16_t corner_rot[ANZU_PILLARS] = { 2560, 1536, 512, 3584 };
 
 int anzu_boss2_cutscene(void) { return state != B2_OFF && state != B2_FIGHT; }
+int anzu_boss2_opening(void)  { return state != B2_OFF && state < B2_FIGHT; }
 int anzu_boss2_finished(void) { return state == B2_END; }
 
 static void enter(B2State s) { state = s; t = 0; }

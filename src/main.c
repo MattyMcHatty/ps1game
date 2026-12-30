@@ -3861,6 +3861,7 @@ static void update_current_area(GameState area) {
            inside. */
         apply_collision_reception();
         apply_height();
+        item_pickups_update();
         update_golems();
         update_nessies();
         update_ahrimans();
@@ -3904,6 +3905,8 @@ static void update_current_area(GameState area) {
            the door on the side being left). */
         apply_collision_reception();
         apply_height();
+        item_pickups_update();
+        sml_meds_update();
         update_golems();
         update_nessies();
         if (ribcage_w_door_triggered(lock)) {
@@ -3973,6 +3976,7 @@ static void update_current_area(GameState area) {
            update is area-gated inside. */
         apply_collision_reception();
         apply_height();
+        sml_meds_update();     /* the medipac by the middle column */
         update_columns();
         if (lava_maze_w_door_triggered(lock)) {
             ribcage_from_lm = 1;
@@ -4101,6 +4105,7 @@ static void update_current_area(GameState area) {
         apply_collision_reception();
         apply_height();
         item_pickups_update();
+        sml_meds_update();
         update_nessies();
         update_ahrimans();
         destiny_tablet_update(lock);
@@ -4134,6 +4139,7 @@ static void update_current_area(GameState area) {
         apply_collision_reception();
         apply_height();
         item_pickups_update();
+        sml_meds_update();
         int stw_saving = (!lock && save_point_triggered());
         if (stw_saving) {
             /* current_area is already STATE_STAIRWAY_TO_HEAVEN, so the menu
