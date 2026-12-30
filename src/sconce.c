@@ -11,6 +11,7 @@
 #include "texmgr.h"
 #include "title.h"          /* current_area gate */
 #include "item_pickup.h"    /* the Blood Pearl a cold sconce can hold */
+#include "cage_mesh.h"   /* cage_visible */
 #include "sconce.h"
 #include "cd_file.h"
 
@@ -363,6 +364,11 @@ void sconces_draw(RenderContext *ctx) {
            fades WITH its own glow instead of popping at the cull line. */
         dist = render_light_dist(s->x, s->z, dist);
         if (dist > g_fog_far) continue;
+        /* Off screen: 45 primitives not worth projecting to find that out.
+           The flame stands SCONCE_FLAME_H above the lip. */
+        if (!cage_visible(s->x, s->z, s->y + GROUND_FLOOR_Y - sc_height - 2 * SCONCE_FLAME_H,
+                          s->y + GROUND_FLOOR_Y, sc_half_w + sc_half_d + SCONCE_FLAME_HALF_W))
+            continue;
 
         MATRIX m, combined;
         SVECTOR rr = {0, (int16_t)s->rot_y, 0, 0};

@@ -11,6 +11,8 @@
 #include "underworld_sky.h"     /* UW_SKY_OT */
 #include "bird_cage_tex_map.h"
 #include "caged_pillars_tex_map.h"
+#include "chamber_of_destiny_tex_map.h"
+#include "sharurs_trial_tex_map.h"
 #include "cage_mesh.h"
 
 /* THE CAGE'S MESH - see cage_mesh.h. Built for the Bird Cage and tuned there
@@ -19,7 +21,9 @@
 
 #define CAGE_MESH_PRIMS  962
 _Static_assert(BIRD_CAGE_PRIM_COUNT <= CAGE_MESH_PRIMS &&
-               CAGED_PILLARS_PRIM_COUNT <= CAGE_MESH_PRIMS, "raise CAGE_MESH_PRIMS");
+               CAGED_PILLARS_PRIM_COUNT <= CAGE_MESH_PRIMS &&
+               CHAMBER_OF_DESTINY_PRIM_COUNT <= CAGE_MESH_PRIMS &&
+               SHARURS_TRIAL_PRIM_COUNT <= CAGE_MESH_PRIMS, "raise CAGE_MESH_PRIMS");
 
 static SMD *bc_smd = NULL;
 static int  bc_tex_count = 0;
@@ -77,15 +81,18 @@ typedef struct {
     uint8_t  rad;               /* cull_keys[].pad: 255 = unbounded       */
     uint8_t  fl;                /* BCF_*                                  */
 } BcPrim;
-#define BCF_TEX     0x03
-#define BCF_FLAT    0x04
-#define BCF_NOCULL  0x08
-#define BCF_TRI     0x10
+#define BCF_TEX     0x07
+#define BCF_FLAT    0x08
+#define BCF_NOCULL  0x10
+#define BCF_TRI     0x20
 static BcCell   *bc_cells;
 static uint32_t *bc_shade;      /* 257: fog factor -> packed RGB             */
 static BcPrim   *bc_prims;      /* cell by cell                              */
+static uint8_t  *bc_cell_of;    /* each prim's cell, in the mesh's order      */
+static uint8_t  *bc_caps;       /* cage_mesh_set_caps, in bc_prims' order    */
+static int       bc_caps_on = 0;
 static int       bc_cells_ok = 0;
-_Static_assert(CAGE_MESH_PRIMS * (sizeof(BcPrim) + 1) +
+_Static_assert(CAGE_MESH_PRIMS * (sizeof(BcPrim) + 2) +
                BC_CELLS * sizeof(BcCell) + 257 * 4 <= sizeof(cull_boxes),
                "the cage's draw tables outgrew cull_boxes");
 
@@ -113,7 +120,8 @@ static void bc_build_cells(int n) {
     bc_cells = (BcCell *)arena;
     bc_shade = (uint32_t *)(bc_cells + BC_CELLS);
     bc_prims = (BcPrim *)(bc_shade + 257);
-    uint8_t *cell_of = (uint8_t *)(bc_prims + n);   /* scratch, for the fill */
+    uint8_t *cell_of = bc_cell_of = (uint8_t *)(bc_prims + n);
+    bc_caps = bc_cell_of + n;
 
     /* The grid spans the key points. */
     int32_t kx0 = 32767, kx1 = -32768, kz0 = 32767, kz1 = -32768;
@@ -194,6 +202,7 @@ void cage_mesh_bind(SMD *smd, int n_tex, const uint16_t *tpage, const uint16_t *
     tex_clut     = clut;
     bc_key_count = 0;
     bc_cells_ok  = 0;
+    bc_caps_on   = 0;
     if (!bc_smd) return;
     uint8_t *p = (uint8_t *)bc_smd->p_prims;
     int i, n = bc_smd->n_prims;
@@ -229,6 +238,16 @@ void cage_mesh_bind(SMD *smd, int n_tex, const uint16_t *tpage, const uint16_t *
     bc_key_count = n;
     bc_build_cells(n);
 }
+
+/* The bind's counting sort again, so each cap lands beside its primitive. */
+void cage_mesh_set_caps(const uint8_t *caps) {
+    uint16_t fill[BC_CELLS];
+    int i;
+    if (!bc_cells_ok) return;
+    for (i = 0; i < BC_CELLS; i++) fill[i] = bc_cells[i].start;
+    for (i = 0; i < bc_key_count; i++) bc_caps[fill[bc_cell_of[i]]++] = caps[i];
+}
+void cage_mesh_use_caps(int use) { bc_caps_on = use && bc_cells_ok; }
 
 /* ---- The mesh --------------------------------------------------------------
    cage_mesh_draw() is Stairway to Heaven's draw_stw_smd() verbatim (itself
@@ -296,6 +315,7 @@ void cage_mesh_draw(RenderContext *ctx, const CageLook *look) {
     uint32_t *q  = (uint32_t *)ctx->next_packet;
     uint32_t *qend = (uint32_t *)(buf_end - sizeof(POLY_FT4));
     const int32_t cx = cam_x, cz = cam_z;
+    const uint8_t *caps = bc_caps_on ? bc_caps : 0;
 
     for (c = 0; c < BC_CELLS; c++) {
         /* >>> A CELL WHOLLY OUT IS SKIPPED WHOLE (BcCell). <<< Each test is
@@ -319,6 +339,7 @@ void cage_mesh_draw(RenderContext *ctx, const CageLook *look) {
 
         const BcPrim *pr = &bc_prims[e->start], *pe = pr + e->count;
         for (; pr < pe; pr++) {
+            if (caps && caps[pr - bc_prims] == 0) continue;
             int32_t dx = (int32_t)pr->x - cx;
             int32_t dz = (int32_t)pr->z - cz;
             if ((dx < 0 ? -dx : dx) + (dz < 0 ? -dz : dz) > cull) continue;
@@ -389,7 +410,12 @@ void cage_mesh_draw(RenderContext *ctx, const CageLook *look) {
             int32_t fog  = dist < fog_start ? fog_start : (dist > cull ? cull : dist);
             /* The per-poly DIVIDE as a multiply by the frame's reciprocal: a
                1/256 shade out at worst, and never past 256. */
-            uint32_t rgb = bc_shade[((cull - fog) * fog_inv) >> 16];
+            uint32_t clear = (uint32_t)((cull - fog) * fog_inv) >> 16;
+            if (caps) {
+                uint32_t cap = caps[pr - bc_prims];
+                if (cap != 255 && cap < clear) clear = cap;
+            }
+            uint32_t rgb = bc_shade[clear];
 
             int      ti  = fl & BCF_TEX;
             uint32_t u01 = pw[5], u23 = pw[6], link = ot[otz];

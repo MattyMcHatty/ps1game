@@ -1329,3 +1329,31 @@ the CPU work of a frame; means, then the worst frame seen):
   A TRAP: the instrumented build is ~9 KB bigger, and the heap here is so tight
   that the slam clip was refused and the Anzu drew its bind pose. Print
   clips[].count before believing a wrong pose.
+
+##########################################################################
+ STEP 3K - THE CHAMBER OF DESTINY AND SHARUR'S TRIAL (Dec 2026)
+##########################################################################
+Reported as lag down the Chamber's hallway, and in Sharur's Trial "if there's a
+bit too much on screen". STEP 3J's method, 13 and 12 poses, 60 frames each, D
+split by perf_ticks_now() pairs. W is all the CPU work of a frame, of 262:
+
+                                  sky        mesh       W mean     W worst
+    Chamber, hallway (worst)   107 -> 40  114 -> 65  253 -> 139  256 -> 149
+    Chamber, on the dais        76 -> 18   95 -> 54  215 -> 114  224 -> 119
+    Sharur's Trial (worst)      21 -> 20  155 -> 86  223 -> 154  229 -> 163
+
+  Every pose's frame shot before and after: identical to the pixel.
+
+  1. THE ANZU ARENAS' MESH LOOP (src/cage_mesh.c), bound by both rooms in place
+     of their own. Any all-textured, all-128 smxlink mesh of up to
+     CAGE_MESH_PRIMS prims and 8 textures can take it: bind after
+     room_data_bind(), a CageLook for the fog, done. It HALVES the mesh. The
+     other Chapter 4 rooms still run the old loop: do this first if one lags.
+     Sharur's south-west section fade goes in as per-prim caps.
+  2. THE DOME (underworld_sky.c). STEP 3J left it on the old path, and it was
+     40% of the Chamber's frame. Corners projected once for the whole model,
+     and faces rejected against the view's planes IN VIEW SPACE: a screen
+     position means nothing for a corner behind the eye, and inside a dome most
+     off-screen faces have one (that test alone: 80 -> 39). The Anzu's cloud
+     box shares it: its scene's D fell by 40-64.
+  3. Sconces and the west plinths skipped when off screen (cage_visible).

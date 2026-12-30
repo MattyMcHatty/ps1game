@@ -34,8 +34,8 @@
    stairs, facing south across it (stairway_to_heaven_spawn_gate, the init's
    spawn and where a debug jump lands).
 
-   THE MUSIC is the chapter's (CDAUDIO_UNDERWORLD_TRACK, main.c's Chapter 4
-   block).
+   NO MUSIC, by the user's order (Dec 2026): silent by every route in (main.c's
+   Chapter 4 music block).
 
    Textures: seven, four owned - see stairway_to_heaven.c. Chapter rules (the
    fog, the sky): src/underworld.h. */

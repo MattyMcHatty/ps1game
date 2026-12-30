@@ -14,6 +14,7 @@
 #include "graveolver.h"
 #include "helluminator.h"
 #include "sharur.h"
+#include "cage_mesh.h"   /* cage_visible */
 #include "destiny_plinths.h"
 
 /* The Chamber of Destiny's west plinths - see destiny_plinths.h. */
@@ -225,6 +226,9 @@ static void dp_draw_item(RenderContext *ctx, int which, int32_t cx, int32_t cy,
                           SHR_GLOW_RGB);
 }
 
+/* Past either item's own reach from its centre: off screen, it is not drawn. */
+#define DP_CULL_R  300
+
 void destiny_plinths_draw(RenderContext *ctx) {
     int i;
     sharur_camera_view();     /* whatever drew before, the view is up now */
@@ -237,7 +241,8 @@ void destiny_plinths_draw(RenderContext *ctx) {
             dp_draw_item(ctx, i, item_x, item_y, item_z, item_spin, dp_glow());
             continue;
         }
-        dp_draw_item(ctx, i, -5600, pl->rest_cy, pl->z, 0, 0);
+        if (cage_visible(-5600, pl->z, pl->rest_cy - DP_CULL_R, pl->rest_cy + DP_CULL_R, DP_CULL_R))
+            dp_draw_item(ctx, i, -5600, pl->rest_cy, pl->z, 0, 0);
 
         /* The sign, in free roam only, from the dais only (it is meaningless
            from the floor below the ramp). */

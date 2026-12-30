@@ -164,17 +164,6 @@ void underworld_sky_load_clouds(void) {
 #define UW_SKY_ROW     (UW_SKY_SUB + 1)
 #define UW_SKY_NEAR    32
 
-/* One spare: a row is projected as two threes, its sixth point the next row's first. */
-static DVECTOR g_sv[UW_SKY_ROW * UW_SKY_ROW + 1];
-static int32_t g_sz[UW_SKY_ROW * UW_SKY_ROW + 1];
-static uint8_t g_u [UW_SKY_ROW * UW_SKY_ROW];
-static uint8_t g_v [UW_SKY_ROW * UW_SKY_ROW];
-static uint8_t g_ok[UW_SKY_ROW * UW_SKY_ROW];
-
-static int on_screen(const DVECTOR *v) {
-    return v->vx > -1023 && v->vx < 1023 && v->vy > -1023 && v->vy < 1023;
-}
-
 /* The dome's generated UVs: one 128 tile per UW_SKY_TILE world units along
    each edge, at most two (255) - the room's 128 window wraps the second. */
 #define UW_SKY_TILE   1600
@@ -221,146 +210,6 @@ static void sky_turn(void) {
     }
 }
 
-static void draw_face(RenderContext *ctx, uint8_t *p, uint8_t *buf_end,
-                      int32_t cx, int32_t cy, int32_t cz, int is_quad) {
-    uint16_t *vi  = (uint16_t *)(p + 4);
-    uint8_t  *col = p + 16;
-    uint8_t  *uv  = p + 20;
-    int32_t qx[4], qy[4], qz[4], qu[4], qv[4];
-    int k, s, t, behind = 0;
-    int left = 0, right = 0, above = 0, below = 0;
-
-    /* A TRIANGLE is drawn as a quad whose last corner is its third: the grid
-       below folds the v2-v3 edge to a point and so covers the triangle. */
-    int vk[4];
-    vk[0] = vi[0]; vk[1] = vi[1]; vk[2] = vi[2];
-    vk[3] = is_quad ? vi[3] : vi[2];
-
-    /* The dome's UVs, made here (sky_gen_uv): v0-v1 across, v0-v2 down. */
-    int32_t gu = 0, gv = 0;
-    if (sky_gen_uv) {
-        gu = sky_tile_span(sky_edge_len(&sky_smd->p_verts[vk[0]],
-                                        &sky_smd->p_verts[vk[1]]));
-        gv = sky_tile_span(sky_edge_len(&sky_smd->p_verts[vk[0]],
-                                        &sky_smd->p_verts[vk[2]]));
-    }
-
-    for (k = 0; k < 4; k++) {
-        const SVECTOR *v = &sky_v[vk[k]];
-        qx[k] = v->vx + cx;
-        qz[k] = v->vz + cz;
-        qy[k] = v->vy + cy;
-        if (sky_gen_uv) {
-            qu[k] = (k & 1) ? gu : 0;
-            qv[k] = (k & 2) ? gv : 0;
-        } else {
-            int uk = (is_quad || k < 3) ? k : 2;
-            qu[k] = uv[uk * 2];
-            qv[k] = uv[uk * 2 + 1];
-        }
-
-        SVECTOR w = { (int16_t)qx[k], (int16_t)qy[k], (int16_t)qz[k], 0 };
-        DVECTOR sv;
-        int32_t sz;
-        gte_ldv0(&w);
-        gte_rtps();
-        gte_stsxy(&sv);
-        gte_stsz(&sz);
-        if (sz <= UW_SKY_NEAR) behind++;
-        if (sv.vx < 0)            left++;
-        if (sv.vx >= SCREEN_XRES) right++;
-        if (sv.vy < 0)            above++;
-        if (sv.vy >= SCREEN_YRES) below++;
-    }
-    if (behind == 4) return;   /* the whole face is behind the camera */
-
-    /* >>> A FACE WHOLLY OFF ONE SIDE OF THE SCREEN IS REJECTED HERE TOO. <<<
-       Only when all four corners are IN FRONT: then every grid point, being a
-       blend of the corners, lies in the convex region "in front of the camera
-       and beyond that screen edge", so every cell the grid would build is off
-       the screen and the cell loop below would discard it after projecting 25
-       points to find that out. The GTE clamps SX/SY to +-1024, which keeps a
-       point on the same side of 0 and of the screen size, so the counts are
-       exact. A face with a corner behind the camera is left to the cell loop:
-       its corners' screen positions prove nothing. Measured (Oct 2026, Hell
-       Hath No Fury, force-booted): 53-55 hblanks a frame -> 36, in every
-       direction, and in every room that draws the ring. */
-    if (behind == 0 &&
-        (left == 4 || right == 4 || above == 4 || below == 4)) return;
-
-    /* Project the grid, a row at a time down the v0->v2 / v1->v3 edges. */
-    for (t = 0; t <= UW_SKY_SUB; t++) {
-        int32_t lx = qx[0] + (((qx[2] - qx[0]) * t) >> UW_SKY_SHIFT);
-        int32_t ly = qy[0] + (((qy[2] - qy[0]) * t) >> UW_SKY_SHIFT);
-        int32_t lz = qz[0] + (((qz[2] - qz[0]) * t) >> UW_SKY_SHIFT);
-        int32_t lu = qu[0] + (((qu[2] - qu[0]) * t) >> UW_SKY_SHIFT);
-        int32_t lv = qv[0] + (((qv[2] - qv[0]) * t) >> UW_SKY_SHIFT);
-        int32_t rx = qx[1] + (((qx[3] - qx[1]) * t) >> UW_SKY_SHIFT);
-        int32_t ry = qy[1] + (((qy[3] - qy[1]) * t) >> UW_SKY_SHIFT);
-        int32_t rz = qz[1] + (((qz[3] - qz[1]) * t) >> UW_SKY_SHIFT);
-        int32_t ru = qu[1] + (((qu[3] - qu[1]) * t) >> UW_SKY_SHIFT);
-        int32_t rv = qv[1] + (((qv[3] - qv[1]) * t) >> UW_SKY_SHIFT);
-        int g = t * UW_SKY_ROW;
-        SVECTOR w[UW_SKY_ROW + 1];
-        for (s = 0; s <= UW_SKY_SUB; s++) {
-            w[s].vx = (int16_t)(lx + (((rx - lx) * s) >> UW_SKY_SHIFT));
-            w[s].vy = (int16_t)(ly + (((ry - ly) * s) >> UW_SKY_SHIFT));
-            w[s].vz = (int16_t)(lz + (((rz - lz) * s) >> UW_SKY_SHIFT));
-        }
-        w[UW_SKY_ROW] = w[UW_SKY_SUB];
-        gte_ldv3c(w);
-        gte_rtpt();
-        gte_stsxy3c(&g_sv[g]);
-        gte_stsz3c(&g_sz[g]);
-        gte_ldv3c(w + 3);
-        gte_rtpt();
-        gte_stsxy3c(&g_sv[g + 3]);
-        gte_stsz3c(&g_sz[g + 3]);
-        for (s = 0; s <= UW_SKY_SUB; s++, g++) {
-            g_u[g] = (uint8_t)(lu + (((ru - lu) * s) >> UW_SKY_SHIFT));
-            g_v[g] = (uint8_t)(lv + (((rv - lv) * s) >> UW_SKY_SHIFT));
-            g_ok[g] = (g_sz[g] > UW_SKY_NEAR) && on_screen(&g_sv[g]);
-        }
-    }
-
-    uint32_t *ot = ctx->buffers[ctx->active_buffer].ot;
-    for (t = 0; t < UW_SKY_SUB; t++) {
-        for (s = 0; s < UW_SKY_SUB; s++) {
-            int a = t * UW_SKY_ROW + s, b = a + 1, c = a + UW_SKY_ROW, d = c + 1;
-            if (!g_ok[a] || !g_ok[b] || !g_ok[c] || !g_ok[d]) continue;
-
-            int32_t x0 = g_sv[a].vx, x1 = x0, y0 = g_sv[a].vy, y1 = y0;
-            const DVECTOR *e[3] = { &g_sv[b], &g_sv[c], &g_sv[d] };
-            for (k = 0; k < 3; k++) {
-                if (e[k]->vx < x0) x0 = e[k]->vx;
-                if (e[k]->vx > x1) x1 = e[k]->vx;
-                if (e[k]->vy < y0) y0 = e[k]->vy;
-                if (e[k]->vy > y1) y1 = e[k]->vy;
-            }
-            if (x1 - x0 > 1023 || y1 - y0 > 511) continue;
-            if (x1 < 0 || x0 >= SCREEN_XRES || y1 < 0 || y0 >= SCREEN_YRES) continue;
-
-            if (ctx->next_packet + sizeof(POLY_FT4) > buf_end) return;
-            POLY_FT4 *poly = (POLY_FT4 *)ctx->next_packet;
-            setPolyFT4(poly);
-            setRGB0(poly, (col[0] * sky_light) >> 8, (col[1] * sky_light) >> 8,
-                    (col[2] * sky_light) >> 8);
-            poly->tpage = sky_tpage;
-            poly->clut  = sky_clut;
-            poly->u0 = g_u[a]; poly->v0 = g_v[a];
-            poly->u1 = g_u[b]; poly->v1 = g_v[b];
-            poly->u2 = g_u[c]; poly->v2 = g_v[c];
-            poly->u3 = g_u[d]; poly->v3 = g_v[d];
-            poly->x0 = g_sv[a].vx; poly->y0 = g_sv[a].vy;
-            poly->x1 = g_sv[b].vx; poly->y1 = g_sv[b].vy;
-            poly->x2 = g_sv[c].vx; poly->y2 = g_sv[c].vy;
-            poly->x3 = g_sv[d].vx; poly->y3 = g_sv[d].vy;
-            addPrim(&ot[UW_SKY_OT], poly);
-            ctx->next_packet += sizeof(POLY_FT4);
-        }
-    }
-}
-
 /* ---- THE RING'S OWN DRAW --------------------------------------------------------
    draw_face's picture, exactly, for a third of its time (tools/DIAGNOSING_FRAME_
    RATE.txt STEP 3J, third fix: 38 hblanks of the Bird Cage's 262 went on this). A
@@ -393,6 +242,149 @@ static inline int sky_code(uint32_t xy, int32_t sz) {
     if (y < 0) c |= 4; else if (y >= SCREEN_YRES) c |= 8;
     if (x < -300 || x > 620 || y < -130 || y > 370) c |= SKC_WIDE;
     return c;
+}
+
+/* Past the GPU's 1023 x 511 primitive limit? Asked only of a SKC_WIDE cell. */
+static int sky_too_wide(uint32_t a, uint32_t b, uint32_t c, uint32_t d) {
+    uint32_t e[4] = { a, b, c, d };
+    int32_t x0 = 2000, x1 = -2000, y0 = 2000, y1 = -2000;
+    int k;
+    for (k = 0; k < 4; k++) {
+        int32_t x = (int16_t)e[k], y = (int32_t)e[k] >> 16;
+        if (x < x0) x0 = x;
+        if (x > x1) x1 = x;
+        if (y < y0) y0 = y;
+        if (y > y1) y1 = y;
+    }
+    return x1 - x0 > 1023 || y1 - y0 > 511;
+}
+
+/* ---- EVERY OTHER FACE: the dome's, and the cloud's lids ------------------------
+   Any quad or triangle, by the same means (STEP 3K): the model's corners are
+   projected ONCE for the whole sky (each is shared by about four faces), a face is
+   rejected on their outcodes before anything is built, and only then its grid.
+   The dome cost 105 hblanks of the Chamber of Destiny's 262 without this.
+
+   A TRIANGLE is drawn as a quad whose last corner is its third: the grid folds
+   the v2-v3 edge to a point and so covers the triangle. */
+static uint8_t corner[UW_SKY_TURNED];
+
+/* >>> WHICH OF THE VIEW'S FIVE PLANES A CORNER IS OUTSIDE, IN VIEW SPACE. <<< Not
+   off its screen position: that means nothing for a corner behind the eye, and
+   standing inside a dome most faces that are off to one side have one. In view
+   space each side of the screen is a plane through the eye (GTE H 256, centre
+   160,120: 8x = 5z across, 32y = 15z down), and a face with every corner outside
+   the same plane is outside it whole. The margins cover the grid's rounding. */
+static void sky_corners(int32_t cx, int32_t cy, int32_t cz) {
+    int i, n = sky_smd->n_verts;
+    if (n > UW_SKY_TURNED) n = UW_SKY_TURNED;
+    for (i = 0; i < n; i++) {
+        SVECTOR w = { (int16_t)(sky_v[i].vx + cx), (int16_t)(sky_v[i].vy + cy),
+                      (int16_t)(sky_v[i].vz + cz), 0 };
+        VECTOR  m;
+        gte_ldv0(&w);
+        gte_rtps();
+        gte_stlvnl(&m);
+        int32_t x = m.vx * 8, y = m.vy * 32, z = m.vz;
+        corner[i] = (uint8_t)((x + 5 * z  < -64)          | (x - 5 * z  > 64)  << 1 |
+                              (y + 15 * z < -192)    << 2 | (y - 15 * z > 192) << 3 |
+                              (z < UW_SKY_NEAR - 4)  << 4);
+    }
+}
+
+static void draw_face(RenderContext *ctx, const uint8_t *p, uint8_t *buf_end,
+                      int32_t cx, int32_t cy, int32_t cz, int is_quad) {
+    const uint16_t *vi = (const uint16_t *)(p + 4);
+    const uint8_t  *uv = p + 20;
+    const int i0 = vi[0], i1 = vi[1], i2 = vi[2], i3 = is_quad ? vi[3] : vi[2];
+    int s, t, all;
+
+    if (sky_smd->n_verts <= UW_SKY_TURNED) {
+        /* Every grid point is a blend of the corners, so it is outside with them. */
+        all = corner[i0] & corner[i1] & corner[i2] & corner[i3];
+        if (all) return;
+    }
+
+    const SVECTOR *a = &sky_v[i0], *b = &sky_v[i1], *c = &sky_v[i2], *d = &sky_v[i3];
+    int32_t u0, v0, u1, v1, u2, v2, u3, v3;
+    if (sky_gen_uv) {
+        /* v0-v1 across, v0-v2 down; off the unturned corners, so they never move. */
+        const SVECTOR *m = sky_smd->p_verts;
+        u0 = u2 = v0 = v1 = 0;
+        u1 = u3 = sky_tile_span(sky_edge_len(&m[i0], &m[i1]));
+        v2 = v3 = sky_tile_span(sky_edge_len(&m[i0], &m[i2]));
+    } else {
+        int k = is_quad ? 6 : 4;
+        u0 = uv[0]; v0 = uv[1]; u1 = uv[2]; v1 = uv[3];
+        u2 = uv[4]; v2 = uv[5]; u3 = uv[k]; v3 = uv[k + 1];
+    }
+
+    uint32_t *ot  = &ctx->buffers[ctx->active_buffer].ot[UW_SKY_OT];
+    uint32_t *q   = (uint32_t *)ctx->next_packet;
+    uint32_t *qe  = (uint32_t *)(buf_end - sizeof(POLY_FT4));
+    uint32_t  rgb = (uint32_t)((p[16] * sky_light) >> 8) | (uint32_t)((p[17] * sky_light) >> 8) << 8 |
+                    (uint32_t)((p[18] * sky_light) >> 8) << 16 | (0x2Cu << 24);
+    uint32_t  cl  = (uint32_t)sky_clut << 16, tp = (uint32_t)sky_tpage << 16;
+
+    /* A row of the grid at a time, down v0->v2 / v1->v3; each row is shared by the
+       cells above it and below it. */
+    SVECTOR  w[6];
+    uint32_t xy[2][6], tuv[2][UW_SKY_ROW];
+    int32_t  sz[6];
+    uint8_t  code[2][UW_SKY_ROW];
+    for (t = 0; t <= UW_SKY_SUB; t++) {
+        uint32_t *cur = xy[t & 1],   *was = xy[(t & 1) ^ 1];
+        uint32_t *cu  = tuv[t & 1],  *wu  = tuv[(t & 1) ^ 1];
+        uint8_t  *cc  = code[t & 1], *wc  = code[(t & 1) ^ 1];
+        int32_t lx = a->vx + (((c->vx - a->vx) * t) >> UW_SKY_SHIFT) + cx;
+        int32_t ly = a->vy + (((c->vy - a->vy) * t) >> UW_SKY_SHIFT) + cy;
+        int32_t lz = a->vz + (((c->vz - a->vz) * t) >> UW_SKY_SHIFT) + cz;
+        int32_t lu = u0 + (((u2 - u0) * t) >> UW_SKY_SHIFT);
+        int32_t lv = v0 + (((v2 - v0) * t) >> UW_SKY_SHIFT);
+        int32_t ex = b->vx + (((d->vx - b->vx) * t) >> UW_SKY_SHIFT) + cx - lx;
+        int32_t ey = b->vy + (((d->vy - b->vy) * t) >> UW_SKY_SHIFT) + cy - ly;
+        int32_t ez = b->vz + (((d->vz - b->vz) * t) >> UW_SKY_SHIFT) + cz - lz;
+        int32_t eu = u1 + (((u3 - u1) * t) >> UW_SKY_SHIFT) - lu;
+        int32_t ev = v1 + (((v3 - v1) * t) >> UW_SKY_SHIFT) - lv;
+        int32_t sx = 0, sy = 0, sw = 0, su = 0, sv = 0;
+        for (s = 0; s <= UW_SKY_SUB; s++) {
+            w[s].vx = (int16_t)(lx + (sx >> UW_SKY_SHIFT));
+            w[s].vy = (int16_t)(ly + (sy >> UW_SKY_SHIFT));
+            w[s].vz = (int16_t)(lz + (sw >> UW_SKY_SHIFT));
+            cu[s] = (uint32_t)(uint8_t)(lu + (su >> UW_SKY_SHIFT)) |
+                    (uint32_t)(uint8_t)(lv + (sv >> UW_SKY_SHIFT)) << 8;
+            sx += ex; sy += ey; sw += ez; su += eu; sv += ev;
+        }
+        w[UW_SKY_ROW] = w[UW_SKY_SUB];
+        gte_ldv3c(w);
+        gte_rtpt();
+        gte_stsxy3c(cur);
+        gte_stsz3c(sz);
+        gte_ldv3c(w + 3);
+        gte_rtpt();
+        gte_stsxy3c(cur + 3);
+        gte_stsz3c(sz + 3);
+        for (s = 0; s <= UW_SKY_SUB; s++) cc[s] = (uint8_t)sky_code(cur[s], sz[s]);
+
+        if (t > 0) for (s = 0; s < UW_SKY_SUB; s++) {
+            int any = wc[s] | wc[s + 1] | cc[s] | cc[s + 1];
+            all     = wc[s] & wc[s + 1] & cc[s] & cc[s + 1];
+            if ((all & SKC_SIDES) || (any & SKC_BAD)) continue;
+            if ((any & SKC_WIDE) && sky_too_wide(was[s], was[s + 1], cur[s], cur[s + 1])) continue;
+            if (q > qe) goto full;
+            uint32_t link = *ot;
+            q[0] = (9u << 24) | (link & 0x00FFFFFF);
+            q[1] = rgb;
+            q[2] = was[s];     q[3] = wu[s]     | cl;
+            q[4] = was[s + 1]; q[5] = wu[s + 1] | tp;
+            q[6] = cur[s];     q[7] = cu[s];
+            q[8] = cur[s + 1]; q[9] = cu[s + 1];
+            *ot = (link & 0xFF000000) | ((uint32_t)q & 0x00FFFFFF);
+            q += 10;
+        }
+    }
+full:
+    ctx->next_packet = (uint8_t *)q;
 }
 
 static void draw_upright_face(RenderContext *ctx, const uint8_t *p, uint8_t *buf_end,
@@ -463,19 +455,7 @@ static void draw_upright_face(RenderContext *ctx, const uint8_t *p, uint8_t *buf
             all = wc[t] & cc[t] & wc[t + 1] & cc[t + 1];
             any = wc[t] | cc[t] | wc[t + 1] | cc[t + 1];
             if ((all & SKC_SIDES) || (any & SKC_BAD)) continue;
-            if (any & SKC_WIDE) {
-                uint32_t e[4] = { was[t], cur[t], was[t + 1], cur[t + 1] };
-                int32_t x0 = 2000, x1 = -2000, yy0 = 2000, yy1 = -2000;
-                int k;
-                for (k = 0; k < 4; k++) {
-                    int32_t x = (int16_t)e[k], y = (int32_t)e[k] >> 16;
-                    if (x < x0)  x0  = x;
-                    if (x > x1)  x1  = x;
-                    if (y < yy0) yy0 = y;
-                    if (y > yy1) yy1 = y;
-                }
-                if (x1 - x0 > 1023 || yy1 - yy0 > 511) continue;
-            }
+            if ((any & SKC_WIDE) && sky_too_wide(was[t], cur[t], was[t + 1], cur[t + 1])) continue;
             if (q > qe) break;
             uint32_t link = *ot;
             q[0] = (9u << 24) | (link & 0x00FFFFFF);
@@ -497,7 +477,10 @@ void underworld_sky_draw(RenderContext *ctx, int32_t cx, int32_t cy, int32_t cz)
     uint8_t *buf_end = ctx->buffers[ctx->active_buffer].buffer + BUFFER_LENGTH;
 
     sky_v = sky_smd->p_verts;
-    if (sky_model != UW_SKY_RING) sky_turn();
+    if (sky_model != UW_SKY_RING) {
+        sky_turn();
+        sky_corners(cx, cy, cz);
+    }
 
     uint8_t *p = (uint8_t *)sky_smd->p_prims;
     int i, n = sky_smd->n_prims;

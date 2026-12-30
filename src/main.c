@@ -358,6 +358,7 @@ void reset_game(RenderContext *ctx) {
     piano_puzzle_arm();      /* ...and any in-progress piano key placement  */
     exit_door_puzzle_arm();  /* ...and any keystones left in the exit door  */
     cam_pitch = 0;           /* a puzzle camera never survives a reset */
+    camera_release_player(); /* ...nor does the anchor it held the player by */
     {
         int k;
         for (k = 0; k < PICKUP_MSG_COUNT; k++) pickup_log[k].live = 0;
@@ -6878,6 +6879,13 @@ int main(int argc, const char **argv) {
             /* Snapshot the room we're leaving so its progress (defeated enemies,
                smashed crates, collected pickups, door state) persists. */
             world_leave(current_area);
+            /* >>> NO SCENE'S ANCHOR OUTLIVES ITS ROOM. <<< A scene that ends in a
+               room change has no free roam to hand the player back to, and the
+               Seal's forgot to: Chapter 4 then began with player_x/y/z() stuck on
+               the seal, and Wingscape's Golem aimed at that spot and hit the
+               player wherever they stood. Before the new room's own init and
+               scenes, which may anchor again (camera.h). */
+            camera_release_player();
             /* Back to the default wall standoff before the room sets itself up:
                a room that wants more says so in its own _init(), and one that
                says nothing must not inherit the last room's value. */
@@ -7908,7 +7916,10 @@ int main(int argc, const char **argv) {
                track (src/anzu_boss.c), the other three arenas' rule. */
             /* ...and CAGED PILLARS the same: its scene starts the track again.
                THE SKY's own starts here, with the scene. */
-            if (pending_area == STATE_BIRD_CAGE ||
+            /* STAIRWAY TO HEAVEN has no music at all, by the user's order (Dec
+               2026): silence from the gold gate to the Anzu. */
+            if (pending_area == STATE_STAIRWAY_TO_HEAVEN ||
+                pending_area == STATE_BIRD_CAGE ||
                 pending_area == STATE_CAGED_PILLARS)
                 cdaudio_stop();
             else if (pending_area == STATE_ANZU_SKY)
