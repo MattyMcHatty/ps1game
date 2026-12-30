@@ -657,9 +657,9 @@ typedef enum {
                       and the player is anchored while they play, so the
                       footsteps (ids 16/17, voices 1/2) cannot cut them. */
     SFX_SPIRIT_DESC = 65, /* BANKED (plinth). spirit_decend, 4.40 s            */
-    SFX_TWINKLE1   = 66,  /* BANKED (plinth). twinkle1, 0.94 s                 */
-    SFX_TWINKLE2   = 67,  /* BANKED (plinth). twinkle2, 0.94 s                 */
-    SFX_TWINKLE3   = 68,  /* BANKED (plinth). twinkle3, 0.94 s                 */
+    SFX_TWINKLE1   = 66,  /* BANKED (plinth, anzu). twinkle1, 0.94 s           */
+    SFX_TWINKLE2   = 67,  /* BANKED (plinth, anzu). twinkle2, 0.94 s           */
+    SFX_TWINKLE3   = 68,  /* BANKED (plinth, anzu). twinkle3, 0.94 s           */
     /* DESTINY'S DOOR's transition (src/door_anim.c, DOOR_PANEL_DESTINY), both
        ways between Hero's Plinth and the Chamber of Destiny. BANKED (plinth)
        and nowhere else - both rooms load it. 11025 Hz mono ONE-SHOTS, loop
@@ -927,7 +927,7 @@ typedef enum {
        bank, so the bank holds only what the fight adds: DMNSPEAK (the
        opening's two lines), SLAM_ASAG (its paws landing), EXPLODE (its
        death), and the second stage's LASER, CLMN_RUMBLE and ROAR, and the
-       third's SNARE and ENL_SPEECH. CAGED PILLARS and THE SKY, its other arenas, are
+       third's SNARE, ENL_SPEECH and TWINKLE1-3. CAGED PILLARS and THE SKY, its other arenas, are
        on it too. Tag any more
        clips SND_BANK_ANZU as they are added, and re-run
        tools/spu_budget.py: free until it is the largest bank.

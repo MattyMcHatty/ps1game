@@ -62,6 +62,9 @@ void anzu_sky_load_geometry(void) {
 void anzu_sky_init(void) {
     room_data_collision(&current_collision_room);
     collision_set_ceiling_y(AS_CEILING_Y);
+    /* THE WALLS STOP THE PLAYER AND NOTHING ELSE: there is nothing there to see, and
+       the boss hangs outside them. (A shot asks this mask, a body does not.) */
+    current_collision_room.shoot_over_mask = 0xFF;
     floor_zones[0].type  = FLOOR_FLAT;
     floor_zones[0].min_x = 0;  floor_zones[0].max_x = 4800;
     floor_zones[0].min_z = 0;  floor_zones[0].max_z = 4800;
@@ -112,6 +115,7 @@ void anzu_sky_draw(RenderContext *ctx) {
     if (exp != DBG_EXP_NO_MESH) underworld_sky_draw(ctx, AS_CX, AS_FLOOR_Y, AS_CZ);
     if (exp != DBG_EXP_NO_ENTITIES) {
         anzu_enlightened_draw(ctx, &view, &look);
+        anzu_boss3_draw(ctx);
         item_pickups_draw(ctx);
     }
     anzu_boss3_draw_overlay(ctx);

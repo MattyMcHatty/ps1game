@@ -21,7 +21,7 @@ THE OPENING
   [x] The glow gone as it settles, off the north edge, 2 m up
   [x] Cuts of 0.5 s: staff tip, right wing, halo
   [x] 3 s to the player's start point; control back
-  [x] Then float, glide and raise, round and round
+  [x] Then the fight (below)
 
 NO LAG, NO CRASH
   [x] Measured in the scene and in play
@@ -43,9 +43,7 @@ DECIDED ALONG THE WAY - each is one constant
   - Not drawn in the high shot: from up there it could be seen below, waiting.
   - The right wing is seen from behind. From in front the arm and staff hide it.
   - The whole climb is 10 s; the glow starts to fade a quarter of the way up.
-  - The clips' round: float twice, glide, float twice, raise.
   - No fog: the sky has none and it would only grey the body.
-  - Nothing can hurt it, it hurts nothing, and it makes no sound in play yet.
   - Never saved, no save slot: existing saves are untouched.
   - Baked at 400 like the Enraged. From the player's start, 50 m off, it is
     about 40 pixels tall: closer than that it fills out quickly.
@@ -69,3 +67,45 @@ MUSIC, SOUND AND ITS FOUR LINES (30 Dec 2026)
       as the clip (B3_T_LINE, 241 frames). Half a second for the snare first
   [x] 210 of 262 hblanks at worst, none dropped. Memory as before, less 1 KB
   [x] Debug menu: HAS DESTINY TAB under HAS SHARUR. Not looked at on screen
+
+THE FIGHT AND ITS END (30 Dec 2026)
+src/anzu_enlightened_fight.c, the light in src/anzu_light.c, the death in
+src/anzu_boss3.c. The parts it is hit on: tools/gen_anzu_enlightened_parts.py.
+  [x] 9 x 9 grid. 2 s of float between attacks. 30 HP. Hurt only while it glows,
+      and only 1 a hit, Sharur's swing and blade included
+  [x] Light Beams: staff up, 10 squares, one the player's; white 1.5 s, red 2 s,
+      gone in 0.5 s; 25 HP
+  [x] Glide: north to south over columns 3, 5, 7, under the arena, up in the east,
+      a moment of float, east to west over rows 3, 5, 7, under and home
+  [x] Holy Fire: 20 fireballs off the staff 0.5 s apart, 7 at the player; 20 HP
+  [x] Death: the camera to it, 1 s, three lines, the Tablet round it with its green
+      tail and the camera after it, white, a fade twice as long as the others', the
+      Tablet to the camera, the 'thank you' screen. From mid-glide it is flown back
+      over the edge first
+  [x] EXPLODE twice; twinkle 1, 2 and 3 as the Tablet comes, at half and full speed
+
+CHECKED IN HEADLESS REDUX, no exceptions
+  [x] Pictures of every attack, and of the death from the beams and from mid-glide
+  [x] By the pad: Sharur and the Grave-olver each take 1, and only while it glows
+  [x] A player standing still: 25 once per light, 20 a ball
+  [x] 60 fps, none dropped: 254 of 262 hblanks at worst (the glide), 246 the beams,
+      233 the fire, 248 the death
+  [x] Memory: 60 KB free here. The Bird Cage 25 KB, its four clips all loaded.
+      Caged Pillars 11 KB: >>> CODE ADDED ANYWHERE COMES OUT OF THIS, <<< so
+      about 10 KB more and something else has to go
+  [x] Sound memory: the Anzu bank with the twinkles 208,384 bytes, not the largest
+
+DECIDED ALONG THE WAY - each is one constant or one line
+  - Red hurts at any time while it is red, not only as it turns, once per light.
+  - Attacks are random, but never the same one twice running.
+  - Being flown into does not hurt or push: the light under it does.
+  - The four corner squares are never lit: the walls cut them off.
+  - The tail counts as a hit, or Sharur's blade would pass under it.
+  - Shots go through this arena's invisible walls; the player still does not.
+  - Sounds the brief did not name: ROAR as it dives, LASER as the light turns red,
+    FIREBALL a ball. The music stops when it dies.
+  - The red and the fire take the blue out of the sky first: added alone, they came
+    out pink and white.
+
+NOT TESTED BY HAND: how hard it is, and real hardware, where filling the screen with
+see-through light costs time that the emulator does not count.

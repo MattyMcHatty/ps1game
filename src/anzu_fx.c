@@ -15,6 +15,7 @@
 #include "title.h"         /* the two arenas' states, current_area */
 #include "anzu.h"
 #include "anzu_enraged.h"
+#include "anzu_enlightened.h"
 #include "anzu_fx.h"
 
 /* See anzu_fx.h. Moved here from src/anzu.c, whose measurements the notes cite. */
@@ -88,11 +89,13 @@ int32_t anzu_px[ANZU_PARTS_MAX], anzu_pz[ANZU_PARTS_MAX],
 static const AnzuBody *here(void) {
     if (current_area == STATE_BIRD_CAGE)     return anzu_body();
     if (current_area == STATE_CAGED_PILLARS) return anzu_enraged_body();
+    if (current_area == STATE_ANZU_SKY)      return anzu_enlightened_body();
     return NULL;
 }
-/* ...and can be hurt: the Enraged only at times. */
+/* ...and can be hurt: the last two only at times. */
 static const AnzuBody *target(void) {
     if (current_area == STATE_CAGED_PILLARS && !anzu_enraged_vulnerable()) return NULL;
+    if (current_area == STATE_ANZU_SKY && !anzu_enlightened_vulnerable())  return NULL;
     return here();
 }
 
@@ -245,6 +248,8 @@ void anzu_collide(int32_t *px, int32_t *pz, int32_t radius) {
 void anzu_damage(int dmg) {
     if (dmg <= 0) return;
     if (current_area == STATE_CAGED_PILLARS) anzu_enraged_damage(dmg);
+    /* THE ONE ENEMY SHARUR DOES NOT HURT MORE: one a hit, whatever hit it. */
+    else if (current_area == STATE_ANZU_SKY) anzu_enlightened_damage();
     else                                     anzu_emergent_damage(dmg);
 }
 

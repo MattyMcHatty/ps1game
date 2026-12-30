@@ -54,9 +54,12 @@ void anzu_model_matrix(const MATRIX *view, int32_t x, int32_t y, int32_t z, int3
    command; bit k of `two_sided` keeps triangle k from behind (NULL: none). */
 void anzu_model_draw(RenderContext *ctx, const AnzuModel *m, uint32_t code,
                      const uint32_t *two_sided);
+/* The draw's first half alone, for a glow with no body under it: its matrix in the GTE. */
+void anzu_model_project(const AnzuModel *m);
 /* LIGHT ON TOP OF THE LAST DRAW: the same triangles again, flat and additive, in one
    colour. White is a white silhouette. From the frame's packet buffer (20 bytes a
-   triangle seen); it stops when that is full. */
+   triangle seen); it stops when that is full.
+   `two_sided` NULL: exactly what anzu_model_draw kept this frame, for a third of the time. */
 void anzu_model_glow(RenderContext *ctx, const AnzuModel *m, uint32_t rgb,
                      const uint32_t *two_sided);
 

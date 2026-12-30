@@ -23,7 +23,9 @@
 
    NOT SAVED, like Caged Pillars: no save point, no slot in world.c's table.
 
-   THE SCENE: src/anzu_boss3.h. THE BOSS: src/anzu_enlightened.h. */
+   A SHOT GOES THROUGH THE WALLS (shoot_over_mask, in the init): only the player is held.
+
+   THE SCENES: src/anzu_boss3.h. THE BOSS: src/anzu_enlightened.h. */
 
 void anzu_sky_load_assets(void);        /* startup */
 void anzu_sky_load_geometry(void);      /* room entry: the walls, the skybox */

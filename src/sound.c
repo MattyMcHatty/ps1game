@@ -442,9 +442,11 @@ static const uint16_t sfx_bank[SFX_COUNT] = {   /* eleven banks: 16 bits */
     /* Destiny's Door's ceremony, PLINTH only: src/heros_plinth.c is the one
        caller. See sound.h for lengths and voices. */
     [SFX_SPIRIT_DESC] = SND_BANK_PLINTH,
-    [SFX_TWINKLE1]   = SND_BANK_PLINTH,
-    [SFX_TWINKLE2]   = SND_BANK_PLINTH,
-    [SFX_TWINKLE3]   = SND_BANK_PLINTH,
+    /* ...and ANZU: the Tablet of Destinies at the end of the game (src/anzu_boss3.c).
+       17,856 B more in a bank that stays under the largest. */
+    [SFX_TWINKLE1]   = SND_BANK_PLINTH | SND_BANK_ANZU,
+    [SFX_TWINKLE2]   = SND_BANK_PLINTH | SND_BANK_ANZU,
+    [SFX_TWINKLE3]   = SND_BANK_PLINTH | SND_BANK_ANZU,
     /* Destiny's Door's transition (src/door_anim.c, DOOR_PANEL_DESTINY),
        PLINTH only. A door sound's bank is the bank of the room being LEFT,
        and the door runs both ways between Hero's Plinth and the Chamber of

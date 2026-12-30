@@ -927,11 +927,14 @@ static void update_current_area(GameState area) {
         }
         return;
     }
-    /* ...and THE SKY's opening (src/anzu_boss3.h). */
+    /* ...and THE SKY's opening and its boss's death (src/anzu_boss3.h). */
     if (area == STATE_ANZU_SKY && anzu_boss3_cutscene()) {
         anzu_boss3_update();
         player_status_update();
         update_particles();
+        /* Its death is THE END OF THE GAME: the sign-off screen (src/trial_end.h)
+           fades in over the Tablet, held in front of the camera. */
+        if (anzu_boss3_finished() && !trial_end_active()) trial_end_start();
         return;
     }
     /* ...and THE SEAL's scene (src/seal.h): the camera rising off the player
@@ -4175,7 +4178,8 @@ static void update_current_area(GameState area) {
         item_pickups_update();
     } else if (area == STATE_ANZU_SKY) {
         /* THE SKY - the Anzu's third arena (src/anzu_sky.h): the Bird Cage's walls
-           and floor with nothing drawn, no doors, no fight yet. */
+           and floor with nothing drawn, no doors. Its fight runs from
+           anzu_boss3_update(). */
         apply_collision_reception();
         apply_height();
         anzu_boss3_update();

@@ -121,8 +121,7 @@ void anzu_model_matrix(const MATRIX *view, int32_t x, int32_t y, int32_t z, int3
     gte_load_matrix(&m);
 }
 
-void anzu_model_draw(RenderContext *ctx, const AnzuModel *m, uint32_t code,
-                     const uint32_t *two_sided) {
+void anzu_model_project(const AnzuModel *m) {
     /* >>> EVERY VERTEX PROJECTED ONCE, NOT ONCE PER TRIANGLE THAT USES IT. <<<
        A vertex past the +-1023 guard, or with no depth, gets z 0, which the
        triangle loop drops. AND THAT TEST ONLY ON A TRIPLE THE GTE SAYS
@@ -149,6 +148,11 @@ void anzu_model_draw(RenderContext *ctx, const AnzuModel *m, uint32_t code,
             }
         }
     }
+}
+
+void anzu_model_draw(RenderContext *ctx, const AnzuModel *m, uint32_t code,
+                     const uint32_t *two_sided) {
+    anzu_model_project(m);
 
     /* These packets live outside the frame's packet buffer, so the perf meter's
        B/p does not count them. */
@@ -162,6 +166,7 @@ void anzu_model_draw(RenderContext *ctx, const AnzuModel *m, uint32_t code,
         int i0 = ix[0], i1 = ix[1], i2 = ix[2];
         uint32_t xy0 = sxy[i0], xy1 = sxy[i1], xy2 = sxy[i2];
         int32_t nclip, otz;
+        q[1] = 0;                       /* dropped, unless it gets to the end */
         gte_ldsxy3(xy0, xy1, xy2);
         gte_nclip();
         gte_stopz(&nclip);
@@ -195,6 +200,22 @@ void anzu_model_glow(RenderContext *ctx, const AnzuModel *m, uint32_t rgb,
     uint32_t *ot   = &ctx->buffers[ctx->active_buffer].ot[SCENE_OT_MIN + 4];
     const uint16_t *ix = m->idx;
     int k, n = m->nt;
+    if (!two_sided) {
+        /* The same triangles the draw has just kept, out of its own packets: no test
+           made twice. */
+        const uint32_t *p = (const uint32_t *)m->set[ctx->active_buffer];
+        rgb |= 0x22u << 24;
+        for (k = 0; k < n && q < qend; k++, p += 8) {
+            if (!p[1]) continue;
+            q[1] = rgb;
+            q[2] = p[2];
+            q[3] = p[4];
+            q[4] = p[6];
+            anzu_ot_link(ot, q, 4);
+            q += 5;
+        }
+        n = 0;
+    }
     for (k = 0; k < n && q < qend; k++, ix += 3) {
         uint32_t xy0 = m->xy[ix[0]], xy1 = m->xy[ix[1]], xy2 = m->xy[ix[2]];
         int32_t nclip;
