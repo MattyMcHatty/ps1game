@@ -248,6 +248,7 @@ add_executable(horror_game
     src/valve_puzzle.c
     src/door_anim.c
     src/intro.c
+    src/fmv.c
     src/debug_opts.c
 )
 
@@ -294,6 +295,7 @@ set_source_files_properties(
     src/title.c
     src/splash.c
     src/intro.c
+    src/fmv.c
     src/debug_opts.c
     src/world.c
     src/room_arena.c
@@ -417,6 +419,7 @@ target_link_libraries(horror_game PRIVATE
     "${PSN00BSDK_LIBS}/release/libpsxspu_exe_nogprel.a"
     "${PSN00BSDK_LIBS}/release/libpsxapi_exe_nogprel.a"
     "${PSN00BSDK_LIBS}/release/libpsxcd_exe_nogprel.a"
+    "${PSN00BSDK_LIBS}/release/libpsxpress_exe_nogprel.a"
     "${PSN00BSDK_LIBS}/release/libsmd_exe_nogprel.a"
     "${PSN00BSDK_LIBS}/release/libc_exe_nogprel.a"
 )

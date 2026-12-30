@@ -27,6 +27,7 @@ extern volatile size_t  pad_buff_len[2];
 enum { DBG_COL_LEVELS = 0, DBG_COL_OPTS };
 
 static int debug_menu_open   = 0;
+int        title_fmv_test    = 0;
 static int debug_col         = DBG_COL_LEVELS;
 static int level_select_fnt  = -1;
 static int debug_fnt         = -1;   /* left column, top-left  */
@@ -1075,7 +1076,7 @@ void draw_title(RenderContext *ctx) {
            separately). Circle acts, Cross backs out — the same convention as
            the start menu and the in-game save menu. */
         btn_prompt_draw(ctx, 8, DBG_FOOTER_Y,
-                        BTN_CIRCLE ":LOAD/TOGGLE  " BTN_CROSS ":BACK", 1);
+                        BTN_CIRCLE ":LOAD/TOGGLE  " BTN_CROSS ":BACK  " BTN_TRIANGLE ":FMV", 1);
     } else if (tmenu == TM_MAIN) {
         /* 12 characters wide with both dashes; 4 spaces put them at x=112..208,
            dead centre. */
@@ -1316,6 +1317,7 @@ void update_title(void) {
             if (nav & PAD_DOWN) debug_tree_step(t,  1);
         }
 
+        if (pressed & PAD_TRIANGLE) title_fmv_test = 1;
         if (pressed & (PAD_SELECT | PAD_CROSS)) {
             debug_menu_open = 0;
             sound_play(SFX_BACK);

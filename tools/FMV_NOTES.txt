@@ -1,0 +1,50 @@
+FULL-MOTION VIDEO
+=================
+A cutscene is a .STR on the disc, played by fmv_play() (src/fmv.c). First built
+30 Dec 2026 with a 10 s test clip: title screen debug menu, TRIANGLE.
+
+THE FILES
+  tools/fmv_test_scene.py    builds, saves and renders the test in headless Blender.
+                             Copy it for a new cutscene.
+  blender models/FMV/        the saved scenes. They open and render by hand too.
+  tools/make_fmv.py          frames + sound -> .STR, and checks it against the player
+  fmv/*.str                  the result. In disc.xml's FMV folder, type="mixed"
+  src/fmv.c, fmv.h           the player
+
+THE RENDER SETTINGS (render_settings() in the scene script)
+  320 x 240, 100%, square pixels        15 fps
+  PNG sequence, RGB, 8 bit              named 0001.png up, frame 1 first
+  View transform STANDARD, look None    (AgX and Filmic wash the colours out)
+  Eevee, 48 samples, raytracing on. About a third of a second a frame.
+  Sound apart from the picture: 44100 Hz stereo WAV, starting with frame 1.
+
+WHAT THE FORMAT LIKES
+  A frame gets about 18 KB whatever is in it. Fog, darkness, slow cameras and big
+  shapes stay clean; grain, thin lines and a shaking busy picture go blocky.
+  A TV crops the edges: keep what matters 16 pixels in.
+
+TO MAKE ONE
+  1. The scene, then stills of it (--still 15,80), then all of it (--render).
+     Look at the stills first.
+  2. python tools/make_fmv.py build/fmv/<name> build/fmv/<name>.wav fmv/<name>.str
+     It fails if a frame is too big for the player.
+  3. disc.xml: a line in the FMV folder. Never in the root (check_disc_root.py).
+  4. fmv_play(&ctx, "\\FMV\\<NAME>.STR;1"), then start the next music.
+
+SIZE: 150 sectors a second, 21 MB a minute; as long on the disc as it runs.
+
+THE PLAYER
+  24-bit colour, as 15-bit shows bands in fog. That needs VRAM up to x=480, so
+  x[320,480) is kept in RAM and put back. It checked out identical after playing.
+  Heap while it plays: about 225 KB (154 of it that VRAM). It refuses, and returns 0,
+  if that is not there: play an ENDING's after its boss and room are freed.
+  The MDEC codes go in the two packet buffers, so the frame being built is dropped.
+  START skips it. fmv_stats says how it went: 149 shown, 0 dropped, 5 vblanks at most.
+  make_fmv.py delays the sound 100 ms, about what a frame takes to reach the screen.
+
+PSXAVENC 0.3.1 (github.com/WonderfulToolchain/psxavenc, zlib licence) is in
+C:\Users\virtu\Documents\psxavenc, not in the repo. Another place: set PSXAVENC.
+
+NOT CHECKED YET: a real console. An emulator's CPU and MDEC can be quicker, and the
+unpacking is the tight part. If frames drop there, try 12 fps, or 320x208 with
+black bars (the player then has to centre it).

@@ -33,6 +33,7 @@ or when new files have been added to them:
 
     assets/          — level meshes (.smd), prop meshes, other game assets
     blender models/  — source .blend files for any 3D models
+    fmv/             — cutscene videos (.str), made by tools/make_fmv.py
     misc/            — editor project files for other source media, e.g. the
                        Audacity .aup3 a voice clip was cut in. Same reasoning
                        as "blender models/": it is the editable original that
@@ -63,7 +64,7 @@ Example full commit workflow:
     git push
 
 To also pick up NEW files in those folders (git add stages new files too):
-    git add src/ textures/ assets/ sounds/ music/ tools/ misc/ "blender models/"
+    git add src/ textures/ assets/ sounds/ music/ tools/ misc/ fmv/ "blender models/"
     git add CMakeLists.txt disc.xml system.cnf "rebuild commands.txt" git_details.txt .gitignore
     git commit -m "Description"
     git push

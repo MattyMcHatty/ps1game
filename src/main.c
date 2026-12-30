@@ -211,6 +211,7 @@
 #include "door_anim.h"
 #include "stair_anim.h"
 #include "intro.h"
+#include "fmv.h"
 
 /* Title-screen background (TITLE_BG_* live in title.h). It is the framebuffer
    CLEAR colour, not a drawn tile: draw_title paints only the logo over it.
@@ -5805,6 +5806,13 @@ int main(int argc, const char **argv) {
                hangs the drive. (Only New Game would otherwise be covered, and
                only incidentally, by intro_end's own stop.) */
             if (game_state != STATE_TITLE) cdaudio_stop();
+
+            if (title_fmv_test) {
+                title_fmv_test = 0;
+                fmv_play(&ctx, "\\FMV\\TEST.STR;1");
+                title_input_arm();
+                cdaudio_play(CDAUDIO_TITLE_TRACK, 0);
+            }
 
             if (game_state == STATE_TITLE)
                 draw_title(&ctx);

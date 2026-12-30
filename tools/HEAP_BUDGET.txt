@@ -220,20 +220,20 @@ ROOM-SCOPED LOADS  (read on entry, freed again - NOT permanent)
   so FREE AT REST must stay comfortably above the largest of them.
 
 THE HEAP
-  _end (heap start)   0x80176430
+  _end (heap start)   0x80177DE8
   heap top            0x801FFFF8   <- InitHeap; the STACK starts at 0x801FFF00
-  heap size             416016 bytes (406 KB)
+  heap size             409432 bytes (400 KB)
   stack floor         0x801DBD40   <- MEASURED $sp; main()'s RenderContext
   stack reserve         148152 bytes (145 KB)  <- NOT usable heap
 
-  texmgr peak held       36864 bytes (36 KB)   8.9%   <- ATTIC_EXIT (largest PINNED set)
+  texmgr peak held       36864 bytes (36 KB)   9.0%   <- ATTIC_EXIT (largest PINNED set)
   (streamed, not held: largest room set 260096 bytes, CHAMBER_OF_DESTINY; one TIM at a
    time, so the door's transient is the largest TIM, 18432 bytes)
-  kept buffers           19500 bytes (19 KB)   4.7%
-  chapter-scoped         18816 bytes (18 KB)   4.5%
-  PERMANENT TOTAL        75180 bytes (73 KB)  18.1%
-  FREE AT REST          340836 bytes (333 KB)  81.9%   <- STACK ALREADY SUBTRACTED
-                                  (was 488988 before the stack was counted;
+  kept buffers           19500 bytes (19 KB)   4.8%
+  chapter-scoped         18816 bytes (18 KB)   4.6%
+  PERMANENT TOTAL        75180 bytes (73 KB)  18.4%
+  FREE AT REST          334252 bytes (326 KB)  81.6%   <- STACK ALREADY SUBTRACTED
+                                  (was 482404 before the stack was counted;
                                    THAT figure is what the old cliff was measured in)
 
   >>> THIS IS A RESTING TOTAL AND IT DOES NOT MODEL A TRANSITION'S PEAK.
@@ -292,7 +292,7 @@ THE HEAP
   hand: permanent, plus everything live at that one instant.
   MEASURED at the tightest door in the game (Asag's arena, where the
   boss model is read): about 101 KB contiguous under the stack, 93 KB
-  once read_file's margin comes off - against the 332 KB printed above.
+  once read_file's margin comes off - against the 326 KB printed above.
   The difference is other transients and holes too small to reuse.
   Treat anything under 128 KB free at rest as already in trouble.
 

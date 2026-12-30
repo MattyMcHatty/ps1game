@@ -2390,6 +2390,12 @@
             <file name="CREDITS.OVL"  type="data" source="C:\Users\virtu\Documents\ps1game\build\CREDITS.OVL"/>
         </dir>
 
+        <!-- FULL-MOTION VIDEO (src/fmv.c), made by tools/make_fmv.py. "mixed": the
+             file is raw sectors, video and XA sound together. -->
+        <dir name="FMV">
+            <file name="TEST.STR" type="mixed" source="C:\Users\virtu\Documents\ps1game\fmv\test.str"/>
+        </dir>
+
         </directory_tree>
     </track>
 
