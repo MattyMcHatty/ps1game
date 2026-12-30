@@ -24,6 +24,8 @@
 
 void anzu_pillars_load(void);                       /* after room_data_bind   */
 void anzu_pillars_set(int i, int32_t rise);         /* 0 = under, 256 = stood */
+/* The dust round its foot as it comes up, 0..256. Moves with anzu_fx_clock. */
+void anzu_pillars_dust(int i, int32_t level);
 void anzu_pillars_where(int i, int32_t *x, int32_t *z);
 int32_t anzu_pillars_top(void);                     /* their height, y        */
 /* Light on ONE of them, 0..256: the Enraged stands there and can be hurt. */

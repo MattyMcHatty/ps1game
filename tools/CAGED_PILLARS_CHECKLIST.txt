@@ -25,6 +25,8 @@ THE SECOND STAGE'S OPENING
       (THE LOAD IS FIRST AND SILENT: the drive cannot play a track and read)
   [x] Wide shot; the arena fades in over 4 s, black to the garden's purple
   [x] First pillar rises out of the floor
+  [x] Grey dust round each pillar's foot as it rises (anzu_dust, src/anzu_fx.c),
+      gone half a second after it stands. 122 of 262 hblanks at worst, was 96
   [x] From the middle, one unbroken turn through the other three: the
       turn takes 8 s, never pauses, and each starts up (2.5 s) as it comes into view
   [x] The pillar re-exported smaller (200 x 200 x 600), collision to match

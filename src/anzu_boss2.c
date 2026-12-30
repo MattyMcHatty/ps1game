@@ -9,6 +9,7 @@
 #include "title.h"              /* STATE_CAGED_PILLARS, current_area */
 #include "underworld.h"         /* the chapter's fog distances */
 #include "anzu_cam.h"
+#include "anzu_fx.h"            /* anzu_fx_clock */
 #include "anzu_pillars.h"
 #include "anzu_enraged.h"
 #include "anzu_boss.h"          /* anzu_speech */
@@ -25,6 +26,9 @@
 #define B2_RUMBLE_IN    12      /* up to its level as a pillar starts ...     */
 #define B2_RUMBLE_OUT   24      /* ... and away once it stands                */
 #define B2_T_REST       30      /* the first one's, before and after          */
+#define B2_T_DUST_IN    20      /* the dust round its foot, as it starts ...  */
+#define B2_T_DUST_OUT  B2_T_REST        /* ... and settling, once it stands: gone
+                                   by the time the camera leaves it           */
 #define B2_T_PAN       480      /* 8 s: past the other three without a pause  */
 #define B2_T_PAN_EASE   40      /* getting going, and coming to rest          */
 #define B2_T_BACK       90      /* out to the boss's shot                     */
@@ -136,6 +140,13 @@ static int32_t pan_turned(int32_t f) {
     return (B2_PAN_TURN * (2 * f - e)) / (2 * run);
 }
 
+/* Pillar i, f frames after it started up, and its dust. */
+static void raise(int i, int32_t f) {
+    anzu_pillars_set(i, ramp(f, B2_T_RISE));
+    anzu_pillars_dust(i, f < B2_T_RISE ? ramp(f, B2_T_DUST_IN)
+                                       : 256 - ramp(f - B2_T_RISE, B2_T_DUST_OUT));
+}
+
 /* The pillars' rumble, once a frame: on while any is rising. */
 static void rumble(int on) {
     if (on) {
@@ -166,7 +177,7 @@ void anzu_boss2_reset(void) {
     light   = 256;
     fog_out = 0;
     white   = 0;
-    for (i = 0; i < ANZU_PILLARS; i++) { anzu_pillars_set(i, 0); began[i] = 0; }
+    for (i = 0; i < ANZU_PILLARS; i++) { raise(i, 0); began[i] = 0; }
     anzu_enraged_reset();
     anzu_enraged_fight_reset();
     sound_stop(SFX_DMNSPEAK);
@@ -223,6 +234,7 @@ void anzu_boss2_update(void) {
     if (current_area != STATE_CAGED_PILLARS || state == B2_OFF) return;
     int rising = 0;
     t++;
+    if (state < B2_FIGHT) anzu_fx_clock++;      /* the fight ticks it after that */
     anzu_enraged_update();
     anzu_enraged_fight_update();
     if (state >= B2_D_PAN) anzu_enraged_death_face(shot_x, shot_z);
@@ -243,7 +255,7 @@ void anzu_boss2_update(void) {
         break;
 
     case B2_FIRST:
-        anzu_pillars_set(0, ramp(t - B2_T_REST, B2_T_RISE));
+        raise(0, t - B2_T_REST);
         rising = t > B2_T_REST && t < B2_T_REST + B2_T_RISE;
         if (t >= B2_T_REST + B2_T_RISE + B2_T_REST) {
             anzu_cam_cut(B2_MID_XZ, B2_MID_Y, B2_MID_XZ, corner_rot[1] + B2_PAN_OFF,
@@ -261,7 +273,7 @@ void anzu_boss2_update(void) {
             if (began[i] == 0 && turned >= B2_PAN_OFF + (i - 1) * 1024 - B2_IN_VIEW)
                 began[i] = t;
             if (began[i]) {
-                anzu_pillars_set(i, ramp(t - began[i], B2_T_RISE));
+                raise(i, t - began[i]);
                 rising |= t < began[i] + B2_T_RISE;
             }
         }
@@ -275,6 +287,7 @@ void anzu_boss2_update(void) {
 
     case B2_BACK:
         /* The last pillar's own rest, before the camera leaves it. */
+        raise(ANZU_PILLARS - 1, B2_T_RISE + t);
         if (t <= B2_T_REST) break;
         anzu_cam_step(t - B2_T_REST, 1);
         if (t >= B2_T_REST + B2_T_BACK) enter(B2_BOSS);

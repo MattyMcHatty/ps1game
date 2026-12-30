@@ -18,12 +18,14 @@
 #define PIL_ARENA     4800      /* the arena, both ways                       */
 #define PIL_FLOOR_Y      0
 #define PIL_STANDOFF   195      /* COLLISION_WALL_RADIUS: the walls' own      */
+#define PIL_PUFFS        8      /* of dust, round one foot                    */
 #define PIL_MAX_VERTS   36      /* a multiple of 3, for RTPT                  */
 
 static SMD     *pil_smd;
 static int      pil_gen = -1;               /* room_arena_generation at load  */
 static int32_t  pil_cx, pil_cz, pil_hx, pil_hz, pil_h;
 static int32_t  rise[ANZU_PILLARS];
+static int32_t  dust[ANZU_PILLARS];         /* 0..256                         */
 static int      lit;                        /* the one with a light on it ... */
 static int32_t  glow;                       /* ... and how much, 0..256       */
 static SVECTOR  pil_v[PIL_MAX_VERTS];
@@ -51,6 +53,7 @@ void anzu_pillars_load(void) {
 }
 
 void anzu_pillars_set(int i, int32_t r) { rise[i] = r; }
+void anzu_pillars_dust(int i, int32_t l) { dust[i] = l; }
 void anzu_pillars_glow(int i, int32_t l) { lit = i; glow = l; }
 int32_t anzu_pillars_top(void) { return PIL_FLOOR_Y - pil_h; }
 
@@ -213,9 +216,31 @@ static void draw_one(RenderContext *ctx, const CageLook *look, int i) {
     ctx->next_packet = (uint8_t *)q;
 }
 
+/* Puffs all round the foot, each on its own turn: out of the crack, away from the
+   pillar and up, growing, and gone. */
+static void draw_dust(RenderContext *ctx, const CageLook *look, int i) {
+    static const int8_t at[PIL_PUFFS][2] = { { -1, -1 }, { 0, 1 }, { 1, -1 }, { -1, 0 },
+                                             { 1, 1 }, { 0, -1 }, { -1, 1 }, { 1, 0 } };
+    int32_t x, z;
+    int k;
+    anzu_pillars_where(i, &x, &z);
+    int32_t level = (((dust[i] * cage_clear(look, x, z)) >> 8) * look->light) >> 8;
+    if (level <= 0 || !cage_visible(x, z, -300, PIL_FLOOR_Y, pil_hx + pil_hz + 150)) return;
+    for (k = 0; k < PIL_PUFFS; k++) {
+        int32_t p = (anzu_fx_clock * 3 + k * (256 / PIL_PUFFS)) & 255;
+        int32_t l = p < 48 ? (p * 16) / 3 : p < 128 ? 256 : (255 - p) * 2;
+        anzu_dust(ctx, x + at[k][0] * (pil_hx + p / 3), PIL_FLOOR_Y - 20 - p / 4,
+                  z + at[k][1] * (pil_hz + p / 3), 65 + p / 4, 150 + p / 2,
+                  (level * l) >> 8, k * 900);
+    }
+}
+
 void anzu_pillars_draw(RenderContext *ctx, const CageLook *look) {
     int i;
     if (!pil_smd || pil_gen != room_arena_generation() || look->light <= 0) return;
     for (i = 0; i < ANZU_PILLARS; i++)
-        if (rise[i] > 0) draw_one(ctx, look, i);
+        if (rise[i] > 0) {
+            draw_one(ctx, look, i);
+            if (dust[i] > 0) draw_dust(ctx, look, i);
+        }
 }

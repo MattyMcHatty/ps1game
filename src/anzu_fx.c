@@ -330,8 +330,10 @@ uint32_t anzu_glow_level(int32_t r, int32_t g, int32_t b, int32_t level) {
    through glow_quad first, the head's three cost the rush its frame rate (184
    frames in 186 took two vblanks). One blend-mode packet serves them all, for
    being one OT slot: added LAST, so drawn first. */
-void anzu_flame(RenderContext *ctx, int32_t x, int32_t y, int32_t z,
-                int32_t core, int32_t edge, int32_t level, int segs, int32_t seed) {
+#define DUST_TAKE_TPAGE (0xE1000000u | getTPage(0, 2 /* ABR=2: B - F */, 320, 0))
+static void puff(RenderContext *ctx, int32_t x, int32_t y, int32_t z,
+                 int32_t core, int32_t edge, int segs, int32_t seed,
+                 uint32_t hot, uint32_t mid, uint32_t tpage, int slow) {
     uint8_t *buf_end = ctx->buffers[ctx->active_buffer].buffer + BUFFER_LENGTH;
     if (ctx->next_packet + segs * (sizeof(POLY_G3) + sizeof(POLY_G4)) + sizeof(DR_TPAGE)
         > buf_end) return;
@@ -355,7 +357,6 @@ void anzu_flame(RenderContext *ctx, int32_t x, int32_t y, int32_t z,
     if (edge > 300) { core = (core * 300) / edge; edge = 300; }
     if (edge < 2) return;
 
-    uint32_t hot = anzu_glow_level(255, 190, 90, level), mid = anzu_glow_level(210, 70, 8, level);
     uint32_t  mid4 = mid | ANZU_GLOW_G4, hot3 = hot | ANZU_GLOW_G3, cc = ANZU_XY(c.vx, c.vy);
     uint32_t  in0 = 0, out0 = 0;
     uint32_t *q = (uint32_t *)ctx->next_packet;
@@ -364,7 +365,7 @@ void anzu_flame(RenderContext *ctx, int32_t x, int32_t y, int32_t z,
     for (s = 0; s <= segs; s++) {
         int     k  = s == segs ? 0 : s;     /* the last closes on the first */
         int32_t sa = circ24[k * step][0], ca = circ24[k * step][1];
-        int32_t fl = isin((anzu_fx_clock * (150 + (k % 3) * 45) + k * 1337 + seed) & 4095);
+        int32_t fl = isin((((anzu_fx_clock * (150 + (k % 3) * 45)) >> slow) + k * 1337 + seed) & 4095);
         int32_t r  = low + (edge * fl) / 20480;                   /* 0.6 .. 1 */
         if (sa > 0) r += (edge * sa) / 10240;                     /* +0.4 up  */
         uint32_t in  = ANZU_XY(c.vx + ((ca * core) >> 12), c.vy - ((sa * core) >> 12));
@@ -383,9 +384,29 @@ void anzu_flame(RenderContext *ctx, int32_t x, int32_t y, int32_t z,
         }
         in0 = in; out0 = out;
     }
-    q[1] = ANZU_GLOW_TPAGE;
+    q[1] = tpage;
     anzu_ot_link(ot, q, 1);
     ctx->next_packet = (uint8_t *)(q + 2);
+}
+
+void anzu_flame(RenderContext *ctx, int32_t x, int32_t y, int32_t z,
+                int32_t core, int32_t edge, int32_t level, int segs, int32_t seed) {
+    puff(ctx, x, y, z, core, edge, segs, seed, anzu_glow_level(255, 190, 90, level),
+         anzu_glow_level(210, 70, 8, level), ANZU_GLOW_TPAGE, 0);
+}
+
+/* The same in grey, its rim rolling at an eighth of the speed.
+
+   >>> TWO PASSES: IT TAKES LIGHT AWAY (B - F), THEN ADDS THE GREY. <<< Added alone it
+   was a white glow, brighter with every puff that overlapped, and bleached the pillar.
+   It takes about two thirds of what it adds: as much or more, and the rims were soot.
+   The taking is linked last, so it is drawn first. */
+void anzu_dust(RenderContext *ctx, int32_t x, int32_t y, int32_t z,
+               int32_t core, int32_t edge, int32_t level, int32_t seed) {
+    puff(ctx, x, y, z, core, edge, 8, seed, anzu_glow_level(125, 118, 108, level),
+         anzu_glow_level(95, 89, 81, level), ANZU_GLOW_TPAGE, 3);
+    puff(ctx, x, y, z, core, edge, 8, seed, anzu_glow_level(88, 86, 82, level),
+         anzu_glow_level(67, 65, 62, level), DUST_TAKE_TPAGE, 3);
 }
 
 /* THE WAVE: a band on the hay, bright at its leading edge, and a skirt standing

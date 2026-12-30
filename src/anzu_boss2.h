@@ -11,7 +11,8 @@
    which is black: the first stage's death ended in black and the load ran behind
    it. Its own music starts in that black; the arena fades up out of it over
    four seconds, the clear colour to the garden's purple (SKY_FOG_*) with it.
-   The first pillar rises (each rumbles for as long as it does); the camera cuts to the middle and turns through the
+   The first pillar rises (each rumbles for as long as it does, in
+   grey dust round its foot that settles once it stands); the camera cuts to the middle and turns through the
    other three corners without stopping, over eight seconds, each of those
    pillars starting as it comes into view; it draws back and looks down
    at the middle, and the Anzu Enraged comes up out of red light there, in the

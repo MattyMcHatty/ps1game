@@ -53,6 +53,9 @@ int  anzu_touching(const AnzuBody *b, int32_t slack);
 extern int32_t anzu_fx_clock;       /* the owner's update ticks it */
 void anzu_flame(RenderContext *ctx, int32_t x, int32_t y, int32_t z,
                 int32_t core, int32_t edge, int32_t level, int segs, int32_t seed);
+/* A puff of grey dust, made the same way. */
+void anzu_dust(RenderContext *ctx, int32_t x, int32_t y, int32_t z,
+               int32_t core, int32_t edge, int32_t level, int32_t seed);
 
 /* ---- The shockwave ------------------------------------------------------------------ */
 typedef struct {
