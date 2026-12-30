@@ -20,6 +20,9 @@ is ROOM-SCOPED in this engine now, not resident: the Rabisu's model and clip are
 loaded on entry to the Garden Courtyard and freed on the way out, the same move
 room_arena.c made for room meshes. Do not give a new boss a startup load.
 
+>>> ITS CODE IS ROOM-SCOPED TOO. <<< A one-time boss in a sealed room goes on the disc
+with it: tools/ADDING_AN_OVERLAY.txt. Build it as this file says first, then move it.
+
 Companion docs, in the order you will want them:
   tools/ADDING_A_3D_ENEMY.txt    - get the BODY in the room first. Nothing here
                                    works until the boss exists, hovers, takes
@@ -790,7 +793,7 @@ the boss's own ATTACKS end up needing them too, and an attack has to work for a
 second one of these dropped somewhere with no cutscene attached. The Rabisu's
 four glow users are the reveal's lawn lights, the death's crown/wing/chest
 lights, the light beam's burning path and the shockwave; two of the four are
-attacks. They live in rabisu.c as rbs_glow_pulse / _quad / _point / _pillar and
+attacks. They live in src/rbs_glow.c as rbs_glow_pulse / _quad / _point / _pillar and
 rabisu_boss.c calls them. Moving them afterwards is easy but pointless work.
 
 The clock they share (rbs_glow_clock) belongs there too, ticked once per

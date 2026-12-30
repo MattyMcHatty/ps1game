@@ -587,7 +587,7 @@ static void curtain(RenderContext *ctx, int32_t ax, int32_t az,
     v[3].vx = (int16_t)bx; v[3].vy = (int16_t)(SL_LINE_Y - h); v[3].vz = (int16_t)bz;
     v[0].pad = v[1].pad = v[2].pad = v[3].pad = 0;
 
-    /* rbs_glow_quad_ex's projection, step for step (src/rabisu.c). */
+    /* rbs_glow_quad_ex's projection, step for step (src/rbs_glow.c). */
     DVECTOR sv[4];
     int32_t sz[4], otz;
     int k;

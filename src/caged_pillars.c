@@ -4,12 +4,14 @@
 #include <smd/smd.h>
 #include "render.h"
 #include "room_arena.h"
+#include "overlay.h"
 #include "room_data.h"
 #include "tim_slots.h"
 #include "texmgr.h"
 #include "camera.h"
 #include "collision.h"
 #include "cage_mesh.h"
+#include "anzu_skins.h"
 #include "gte_matrix.h"
 #include "underworld_sky.h"     /* the chapter's item art rides its uploader */
 #include "hell_hath_no_fury.h"  /* the volcanic rock, a narrow uploader */
@@ -61,6 +63,7 @@ void caged_pillars_upload_textures(void) {
 void caged_pillars_load_geometry(void) {
     void *buff = room_arena_load("\\TEXUNDW\\CGDPILLR.SMD;1");
     SMD  *smd  = buff ? smdInitData(buff) : NULL;
+    overlay_load(OVL_ANZU2);       /* the boss (src/overlay.h) */
     if (smd && !room_data_bind(smd->n_prims)) smd = NULL;
     cage_mesh_bind(smd, CP_TEX_COUNT, tex_tpage, tex_clut);
     anzu_pillars_load();

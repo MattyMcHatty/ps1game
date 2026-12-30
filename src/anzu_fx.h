@@ -71,6 +71,12 @@ void anzu_wave_draw(RenderContext *ctx, const AnzuWave *w);
 /* ---- The health bar: over (x, y, z), held on the screen. ---------------------------- */
 void anzu_bar(RenderContext *ctx, int32_t x, int32_t y, int32_t z, int health, int full);
 
+/* What the Anzu says, over its dark strip: one line, or two (b may be NULL).
+   40 characters a line at most. */
+void anzu_speech(RenderContext *ctx, const char *a, const char *b);
+/* The whole screen toward white, 0..255. */
+void anzu_white(RenderContext *ctx, int32_t level);
+
 /* ---- For more of the same: packets a word at a time, several to one OT node. ---------- */
 #define ANZU_GLOW_TPAGE  (0xE1000000u | getTPage(0, 1 /* ABR=1: additive */, 320, 0))
 #define ANZU_GLOW_G3     (0x32u << 24)

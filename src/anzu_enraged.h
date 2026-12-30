@@ -89,8 +89,6 @@
 
 #define ANR_MAX_HEALTH     20
 
-void anzu_enraged_load_assets(void);        /* startup: the skin's header     */
-void anzu_enraged_upload_texture(void);     /* room entry                     */
 void anzu_enraged_load_model(void);         /* STATE_LOADING, after textures  */
 void anzu_enraged_free_model(void);         /* every other transition; title  */
 

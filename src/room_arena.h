@@ -88,6 +88,15 @@ void *room_arena_base(void);
  * STATE_LOADING only. Same smdInitData trap: rebase the fresh read once. */
 void *room_arena_load_extra(const char *filename);
 
+/* AN OVERLAY'S FILE (src/overlay.c, which is what calls this), read to its own place
+ * at the top of the arena. 0 if it is not there, cannot be read or would land on the
+ * room. An extra goes below it, so load it before any extra. */
+int room_arena_load_at(const char *filename, void *at);
+
+/* No room at all: whatever the arena held is forgotten, an overlay included. Every
+ * room_arena_load() does this first. */
+void room_arena_clear(void);
+
 /* Bumped by every room_arena_load(), successful or not. */
 int room_arena_generation(void);
 

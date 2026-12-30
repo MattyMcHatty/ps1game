@@ -140,6 +140,7 @@
 #include "destinys_cabin.h"   /* ...and the cabin behind the Tube's north door   */
 #include "stairway_to_heaven.h" /* ...and the stairs behind Heavens Gate's gate */
 #include "bird_cage.h"         /* ...and the Anzu's arena behind its anzu gate */
+#include "anzu_skins.h"        /* ...and the Anzu's skins */
 #include "anzu.h"              /* ...and the Anzu Emergent in it */
 #include "anzu_boss.h"         /* ...and its opening scene and its death */
 #include "caged_pillars.h"     /* ...and the arena its second stage is in */
@@ -200,6 +201,7 @@
 #include "rabisu.h"
 #include "rabisu_boss.h"
 #include "credits.h"
+#include "overlay.h"
 #include "delivery_intro.h"
 #include "world.h"
 #include "fatdoor.h"
@@ -5923,12 +5925,15 @@ int main(int argc, const char **argv) {
                texture stream. See the block below sound_bank_select for the load
                half and for why the two are split apart rather than written as
                one if/else. */
-            if (pending_area != STATE_GARDEN_COURTYARD) rabisus_free_model();
-            if (pending_area != STATE_ASAG_ARENA)       asags_free_model();
-            if (pending_area != STATE_LAMASHTU_ARENA)   lamashtus_free_model();
-            if (pending_area != STATE_BIRD_CAGE)        anzus_free_model();
-            if (pending_area != STATE_CAGED_PILLARS)    anzu_enraged_free_model();
-            if (pending_area != STATE_ANZU_SKY)         anzu_enlightened_free_model();
+            /* ALWAYS, even into the same room again (a debug jump): the pointers are
+               in the boss's overlay, which load_area_geometry() is about to read
+               over, and what they point at would never be freed (overlay.h). */
+            rabisus_free_model();
+            asags_free_model();
+            lamashtus_free_model();
+            anzus_free_model();
+            anzu_enraged_free_model();
+            anzu_enlightened_free_model();
             loading_screen_pump(&ctx);
 
             /* THE CHAPTER BOUNDARY, and it goes HERE for the reason the boss
@@ -8160,6 +8165,13 @@ int main(int argc, const char **argv) {
                again rather than a CD read in the middle of play (texmgr.h,
                TEXTURES BY ROOM). */
             texmgr_loading_done();
+
+            /* A BOSS'S ROOM WHOSE BOSS COULD NOT BE READ has no way out, so give
+               up on it, by the soft reset's own route (overlay.h). */
+            if (overlay_missing) {
+                reset_game(&ctx);
+                game_state = STATE_TITLE;
+            }
         } else if (game_state == STATE_DOOR_ANIM) {
             /* RE-style door transition: a black screen with the door swinging
                open, then a fade to black. Draws nothing of the live room — when
@@ -8754,7 +8766,17 @@ int main(int argc, const char **argv) {
                Both are idempotent, so this costs nothing on the paths that have
                no boss loaded. The New Game hook above frees the same two for the
                same reason and says so; this is the half of that fix that was
-               missing, and the two are now symmetric. */
+               missing, and the two are now symmetric.
+
+               NOT WHILE ANYTHING STILL DRAWS FROM THEM. The Anzu's packets are in
+               his model's own block (src/anzu_model.h): the last frame may still be
+               on the GPU, and this one, already built, goes to it at the bottom of
+               the loop. Freed under either, the GPU reads whatever is there next and
+               hangs: the title then ran at half a frame a second. So this frame is
+               dropped, and is blank. */
+            DrawSync(0);
+            ClearOTagR(ctx.buffers[ctx.active_buffer].ot, OT_LENGTH);
+            ctx.next_packet = ctx.buffers[ctx.active_buffer].buffer;
             rabisus_free_model();
             asags_free_model();
             lamashtus_free_model();

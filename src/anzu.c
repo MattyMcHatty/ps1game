@@ -3,13 +3,10 @@
 #include <string.h>
 #include <psxgpu.h>
 #include <psxgte.h>
-#include <psxcd.h>
 #include <inline_c.h>
 #include "render.h"
 #include "camera.h"
 #include "collision.h"     /* DEBUG_CULL_DIST */
-#include "cdaudio.h"       /* the bracket around the entry-time reads */
-#include "texmgr.h"
 #include "title.h"         /* STATE_BIRD_CAGE, current_area */
 #include "underworld.h"    /* the chapter's fog */
 #include "underworld_sky.h"/* UW_SKY_OT */
@@ -22,6 +19,7 @@
 #include "tim_slots.h"
 #include "anzu_model.h"
 #include "anzu_fx.h"
+#include "anzu_skins.h"
 #include "anzu.h"
 
 /* ANZU EMERGENT - see anzu.h: the body, its clips and its fight. The opening
@@ -42,10 +40,6 @@ static const int8_t clip_ticks[ANZ_CLIP_COUNT] = {
     /* BREATH */ ANZ_BREATH_TICKS,
     /* SLAM   */ ANZ_SLAM_TICKS,
 };
-
-/* ---- The skin: texmgr. -1 until registered, and the draw then falls back to
-   flat polys rather than sampling tpage 0. ----------------------------------- */
-static int anz_tex = -1;
 
 /* ---- Loaded state - ALL OF IT FREED BY anzus_free_model() ----------------- */
 static AnzuModel body;          /* src/anzu_model.h                           */
@@ -103,61 +97,6 @@ static int8_t  fb_left;
 static int8_t  frozen;
 static int16_t burn, fade = 256, shake, glow, room_light = 256;
 
-/* ---- read_file, src/lamashtu.c's (itself src/asag.c's): exact-size buffer,
-   the tail sector through one shared scratch, and the $sp guard - a read that
-   would cross the stack is REFUSED, and the Anzu stands in its bind pose (or,
-   for the mesh, is not drawn) rather than the room going black. Read the notes
-   in src/asag.c before changing it. */
-#define ANZ_STACK_MARGIN 2048
-static uint8_t *tail_scratch;
-
-void anzu_read_begin(void) {
-    cdaudio_suspend();
-    tail_scratch = (uint8_t *)malloc(2048);
-}
-
-void anzu_read_end(void) {
-    if (tail_scratch) { free(tail_scratch); tail_scratch = NULL; }
-    cdaudio_resume();
-}
-
-void *anzu_read_file(const char *name) {
-    CdlFILE file;
-    if (!CdSearchFile(&file, (char *)name)) return NULL;
-    int size  = (int)file.size;
-    if (size <= 0) return NULL;
-    int whole = size / 2048;
-    int tail  = size - whole * 2048;
-    int alloc = (size + 3) & ~3;
-
-    if (tail > 0 && !tail_scratch) return NULL;
-
-    void *buf = malloc(alloc);
-    if (!buf) return NULL;
-
-    uint32_t sp;
-    __asm__ volatile("move %0, $sp" : "=r"(sp));
-    if ((uint32_t)buf + (uint32_t)alloc + ANZ_STACK_MARGIN > sp) {
-        free(buf);
-        return NULL;
-    }
-
-    if (whole > 0) {
-        CdControl(CdlSetloc, &file.pos, NULL);
-        CdRead(whole, (uint32_t *)buf, CdlModeSpeed);
-        CdReadSync(0, NULL);
-    }
-    if (tail > 0) {
-        CdlLOC pos;
-        CdIntToPos(CdPosToInt(&file.pos) + whole, &pos);
-        CdControl(CdlSetloc, &pos, NULL);
-        CdRead(1, (uint32_t *)tail_scratch, CdlModeSpeed);
-        CdReadSync(0, NULL);
-        memcpy((uint8_t *)buf + whole * 2048, tail_scratch, tail);
-    }
-    return buf;
-}
-
 /* A clip whose vertex count is not the mesh's is refused: a stale bake then
    leaves a motionless lion rather than exploded garbage
    (tools/ANIMATING_A_3D_MODEL.txt mistake 5). */
@@ -179,16 +118,6 @@ void anzus_free_model(void) {
         clips[c] = NULL;
     }
     model_loaded = 0;
-}
-
-void anzu_load_assets(void) {
-    /* BANK: drawn in the Bird Cage alone (py tools/check_tex_banks.py). */
-    texmgr_set_bank(TEXBANK_UNDERWORLD);
-    anz_tex = texmgr_register("\\TEXUNDW\\ANZUEMRG.TIM;1");
-}
-
-void anzu_upload_texture(void) {
-    if (anz_tex >= 0) texmgr_upload(anz_tex);
 }
 
 static void play_seg(int clip, int first, int last, int loop) {

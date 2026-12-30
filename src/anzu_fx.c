@@ -1,9 +1,11 @@
 #include <stdint.h>
 #include <stdlib.h>
+#include <string.h>
 #include <psxgpu.h>
 #include <psxgte.h>
 #include <inline_c.h>
 #include "render.h"
+#include "btn_glyph.h"     /* btn_prompt_draw - screen-space text */
 #include "camera.h"
 #include "collision.h"
 #include "underworld_sky.h"/* UW_SKY_OT */
@@ -524,4 +526,59 @@ void anzu_bar(RenderContext *ctx, int32_t x, int32_t y, int32_t z, int health, i
     bar_tile(ctx, sv.vx - 31, top_y - 1, 62, 8, 0, SCENE_OT_MIN + 2);
     bar_tile(ctx, sv.vx - 30, top_y, 60, 6, 40 | 40 << 8 | 40 << 16, SCENE_OT_MIN + 1);
     if (w > 0) bar_tile(ctx, sv.vx - 30, top_y, w, 6, 200 | 20 << 8 | 20 << 16, SCENE_OT_MIN);
+}
+
+/* ---- What it says, and the screen going white: every stage's scenes ---- */
+#define ABS_TEXT_Y0    194
+#define ABS_TEXT_Y1    208
+#define ABS_TEXT_OT      2
+/* The strip behind them: the Wingscape tablet's (wings_tablet.c), SUBTRACTIVE
+   and the width of the screen, so the letters read over the lit floor. */
+#define ABS_BAND_Y     186
+#define ABS_BAND_H      38
+#define ABS_BAND        96
+#define ABS_BAND_OT      6
+#define WHITE_OT         2      /* over the room, under the credits' wash     */
+
+void anzu_speech(RenderContext *ctx, const char *a, const char *b) {
+    btn_prompt_draw(ctx, (SCREEN_XRES - (int)strlen(a) * 8) / 2,
+                    b ? ABS_TEXT_Y0 : (ABS_TEXT_Y0 + ABS_TEXT_Y1) / 2, a, ABS_TEXT_OT);
+    if (b) btn_prompt_draw(ctx, (SCREEN_XRES - (int)strlen(b) * 8) / 2, ABS_TEXT_Y1, b, ABS_TEXT_OT);
+
+    uint32_t *ot = ctx->buffers[ctx->active_buffer].ot;
+    if (ctx->next_packet + sizeof(TILE) + sizeof(DR_TPAGE) >
+        ctx->buffers[ctx->active_buffer].buffer + BUFFER_LENGTH) return;
+    TILE *t = (TILE *)ctx->next_packet;
+    setTile(t);
+    setSemiTrans(t, 1);
+    setXY0(t, 0, ABS_BAND_Y);
+    setWH(t, SCREEN_XRES, ABS_BAND_H);
+    setRGB0(t, ABS_BAND, ABS_BAND, ABS_BAND);
+    addPrim(&ot[ABS_BAND_OT], t);
+    ctx->next_packet += sizeof(TILE);
+    DR_TPAGE *dp = (DR_TPAGE *)ctx->next_packet;   /* after the tile: LIFO */
+    setDrawTPage(dp, 0, 0, getTPage(0, 2, 0, 0));  /* B - F */
+    addPrim(&ot[ABS_BAND_OT], dp);
+    ctx->next_packet += sizeof(DR_TPAGE);
+}
+
+void anzu_white(RenderContext *ctx, int32_t level) {
+    if (level <= 0) return;
+    /* src/descent_to_hell.c's: added over everything, and the credits' wash in the
+       slot in front takes it away again. */
+    if (ctx->next_packet + sizeof(TILE) + sizeof(DR_TPAGE) >
+        ctx->buffers[ctx->active_buffer].buffer + BUFFER_LENGTH) return;
+    uint32_t *ot = &ctx->buffers[ctx->active_buffer].ot[WHITE_OT];
+    TILE *tl = (TILE *)ctx->next_packet;
+    setTile(tl);
+    setSemiTrans(tl, 1);
+    setRGB0(tl, level, level, level);
+    setXY0(tl, 0, 0);
+    setWH(tl, SCREEN_XRES, SCREEN_YRES);
+    addPrim(ot, tl);
+    ctx->next_packet += sizeof(TILE);
+    DR_TPAGE *dp = (DR_TPAGE *)ctx->next_packet;    /* after the tile: LIFO */
+    setDrawTPage(dp, 0, 0, getTPage(0, 1, 0, 0));
+    addPrim(ot, dp);
+    ctx->next_packet += sizeof(DR_TPAGE);
 }

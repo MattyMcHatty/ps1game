@@ -4,6 +4,7 @@
 #include <smd/smd.h>
 #include "render.h"
 #include "room_arena.h"
+#include "overlay.h"
 #include "room_data.h"
 #include "texmgr.h"
 #include "camera.h"
@@ -21,6 +22,7 @@
 #include "particles.h"
 #include "anzu_enlightened.h"
 #include "anzu_boss3.h"
+#include "anzu_skins.h"
 #include "anzu_sky.h"
 
 /* See anzu_sky.h. */
@@ -54,6 +56,7 @@ void anzu_sky_upload_textures(void) {
 void anzu_sky_load_geometry(void) {
     void *buff = room_arena_load("\\TEXUNDW\\BIRDCAGE.SMD;1");
     SMD  *smd  = buff ? smdInitData(buff) : NULL;
+    overlay_load(OVL_ANZU3);       /* the boss (src/overlay.h) */
     if (smd) room_data_bind(smd->n_prims);
     cage_mesh_bind(NULL, 0, NULL, NULL);        /* the last room's is gone */
     underworld_sky_load_clouds();

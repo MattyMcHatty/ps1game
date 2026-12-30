@@ -544,7 +544,7 @@ void hadad_grinder_update(void) {
 
 /* ---- The spirit's glow ------------------------------------------------------
    Concentric additive squares around the ball's projection: rbs_glow_point's
-   trick (rabisu.c), in green and without the boss's colour ramp. There is one
+   trick (rbs_glow.c), in green and without the boss's colour ramp. There is one
    light here and it is one colour, and borrowing the Rabisu's white -> orange ->
    red would make the spirit read as a piece of the boss fight.
 

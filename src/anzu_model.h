@@ -34,6 +34,13 @@ typedef struct {
    bind pose. The packets are additive when a draw's code sets the STP bit. */
 int  anzu_model_load(AnzuModel *m, const char *file, uint16_t tpage, uint16_t clut);
 void anzu_model_free(AnzuModel *m);         /* idempotent */
+/* The reader all three stages load through: exact-size malloc,
+   NULL rather than a read over the stack. Between a begin and an end, in
+   STATE_LOADING only. */
+void  anzu_read_begin(void);
+void *anzu_read_file(const char *name);
+void  anzu_read_end(void);
+
 /* ---- A CLIP: PVA3 (pack32 in tools/export_anzu.py), as it is read. A vertex is one
    word, x 11 bits | y 11 | z 10, each less its lo. NULL if it is not this mesh's or
    will not fit; free() it. ---- */

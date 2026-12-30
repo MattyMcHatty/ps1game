@@ -127,6 +127,7 @@ add_executable(horror_game
     src/bird_cage.c
     src/anzu.c
     src/anzu_cam.c
+    src/anzu_skins.c
     src/anzu_model.c
     src/cage_mesh.c
     src/caged_pillars.c
@@ -174,6 +175,8 @@ add_executable(horror_game
     src/rabisu_boss.c
     src/credits.c
     src/credits_ovl.c
+    src/overlay.c
+    src/overlay_gates.c
     src/hadad_library.c
     src/hadad_grinder.c
     src/reception_hadad.c
@@ -224,6 +227,8 @@ add_executable(horror_game
     src/lms_creep.c
     src/gula_death.c
     src/rabisu.c
+    src/rabisu_store.c
+    src/rbs_glow.c
     src/web.c
     src/sound.c
     src/cdaudio.c
@@ -336,12 +341,15 @@ set_source_files_properties(
     src/reception_hadad.c
     src/hadad_grinder.c
     src/hadad_library.c
+    src/rabisu_store.c
     src/rabisu_boss.c
     src/credits.c
     src/credits_ovl.c
+    src/overlay.c
+    src/overlay_gates.c
     # THE ANZU'S THREE DIRECTORS AND THREE FIGHTS, and its last arena, which draws no mesh: a few hundred instructions a frame -
     # the draws that loop are in anzu_model.c, anzu_fx.c and anzu_light.c, at -O2 - and every
-    # byte of them comes out of the Bird Cage's heap, the tightest there is (src/anzu.h).
+    # byte of them has to fit in the room arena with the room (tools/gen_overlay_ld.py).
     src/anzu_boss.c
     src/anzu_boss2.c
     src/anzu_boss3.c
@@ -395,7 +403,8 @@ target_compile_options(horror_game PRIVATE
 )
 
 target_link_options(horror_game PRIVATE
-    -T "${CMAKE_SOURCE_DIR}/ldscripts/game.ld"
+    -T "${CMAKE_BINARY_DIR}/game.ld"
+    "-Wl,@${CMAKE_BINARY_DIR}/overlay_wraps.txt"
     -march=r3000 -mabi=32 -mfp32
     -nostdlib -G0
     -Wl,--gc-sections
@@ -414,7 +423,7 @@ target_link_libraries(horror_game PRIVATE
 
 set_target_properties(horror_game PROPERTIES
     OUTPUT_NAME "HORROR"
-    LINK_DEPENDS "${CMAKE_SOURCE_DIR}/ldscripts/game.ld"
+    LINK_DEPENDS "${CMAKE_BINARY_DIR}/game.ld;${CMAKE_BINARY_DIR}/overlay_wraps.txt"
     SUFFIX ".exe"
 )
 
@@ -468,17 +477,44 @@ target_sources(horror_game PRIVATE "${CMAKE_BINARY_DIR}/tex_rooms_gen.c")
 target_include_directories(horror_game PRIVATE "${CMAKE_SOURCE_DIR}/src")
 add_dependencies(horror_game tex_rooms)
 
+# OVERLAYS (tools/ADDING_AN_OVERLAY.txt): code that is on the disc until its room is
+# entered. The linker script comes from the list in tools/gen_overlay_ld.py, and
+# every GATE in src/overlay_gates.c becomes a --wrap, which sends the program's calls
+# to that function through the gate.
+set(OVERLAYS credits asag rabisu gula anzu anzu1 anzu2 anzu3)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+             "${CMAKE_SOURCE_DIR}/src/overlay_gates.c")
+file(STRINGS "${CMAKE_SOURCE_DIR}/src/overlay_gates.c" GATES REGEX "^GATE")
+set(WRAPS "")
+foreach(GATE ${GATES})
+    string(REGEX REPLACE "^GATE(_V)?\\([A-Za-z0-9_]+, ([A-Za-z0-9_]+),.*" "\\2" GATE "${GATE}")
+    string(APPEND WRAPS "--wrap=${GATE}\n")
+endforeach()
+file(GENERATE OUTPUT "${CMAKE_BINARY_DIR}/overlay_wraps.txt" CONTENT "${WRAPS}")
+add_custom_target(overlay_ld ALL
+    COMMAND "${ROOM_PACK_PYTHON}" "${CMAKE_SOURCE_DIR}/tools/gen_overlay_ld.py"
+    BYPRODUCTS "${CMAKE_BINARY_DIR}/game.ld"
+    COMMENT "Generating the linker script"
+)
+add_dependencies(horror_game overlay_ld)
+foreach(OVERLAY ${OVERLAYS})
+    string(TOUPPER "${OVERLAY}" OVERLAY_FILE)
+    list(APPEND CUT_OVERLAYS
+        COMMAND "${PSN00BSDK}/bin/mipsel-none-elf-objcopy.exe" -O binary
+                --only-section=.ovl_${OVERLAY}
+                "$<TARGET_FILE:horror_game>" "${CMAKE_BINARY_DIR}/${OVERLAY_FILE}.OVL")
+endforeach()
+
 # Convert the ELF to a raw PS-EXE (HORROR2.BIN) that the disc boots.
 # Without this the disc keeps packing a stale executable and code changes
 # never reach the game.
 add_custom_command(TARGET horror_game POST_BUILD
-    # The overlays (ldscripts/game.ld): each cut out to a file of its own, and out
-    # of the program, which must not carry them - HORROR.exe keeps them, for nm.
-    COMMAND "${PSN00BSDK}/bin/mipsel-none-elf-objcopy.exe" -O binary
-            --only-section=.ovl_credits
-            "$<TARGET_FILE:horror_game>" "${CMAKE_BINARY_DIR}/CREDITS.OVL"
+    # The overlays, each cut out to a file of its own, and out of the program,
+    # which must not carry them. HORROR.exe keeps them, for nm.
+    COMMAND "${ROOM_PACK_PYTHON}" "${CMAKE_SOURCE_DIR}/tools/gen_overlay_ld.py" check
+    ${CUT_OVERLAYS}
     COMMAND "${PSN00BSDK}/bin/mipsel-none-elf-objcopy.exe"
-            --remove-section=.ovl_credits
+            "--remove-section=.ovl_*"
             "$<TARGET_FILE:horror_game>" "${CMAKE_BINARY_DIR}/HORROR_main.elf"
     COMMAND "${PSN00BSDK}/bin/elf2x.exe"
             "${CMAKE_BINARY_DIR}/HORROR_main.elf"

@@ -49,8 +49,6 @@ int  anzu_boss2_cutscene(void);
 int  anzu_boss2_opening(void);      /* ...and it is the first of the two      */
 int  anzu_boss2_finished(void);     /* it is dead and the screen is white     */
 void anzu_boss2_draw_overlay(RenderContext *ctx);
-/* The whole screen toward white, 0..255: the third stage's opening too. */
-void anzu_white(RenderContext *ctx, int32_t level);
 void anzu_boss2_look(CageLook *l);  /* the room's fog and light, this frame   */
 
 #endif

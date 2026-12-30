@@ -9,10 +9,9 @@
 #include "title.h"              /* STATE_CAGED_PILLARS, current_area */
 #include "underworld.h"         /* the chapter's fog distances */
 #include "anzu_cam.h"
-#include "anzu_fx.h"            /* anzu_fx_clock */
+#include "anzu_fx.h"            /* anzu_fx_clock, anzu_speech, anzu_white */
 #include "anzu_pillars.h"
 #include "anzu_enraged.h"
-#include "anzu_boss.h"          /* anzu_speech */
 #include "anzu_boss2.h"
 
 /* See anzu_boss2.h. */
@@ -52,7 +51,6 @@
 #define B2_D_BACK     1400
 #define B2_D_AIM_Y   (-430)     /* its middle, from its origin                */
 #define B2_D_CAM_Y   (-250)     /* from below that: it towers                 */
-#define B2_WHITE_OT      2      /* over the room, under the credits' wash     */
 
 /* ---- The shots -------------------------------------------------------------------- */
 /* The whole arena, from outside its south side and above. */
@@ -374,25 +372,4 @@ void anzu_boss2_draw_overlay(RenderContext *ctx) {
     if (state == B2_LINE2) anzu_speech(ctx, "BOW DOWN TO ME NOW OR I SHALL PROLONG",
                                        "YOUR SUFFERING FOR ETERNITY!");
     anzu_white(ctx, white);
-}
-
-void anzu_white(RenderContext *ctx, int32_t level) {
-    if (level <= 0) return;
-    /* src/descent_to_hell.c's: added over everything, and the credits' wash in the
-       slot in front takes it away again. */
-    if (ctx->next_packet + sizeof(TILE) + sizeof(DR_TPAGE) >
-        ctx->buffers[ctx->active_buffer].buffer + BUFFER_LENGTH) return;
-    uint32_t *ot = &ctx->buffers[ctx->active_buffer].ot[B2_WHITE_OT];
-    TILE *tl = (TILE *)ctx->next_packet;
-    setTile(tl);
-    setSemiTrans(tl, 1);
-    setRGB0(tl, level, level, level);
-    setXY0(tl, 0, 0);
-    setWH(tl, SCREEN_XRES, SCREEN_YRES);
-    addPrim(ot, tl);
-    ctx->next_packet += sizeof(TILE);
-    DR_TPAGE *dp = (DR_TPAGE *)ctx->next_packet;    /* after the tile: LIFO */
-    setDrawTPage(dp, 0, 0, getTPage(0, 1, 0, 0));
-    addPrim(ot, dp);
-    ctx->next_packet += sizeof(DR_TPAGE);
 }

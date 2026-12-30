@@ -67,8 +67,6 @@
 #define ANL_CULL_RADIUS   660
 #define ANL_TICKS           4       /* game frames a clip frame: 15 fps       */
 
-void anzu_enlightened_load_assets(void);    /* startup: the skin's header     */
-void anzu_enlightened_upload_texture(void); /* room entry                     */
 void anzu_enlightened_load_model(void);     /* STATE_LOADING, after textures  */
 void anzu_enlightened_free_model(void);     /* every other transition; title  */
 

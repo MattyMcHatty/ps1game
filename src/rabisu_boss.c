@@ -186,7 +186,7 @@ static uint8_t light_slot[RBE_LIGHTS];   /* cell -> its position in LIGHT_ORDER 
 
 #define RBE_LIGHT_FADE        30   /* frames a single light takes to come up  */
 
-/* >>> THE LIGHT ITSELF LIVES IN rabisu.c. <<< rbs_glow_pillar, rbs_glow_point,
+/* >>> THE LIGHT ITSELF LIVES IN rbs_glow.c. <<< rbs_glow_pillar, rbs_glow_point,
    rbs_glow_pulse and rbs_glow_quad are shared with the boss's own light-beam
    and shockwave attacks, and they are shared deliberately: the brief asks for
    the beam and the death to read as the same phenomenon as this reveal, and
@@ -690,7 +690,7 @@ void rabisu_boss_update(void) {
     }
 }
 
-/* One lawn light. All of the work is rbs_glow_pillar's (rabisu.c) — the pool
+/* One lawn light. All of the work is rbs_glow_pillar's (rbs_glow.c) — the pool
    on the turf and the flaring shaft above it are the same effect the boss's
    light beam paints on the ground, and they are one routine so they cannot
    drift apart. What belongs here is only WHICH cell and HOW BRIGHT. */

@@ -7,11 +7,9 @@
 #include "player.h"             /* game_over */
 #include "cdaudio.h"
 #include "anzu_cam.h"
-#include "anzu_fx.h"            /* anzu_unit, anzu_turn */
+#include "anzu_fx.h"            /* anzu_unit, anzu_turn, anzu_speech, anzu_white */
 #include "anzu_light.h"
 #include "anzu_enlightened.h"
-#include "anzu_boss2.h"         /* anzu_white */
-#include "anzu_boss.h"          /* anzu_speech */
 #include "sound.h"
 #include "anzu_boss3.h"
 

@@ -20,29 +20,17 @@
 /* Rabisu — the first boss, and the first 3D-model enemy. See rabisu.h for the
    tuning sheet and tools/ADDING_A_3D_ENEMY.txt for the procedure.
 
+   AN OVERLAY (src/overlay.h), with rabisu_boss.c: only in RAM in the Garden
+   Courtyard. What is saved is in src/rabisu_store.c, the glow in src/rbs_glow.c.
+
    >>> EVERYTHING IN THIS FILE TARGETS player_x/y/z(), NEVER cam_*. <<< The
    encounter's cutscenes fly the camera to a fixed vantage while the player
    stands where they stood, so a boss that chased cam_* would spend the reveal
    staring at an empty corner of the garden and the fight's first fireball
    would be aimed at a camera. camera.h's anchor is exactly for this. */
 
-Rabisu rabisus[MAX_RABISUS];
-int    rabisu_count = 0;
-
 static SMD  *rabisu_smd  = NULL;
 static void *rabisu_buff = NULL;
-
-/* The boss's one skin, via texmgr rather than a private RAM copy (the rule in
-   tools/ADDING_A_3D_ENEMY.txt STEP 3 for a textured model). Its VRAM slot at
-   (704,256) is the boss's alone — nothing else streams over it — so it is
-   uploaded ONCE at startup and stays resident, and no room needs a
-   rabisus_upload_textures() on its transition.
-
-   -1 until registered, which is also what a failed registration leaves behind
-   (texmgr's cap fails SILENTLY); the draw falls back to the flat-colour path
-   on that value rather than drawing the model in whatever art happens to sit
-   at tpage 0. */
-static int rabisu_tex = -1;
 
 /* Distance beyond which the whole model is skipped. Generous compared with the
    concrete props' 1500: this thing is 4.6 m tall and is the thing the player is
@@ -244,27 +232,6 @@ static void rabisus_load_anim(void) {
     rabisu_anim_count  = n_frames;
 }
 
-/* Startup: the SKIN only. >>> THE MODEL AND THE CLIP ARE NO LONGER LOADED HERE.
-   <<< See rabisus_load_model below for where they went and why. */
-void rabisus_load_assets(void) {
-    /* BANK: the skin is RESTORED by garden_courtyard_upload_textures, which every garden room runs. Derived, not guessed - py tools/check_tex_banks.py
-       walks the uploader call graph and fails the build if this is short. */
-    texmgr_set_bank(TEXBANK_GARDEN | TEXBANK_RABISU | TEXBANK_WEST_GARDEN);
-    /* Uploaded on entry to every room that can see this VRAM slot, by
-       rabisus_restore_texture() below - which garden_courtyard_upload_textures()
-       runs at the head of the courtyard's, the Stables' and the Greenhouse's
-       chains, because the Greenhouse's vines share the page.
-
-       >>> IT USED TO UPLOAD HERE TOO, AT STARTUP, AND THAT LINE IS GONE. <<<
-       Under banking there is nothing to upload at this point: a registration
-       takes the TIM header and no pixels, and the pixels arrive with the bank
-       (src/texmgr.h), so the call would have been a silent no-op. The entry-time
-       hook was always the one doing the real work - the startup upload only ever
-       covered the frames before the first transition, and there are none in the
-       one room this is drawn in. */
-    rabisu_tex = texmgr_register("\\TEX\\RABISU.TIM;1");
-}
-
 /* ---- THE MODEL AND THE CLIP: LOADED ON ENTRY TO THE COURTYARD, FREED ON THE
    WAY OUT. -------------------------------------------------------------------
    These two were read at STARTUP and never freed, which cost 104,448 permanent
@@ -402,21 +369,6 @@ void rabisus_free_model(void) {
     rabisu_anim_count  = 0;
 }
 
-/* PUT THE SKIN BACK. x704 y256 stopped being the boss's alone when the
-   Greenhouse's vine curtain took the page (it was the cheapest full 8bpp page
-   left in the garden-west bank — every other one carried the Anzu tiles, the
-   kitchen's resident set, the global door-panel art or stn_gls). The boss fights
-   in the Garden Courtyard, which the player reaches by walking back out of the
-   Greenhouse, so that room's uploader calls this on the way in.
-
-   It is one LoadImage off the RAM copy texmgr_register already keeps — no CD
-   access, so it is safe on a transition — and a no-op if the registration failed
-   (past texmgr's cap), which is the same condition the draw already falls back
-   on. See tools/VRAM_MAP_GARDEN_WEST.txt. */
-void rabisus_restore_texture(void) {
-    if (rabisu_tex >= 0) texmgr_upload(rabisu_tex);
-}
-
 /* The vertex block this boss is posed on for this frame. Falls back to the
    .smd's own bind pose whenever the animation is missing or was rejected. */
 /* >>> PVA1 COSTS NOTHING HERE AND PVA2 COSTS ONE COPY PER POSE. <<< An unpacked
@@ -463,110 +415,9 @@ static SVECTOR *rbs_verts(const Rabisu *r) {
 /* Self-contained LCG, as the Anzu and lightswitch puzzles use — there is no
    global PRNG in this project. It picks the number of traversals between
    attacks and which attack follows, and it jitters the death shake. */
-static uint32_t rbs_rng = 0x9E3779B9u;
 static uint32_t rbs_rand(void) {
     rbs_rng = rbs_rng * 1664525u + 1013904223u;
     return rbs_rng >> 16;
-}
-
-void rabisus_init(void) {
-    /* Placements are seeded on a room's first entry by the world system (see
-       world_enter in world.c). The array starts empty. */
-    rabisu_count = 0;
-    rbs_fireballs_reset();
-}
-
-void rabisus_reset(void) {
-    rabisu_count = 0;
-    rbs_fireballs_reset();
-}
-
-/* Put a slot into its pristine, full-health, spawn-point state. The spawn and
-   the area tag are read out of the slot first and put back, so this is the one
-   routine both the initial placement and every later rest go through — there
-   is no second list of fields to keep in step. */
-static void rbs_reset_state(Rabisu *r) {
-    int32_t sx = r->spawn_x, sy = r->spawn_y, sz = r->spawn_z;
-    GameState area = r->area;
-
-    *r = (Rabisu){0};
-    r->x = sx; r->y = sy; r->z = sz;
-    r->spawn_x = sx; r->spawn_y = sy; r->spawn_z = sz;
-    r->health = RBS_MAX_HEALTH;
-    r->active = 1;
-    r->area   = area;
-    /* Looking down world +Z until the first update turns it toward the player.
-       The negation matches the one the steering applies, so this seed agrees
-       with every value that follows it — set it to +ONE and the boss spends
-       its first frame, and the whole of its dormant wait, pointing the way it
-       used to before the yaw was corrected. */
-    r->face_s = 0;
-    r->face_c = RBS_FACE_BACKWARD ? -ONE : ONE;
-    /* Solid and unclipped. The zero-fill above would otherwise leave it fully
-       burnt out AND cut off at world y=0 — invisible twice over from the moment
-       it was placed. */
-    r->fade   = 256;
-    r->clip_y = RBS_NO_CLIP;
-    /* Dormant until the encounter director says otherwise: a boss must not
-       start throwing fireballs while its own reveal cutscene is playing. */
-    r->ai_state = RBS_AI_DORMANT;
-}
-
-int rabisu_add(int32_t x, int32_t ground_y, int32_t z, GameState area) {
-    if (rabisu_count >= MAX_RABISUS) return -1;
-    int i = rabisu_count++;
-    Rabisu *r = &rabisus[i];
-    /* The anchor is the model's UNDERSIDE — the lowest point it reaches across
-       the WHOLE animation, not in one pose — so the hover height is just a
-       subtraction (-Y is up) and the boss never dips below it mid-flap.
-       RBS_FOOT_OFF, which cancels the model's authored origin offset, belongs
-       to the DRAW: folding it in here would make every other user of r->y (the
-       hit box, the melee reach, the collision cylinder) silently wrong by that
-       amount. */
-    r->spawn_x = x;
-    r->spawn_y = ground_y - RBS_HOVER;
-    r->spawn_z = z;
-    r->area    = area;
-    rbs_reset_state(r);
-    return i;
-}
-
-void rabisus_rest(void) {
-    int i;
-    for (i = 0; i < rabisu_count; i++) {
-        Rabisu *r = &rabisus[i];
-        if (!r->active || r->dead) continue;
-        rbs_reset_state(r);
-    }
-    /* Fireballs are transient and area-scoped; a boss put back at its spawn
-       must not still have one of its shots in the air. */
-    rbs_fireballs_reset();
-}
-
-/* Kill every living Rabisu tagged to `area`, SILENTLY: no blood burst, no death
-   sequence, no explosion. It is for a room being emptied by the story rather
-   than by the player — the East Hall once FLAG_HADAD_TWO is set (east_hall.h) —
-   and it runs during a transition, with nobody there to see or hear it.
-
-   >>> BOTH FLAGS, NOT JUST `dying`. <<< A killing BLOW sets `dying` alone and
-   hands the body to the encounter director for nine seconds of coming apart
-   (rbs_damage_sfx). There is no director here and no one watching, so this skips
-   straight to `dead` — the state that means "gone", which every loop skips,
-   rabisus_rest() refuses to stand back up, and world.c's save delta records
-   (rabisus_dead). */
-void rabisus_kill_area(GameState area) {
-    int i;
-    for (i = 0; i < rabisu_count; i++) {
-        Rabisu *r = &rabisus[i];
-        if (!r->active || r->area != area || r->dead) continue;
-        r->health = 0;
-        r->dying  = 1;
-        r->dead   = 1;
-        /* Anything it had in the air dies with it — a shockwave mid-expansion
-           would otherwise still be hitting the player on the far side of the
-           transition. */
-        rabisu_go_dormant(r);
-    }
 }
 
 Rabisu *rabisu_boss_instance(void) {
@@ -678,266 +529,6 @@ void rabisu_body(const Rabisu *r, int32_t *cyc, int32_t *hh, int32_t *hw) {
     *cyc = r->y + RBS_HIT_CY_OFF;
     *hh  = RBS_HIT_HALF_H;
     *hw  = RBS_HIT_HALF_W;
-}
-
-/* ===========================================================================
- * SHARED ADDITIVE-GLOW HELPERS
- * ===========================================================================
- * See the block comment in rabisu.h. Everything the encounter and the boss's
- * attacks light up goes through these, so the reveal, the beam and the death
- * cannot drift into looking like three different effects.
- *
- * The blend is ABR=1, additive, and the DR_TPAGE that selects it is added to
- * the SAME OT bucket immediately AFTER its poly — the OT is LIFO, so "after"
- * is what puts it in front. Same pattern as lightswitch_puzzle.c's ls_quad,
- * which this is descended from. */
-
-int32_t rbs_glow_clock = 0;
-
-/* White -> orange -> red -> white, one leg per RBS_PULSE_STEP frames. */
-static const uint8_t RBS_PULSE_RGB[3][3] = {
-    { 255, 250, 235 },   /* white  */
-    { 255, 145,  30 },   /* orange */
-    { 255,  35,  10 },   /* red    */
-};
-#define RBS_PULSE_STEP        26
-
-void rbs_glow_pulse(int32_t clock, int32_t level,
-                    uint8_t *r, uint8_t *g, uint8_t *b) {
-    if (clock < 0) clock = -clock;
-    if (level < 0) level = 0;
-    if (level > 256) level = 256;
-    int32_t leg = (clock / RBS_PULSE_STEP) % 3;
-    int32_t f   = ((clock % RBS_PULSE_STEP) * 256) / RBS_PULSE_STEP;
-    const uint8_t *a = RBS_PULSE_RGB[leg];
-    const uint8_t *c = RBS_PULSE_RGB[(leg + 1) % 3];
-    int32_t rr = (a[0] * (256 - f) + c[0] * f) >> 8;
-    int32_t gg = (a[1] * (256 - f) + c[1] * f) >> 8;
-    int32_t bb = (a[2] * (256 - f) + c[2] * f) >> 8;
-    *r = (uint8_t)((rr * level) >> 8);
-    *g = (uint8_t)((gg * level) >> 8);
-    *b = (uint8_t)((bb * level) >> 8);
-}
-
-/* The body of rbs_glow_quad, plus an optional BACKFACE CULL.
- *
- * >>> CULLING AN ADDITIVE QUAD IS NOT FREE THE WAY CULLING A SOLID ONE IS. <<<
- * A solid back face is hidden by the front face and costs only fill. An
- * ADDITIVE one is not hidden by anything — it adds through whatever is in front
- * of it — so dropping it genuinely removes light from the picture. It is
- * therefore an option here rather than something done everywhere, and the
- * caller that takes it PAYS FOR IT IN BRIGHTNESS: see RBS_SHAFT_LEVEL.
- *
- * It is worth it for one shape only: a CLOSED BOX of additive walls, which is
- * what a light shaft is. Every camera sees two of its four walls from in front
- * and two from behind, and the sum through the middle is the same whether it is
- * two walls at level L or four at level L/2 — so the cull halves the pixels for
- * a look that one constant restores. The pool quad and the glow-point rings are
- * NOT closed boxes and must never take it; they would simply disappear when
- * viewed from the wrong side. */
-static void rbs_glow_quad_ex(RenderContext *ctx, const SVECTOR v[4],
-                             uint8_t r, uint8_t g, uint8_t b, int cull) {
-    uint8_t *buf_end = ctx->buffers[ctx->active_buffer].buffer + BUFFER_LENGTH;
-    if (ctx->next_packet + sizeof(POLY_F4) + sizeof(DR_TPAGE) > buf_end) return;
-
-    DVECTOR sv[4];
-    int32_t sz[4], otz, nclip;
-    int k;
-
-    gte_ldv3(&v[0], &v[1], &v[2]);
-    gte_rtpt();
-    gte_stsxy3c(sv);
-    gte_stsz4c(sz);
-    if (cull) {
-        gte_nclip();
-        gte_stopz(&nclip);
-        if (nclip <= 0) return;
-    }
-    gte_ldv0(&v[3]);
-    gte_rtps();
-    gte_stsxy(&sv[3]);
-    gte_stsz(&sz[3]);
-    if (sz[1] == 0 || sz[2] == 0 || sz[3] == 0) return;
-
-    for (k = 0; k < 4; k++)
-        if (sv[k].vx <= -1023 || sv[k].vx >= 1023 ||
-            sv[k].vy <= -1023 || sv[k].vy >= 1023) return;
-
-    gte_avsz4();
-    gte_stotz(&otz);
-    if (otz <= SCENE_OT_MIN) return;
-    otz += 40;   /* the room mesh's own bias, so a wall in front still occludes */
-    if (otz >= OT_LENGTH - 1) otz = OT_LENGTH - 2;
-
-    uint32_t *ot = ctx->buffers[ctx->active_buffer].ot;
-
-    POLY_F4 *p = (POLY_F4 *)ctx->next_packet;
-    setPolyF4(p);
-    setSemiTrans(p, 1);
-    setRGB0(p, r, g, b);
-    p->x0 = sv[0].vx; p->y0 = sv[0].vy;
-    p->x1 = sv[1].vx; p->y1 = sv[1].vy;
-    p->x2 = sv[2].vx; p->y2 = sv[2].vy;
-    p->x3 = sv[3].vx; p->y3 = sv[3].vy;
-    addPrim(&ot[otz], p);
-    ctx->next_packet += sizeof(POLY_F4);
-
-    DR_TPAGE *tp = (DR_TPAGE *)ctx->next_packet;
-    setDrawTPage(tp, 0, 0, getTPage(0, 1 /* ABR=1: additive */, 320, 0));
-    addPrim(&ot[otz], tp);
-    ctx->next_packet += sizeof(DR_TPAGE);
-}
-
-/* The public one: never culled, because every other user of it — the pool, the
-   light beam's burning path, the shockwave's band and skirt — is a single
-   surface rather than a closed volume. */
-void rbs_glow_quad(RenderContext *ctx, const SVECTOR v[4],
-                   uint8_t r, uint8_t g, uint8_t b) {
-    rbs_glow_quad_ex(ctx, v, r, g, b, 0);
-}
-
-#define RBS_GLOW_WORLD       230   /* world half-size of the outermost square */
-#define RBS_GLOW_RINGS         3
-
-void rbs_glow_point(RenderContext *ctx, const VECTOR *at, int32_t bright,
-                    int32_t clock) {
-    uint8_t *buf_end = ctx->buffers[ctx->active_buffer].buffer + BUFFER_LENGTH;
-
-    SVECTOR pt;
-    pt.vx = (int16_t)at->vx; pt.vy = (int16_t)at->vy; pt.vz = (int16_t)at->vz;
-    pt.pad = 0;
-
-    DVECTOR sv;
-    int32_t sz;
-    gte_ldv0(&pt);
-    gte_rtps();
-    gte_stsxy(&sv);
-    gte_stsz(&sz);
-    if (sz == 0) return;
-    if (sv.vx <= -1023 || sv.vx >= 1023 || sv.vy <= -1023 || sv.vy >= 1023) return;
-
-    int32_t dx = at->vx - cam_x, dy = at->vy - cam_y, dz = at->vz - cam_z;
-    int32_t dist = isqrt32(dx * dx + dy * dy + dz * dz);
-    if (dist < 64) dist = 64;
-
-    int32_t otz = sz >> 2;
-    if (otz <= SCENE_OT_MIN) otz = SCENE_OT_MIN;
-    if (otz >= OT_LENGTH - 1) otz = OT_LENGTH - 2;
-
-    uint32_t *ot = ctx->buffers[ctx->active_buffer].ot;
-
-    int ring;
-    for (ring = 0; ring < RBS_GLOW_RINGS; ring++) {
-        if (ctx->next_packet + sizeof(POLY_F4) + sizeof(DR_TPAGE) > buf_end) return;
-
-        /* Outermost ring is full width and dimmest; each step in halves the
-           square and raises the level, so the three add up to a soft falloff
-           with a hot core. */
-        int32_t world_half = RBS_GLOW_WORLD >> ring;
-        int32_t half = (world_half * 256) / dist;   /* gte_SetGeomScreen(256) */
-        if (half < 1)   half = 1;
-        if (half > 400) half = 400;
-
-        uint8_t r, g, b;
-        rbs_glow_pulse(clock + ring * 5, (bright * (60 + ring * 70)) >> 8,
-                       &r, &g, &b);
-
-        POLY_F4 *p = (POLY_F4 *)ctx->next_packet;
-        setPolyF4(p);
-        setSemiTrans(p, 1);
-        setRGB0(p, r, g, b);
-        p->x0 = (int16_t)(sv.vx - half); p->y0 = (int16_t)(sv.vy - half);
-        p->x1 = (int16_t)(sv.vx + half); p->y1 = (int16_t)(sv.vy - half);
-        p->x2 = (int16_t)(sv.vx - half); p->y2 = (int16_t)(sv.vy + half);
-        p->x3 = (int16_t)(sv.vx + half); p->y3 = (int16_t)(sv.vy + half);
-        addPrim(&ot[otz], p);
-        ctx->next_packet += sizeof(POLY_F4);
-
-        DR_TPAGE *tp = (DR_TPAGE *)ctx->next_packet;
-        setDrawTPage(tp, 0, 0, getTPage(0, 1 /* ABR=1: additive */, 320, 0));
-        addPrim(&ot[otz], tp);
-        ctx->next_packet += sizeof(DR_TPAGE);
-    }
-}
-
-/* Brightness split between the pool on the ground and the shaft above it. The
-   shaft is faint because twelve of them overlap during the reveal and would
-   otherwise white out the middle of the garden. */
-#define RBS_POOL_LEVEL       210
-/* >>> DOUBLED WHEN THE SHAFT'S BACK WALLS WERE CULLED. <<< It was 60 while all
-   four walls of the box were drawn, so the middle of a beam summed two of them.
-   Two walls at 120 sum to the same 240 through the middle; what changes is only
-   the silhouette edges, where a single wall is now seen at 120 rather than 60.
-   Judged the better trade: the reveal is the one moment in the fight that is
-   FILL-bound (twelve beams x four walls x three bands = 144 overlapping
-   semi-transparent quads, plus twelve bright pools), and this halves the
-   shaft's share of it.
-   >>> IF THE BEAMS EVER LOOK WRONG, CHANGE THIS NUMBER, NOT THE CULL. <<< The
-   two are a pair: restore the cull to 0 in rbs_glow_pillar and this goes back
-   to 60. The runbook's ceiling still applies — keep it well under the pool's
-   210, or twelve overlapping beams white out the middle of the arena. */
-#define RBS_SHAFT_LEVEL      120
-#define RBS_SHAFT_H          900   /* how far up the beam reaches               */
-#define RBS_SHAFT_FLARE      150   /* how far out each corner is pushed at the top */
-#define RBS_SHAFT_SEGS         3
-
-void rbs_glow_pillar(RenderContext *ctx, int32_t x0, int32_t x1,
-                     int32_t z0, int32_t z1, int32_t floor_y,
-                     int32_t bright, int32_t clock) {
-    uint8_t r, g, b;
-    SVECTOR v[4];
-    int k;
-    for (k = 0; k < 4; k++) v[k].pad = 0;
-
-    /* --- The pool, 4 above the surface so it never z-fights the floor poly --- */
-    rbs_glow_pulse(clock, (bright * RBS_POOL_LEVEL) >> 8, &r, &g, &b);
-    v[0].vx = (int16_t)x0; v[0].vy = (int16_t)(floor_y - 4); v[0].vz = (int16_t)z0;
-    v[1].vx = (int16_t)x1; v[1].vy = (int16_t)(floor_y - 4); v[1].vz = (int16_t)z0;
-    v[2].vx = (int16_t)x0; v[2].vy = (int16_t)(floor_y - 4); v[2].vz = (int16_t)z1;
-    v[3].vx = (int16_t)x1; v[3].vy = (int16_t)(floor_y - 4); v[3].vz = (int16_t)z1;
-    rbs_glow_quad(ctx, v, r, g, b);
-
-    /* --- The shaft: four walls, FLARING as it rises so the beam widens out of
-           the poly it is pouring from. Banded along its length both so no
-           single quad can blow past the GTE's +/-1023 screen clamp and so the
-           brightness can fall off with height — a beam lit evenly top to
-           bottom looks like a solid box, and the point is that its source is
-           the ground. --- */
-    {
-        const int32_t cx[4] = { x0, x1, x1, x0 };
-        const int32_t cz[4] = { z0, z0, z1, z1 };
-        const int32_t mx = (x0 + x1) / 2, mz = (z0 + z1) / 2;
-        int s, t;
-        for (t = 0; t < RBS_SHAFT_SEGS; t++) {
-            int32_t e0 = t, e1 = t + 1;
-            int32_t y0 = floor_y - (RBS_SHAFT_H * e0) / RBS_SHAFT_SEGS;
-            int32_t y1 = floor_y - (RBS_SHAFT_H * e1) / RBS_SHAFT_SEGS;
-            int32_t o0 = (RBS_SHAFT_FLARE * e0) / RBS_SHAFT_SEGS;
-            int32_t o1 = (RBS_SHAFT_FLARE * e1) / RBS_SHAFT_SEGS;
-
-            int32_t drop = 256 - (170 * e0) / RBS_SHAFT_SEGS;
-            rbs_glow_pulse(clock, (((bright * RBS_SHAFT_LEVEL) >> 8) * drop) >> 8,
-                           &r, &g, &b);
-
-            for (s = 0; s < 4; s++) {
-                int n = (s + 1) & 3;
-                /* Away from the centre, not toward it: this is light coming
-                   OUT of the ground, and which end of a cone is wide is the
-                   whole read. */
-                #define PUSHX(c, o) ((c) + ((mx - (c)) > 0 ? -(o) : (o)))
-                #define PUSHZ(c, o) ((c) + ((mz - (c)) > 0 ? -(o) : (o)))
-                v[0].vx = (int16_t)PUSHX(cx[s], o0); v[0].vz = (int16_t)PUSHZ(cz[s], o0); v[0].vy = (int16_t)y0;
-                v[1].vx = (int16_t)PUSHX(cx[n], o0); v[1].vz = (int16_t)PUSHZ(cz[n], o0); v[1].vy = (int16_t)y0;
-                v[2].vx = (int16_t)PUSHX(cx[s], o1); v[2].vz = (int16_t)PUSHZ(cz[s], o1); v[2].vy = (int16_t)y1;
-                v[3].vx = (int16_t)PUSHX(cx[n], o1); v[3].vz = (int16_t)PUSHZ(cz[n], o1); v[3].vy = (int16_t)y1;
-                #undef PUSHX
-                #undef PUSHZ
-                /* CULLED: this is a closed box, so two of these four walls face
-                   away from any camera. See rbs_glow_quad_ex. */
-                rbs_glow_quad_ex(ctx, v, r, g, b, 1);
-            }
-        }
-    }
 }
 
 int32_t rbs_floor_y_at(int32_t x, int32_t z, int32_t fallback) {
@@ -1635,7 +1226,7 @@ static void rbs_update_ai(Rabisu *r, int self) {
     }
 }
 
-void update_rabisus(void) {
+void rabisus_update_all(void) {
     int i;
     /* >>> LEVEL 9 (DBG_EXP_NO_AI) HAS TO STOP THIS TOO, AND IT DID NOT. <<<
        That switch's early return lives at the FOOT of update_current_area, past
@@ -1697,7 +1288,6 @@ void update_rabisus(void) {
         rbs_shock_tick(r);
     }
 
-    rbs_glow_clock++;
     rbs_fireballs_update();
 }
 

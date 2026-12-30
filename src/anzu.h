@@ -98,11 +98,10 @@
        ANZBRTH.PVA    15 frames, PVA3, 10 fps                 26,420
        ANZSLAM.PVA    22 frames, PVA3, 10 fps                 38,740
        the model      packets, pose, bind pose, one block     40,956
-   MEASURED 29 Dec 2026, with both stages built (headless Redux, force-booted):
-   all four clips in, and the largest block left under the stack margin is
-   ~40 KB (PVA3 bought it: the Enraged's fight had taken all
-   there was). ALL CODE ADDED TO THE GAME COMES OUT OF THAT: below 0 the last clip,
-   the slam, is refused and it slides about instead. Re-measure as the game
+   MEASURED 30 Dec 2026 (headless Redux, force-booted): all four clips in, and
+   ~155 KB left under main()'s stack. It was ~30 until the bosses' code went to the
+   disc (src/overlay.h). ALL CODE THAT STAYS IN RAM COMES OUT OF THAT: below 0 the
+   last clip, the slam, is refused and it slides about instead. Re-measure as the game
    grows; the first lever is a clip's rate, not the heap. The SECOND STAGE does not come out
    of that: it is another room (src/caged_pillars.h), and all of this is freed
    on the way into it.
@@ -241,22 +240,10 @@ typedef enum {
 /* SLAM: the front paws land here - the wave and the thud. */
 #define ANZ_SLAM_HIT          17
 
-/* Startup: ONE deferred texmgr registration (the skin), header only. */
-void anzu_load_assets(void);
-/* Room entry (bird_cage_upload_textures): stream the skin. */
-void anzu_upload_texture(void);
-
 /* Room entry, after the textures: mesh + every clip. Idempotent. */
 void anzus_load_model(void);
 /* Every other transition, and the title. Idempotent. */
 void anzus_free_model(void);
-
-/* The reader both stages load through (src/anzu_enraged.c): exact-size malloc,
-   NULL rather than a read over the stack. Between a begin and an end, in
-   STATE_LOADING only. */
-void  anzu_read_begin(void);
-void *anzu_read_file(const char *name);
-void  anzu_read_end(void);
 
 /* Full health, no attack in the air, and posed for the opening (reset_game, and
    the director on every arrival). */

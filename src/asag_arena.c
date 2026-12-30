@@ -7,6 +7,7 @@
 #include <smd/smd.h>
 #include "render.h"
 #include "room_arena.h"
+#include "overlay.h"
 #include "camera.h"
 #include "collision.h"
 #include "asag_arena.h"
@@ -191,6 +192,7 @@ uint16_t asag_arena_tex_clut(int slot) {
 void asag_arena_load_geometry(void) {
     asag_arena_buff = room_arena_load("\\TEXASAG\\ASAGARNA.SMD;1");
     asag_arena_smd  = asag_arena_buff ? smdInitData(asag_arena_buff) : NULL;
+    overlay_load(OVL_ASAG);       /* Asag himself: asag*.c but this file */
     /* ...and the tex map, no-cull bits and walls packed onto the end of
        the same file (src/room_data.h). No block, no room. */
     if (asag_arena_smd && !room_data_bind(asag_arena_smd->n_prims)) asag_arena_smd = NULL;

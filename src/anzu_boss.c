@@ -1,17 +1,16 @@
 #include <stdint.h>
-#include <string.h>
 #include <psxgpu.h>
 #include <psxgte.h>
 #include "render.h"
 #include "camera.h"
 #include "cdaudio.h"
 #include "sound.h"
-#include "btn_glyph.h"     /* btn_prompt_draw - screen-space text */
 #include "title.h"         /* STATE_BIRD_CAGE, current_area */
 #include "collision.h"     /* the bars, for the death's shot */
 #include "player.h"        /* game_over */
 #include "anzu.h"
 #include "anzu_cam.h"
+#include "anzu_fx.h"       /* anzu_speech */
 #include "anzu_boss.h"
 
 /* The Anzu's opening and its death. See anzu_boss.h; the camera is src/lamashtu_boss.c's. */
@@ -49,20 +48,10 @@
 #define ABS_D_AIM_Y   (-250)
 #define ABS_D_BARS     250   /* and at least this far inside the bars          */
 
-/* The debug font is 8 px a character on a 320 screen: 40 is the limit. */
 static const char *const LINE[2][2] = {
     { "NINURTAS SLAVE.",             "YOU HAVE FREED ME FROM MY CAGE" },
     { "DESTINY IS MINE TO COMMAND.", "NOW YOU WILL BE A SLAVE TO ME!" },
 };
-#define ABS_TEXT_Y0    194
-#define ABS_TEXT_Y1    208
-#define ABS_TEXT_OT      2
-/* The strip behind them: the Wingscape tablet's (wings_tablet.c), SUBTRACTIVE
-   and the width of the screen, so the letters read over the lit floor. */
-#define ABS_BAND_Y     186
-#define ABS_BAND_H      38
-#define ABS_BAND        96
-#define ABS_BAND_OT      6
 
 typedef enum {
     ABS_IDLE = 0,     /* not running: arms itself on the first update */
@@ -274,26 +263,4 @@ void anzu_boss_update(void) {
 void anzu_boss_draw_overlay(RenderContext *ctx) {
     if (state == ABS_LINE1 || state == ABS_LINE2)
         anzu_speech(ctx, LINE[state - ABS_LINE1][0], LINE[state - ABS_LINE1][1]);
-}
-
-void anzu_speech(RenderContext *ctx, const char *a, const char *b) {
-    btn_prompt_draw(ctx, (SCREEN_XRES - (int)strlen(a) * 8) / 2,
-                    b ? ABS_TEXT_Y0 : (ABS_TEXT_Y0 + ABS_TEXT_Y1) / 2, a, ABS_TEXT_OT);
-    if (b) btn_prompt_draw(ctx, (SCREEN_XRES - (int)strlen(b) * 8) / 2, ABS_TEXT_Y1, b, ABS_TEXT_OT);
-
-    uint32_t *ot = ctx->buffers[ctx->active_buffer].ot;
-    if (ctx->next_packet + sizeof(TILE) + sizeof(DR_TPAGE) >
-        ctx->buffers[ctx->active_buffer].buffer + BUFFER_LENGTH) return;
-    TILE *t = (TILE *)ctx->next_packet;
-    setTile(t);
-    setSemiTrans(t, 1);
-    setXY0(t, 0, ABS_BAND_Y);
-    setWH(t, SCREEN_XRES, ABS_BAND_H);
-    setRGB0(t, ABS_BAND, ABS_BAND, ABS_BAND);
-    addPrim(&ot[ABS_BAND_OT], t);
-    ctx->next_packet += sizeof(TILE);
-    DR_TPAGE *dp = (DR_TPAGE *)ctx->next_packet;   /* after the tile: LIFO */
-    setDrawTPage(dp, 0, 0, getTPage(0, 2, 0, 0));  /* B - F */
-    addPrim(&ot[ABS_BAND_OT], dp);
-    ctx->next_packet += sizeof(DR_TPAGE);
 }

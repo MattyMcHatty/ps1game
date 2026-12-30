@@ -4,9 +4,9 @@
 #include <stdint.h>
 #include <stddef.h>
 #include <psxgpu.h>
-#include <psxapi.h>
 #include "credits.h"
 #include "credits_ovl.h"
+#include "overlay.h"
 #include "room_arena.h"
 #include "texmgr.h"
 #include "title.h"
@@ -79,27 +79,12 @@ void credits_fade_draw(RenderContext *ctx) {
     wash(ctx, 2, k, k, k);
 }
 
-/* ---- The rest, off the disc ---------------------------------------------------
-   INTO THE ROOM ARENA, the address ldscripts/game.ld links it for: no room is
-   loaded in STATE_CREDITS, and the next one to be loaded overwrites it. So nothing
-   of it may be called outside CR_WAIT..CR_CARD. */
-static int load_overlay(void) {
-    int tries;
-    for (tries = 0; tries < 3; tries++) {
-        if (!room_arena_load("\\TEXCRED\\CREDITS.OVL;1")) continue;
-        EnterCriticalSection();
-        FlushCache();              /* the CPU may hold the arena's old bytes as code */
-        ExitCriticalSection();
-        if (*(volatile const uint32_t *)&credits_ovl_head == CREDITS_OVL_TAG &&
-            *(volatile const uint32_t *)&credits_ovl_tail == CREDITS_OVL_TAG) return 1;
-    }
-    return 0;
-}
-
+/* ---- The rest, off the disc: src/credits_ovl.c, into the room arena (overlay.h) */
 void credits_start(int with_tablet) {
     int since = VSync(-1);
     /* Unreadable: straight to the title, rather than run whatever is there. */
-    if (!load_overlay()) { enter(CR_DONE); return; }
+    room_arena_clear();
+    if (!overlay_load(OVL_CREDITS)) { enter(CR_DONE); return; }
     credits_ovl_start(with_tablet, since);
     enter(CR_WAIT);
 }

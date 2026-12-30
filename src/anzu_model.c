@@ -3,16 +3,72 @@
 #include <string.h>
 #include <psxgpu.h>
 #include <psxgte.h>
+#include <psxcd.h>
 #include <inline_c.h>
 #include <smd/smd.h>
 #include "render.h"
+#include "cdaudio.h"            /* the bracket around the entry-time reads */
 #include "gte_matrix.h"
 #include "underworld_sky.h"     /* UW_SKY_OT */
-#include "anzu.h"               /* anzu_read_file */
 #include "anzu_fx.h"
 #include "anzu_model.h"
 
 /* See anzu_model.h. */
+
+/* ---- read_file, src/lamashtu.c's (itself src/asag.c's): exact-size buffer,
+   the tail sector through one shared scratch, and the $sp guard - a read that
+   would cross the stack is REFUSED, and the Anzu stands in its bind pose (or,
+   for the mesh, is not drawn) rather than the room going black. Read the notes
+   in src/asag.c before changing it. */
+#define ANZ_STACK_MARGIN 2048
+static uint8_t *tail_scratch;
+
+void anzu_read_begin(void) {
+    cdaudio_suspend();
+    tail_scratch = (uint8_t *)malloc(2048);
+}
+
+void anzu_read_end(void) {
+    if (tail_scratch) { free(tail_scratch); tail_scratch = NULL; }
+    cdaudio_resume();
+}
+
+void *anzu_read_file(const char *name) {
+    CdlFILE file;
+    if (!CdSearchFile(&file, (char *)name)) return NULL;
+    int size  = (int)file.size;
+    if (size <= 0) return NULL;
+    int whole = size / 2048;
+    int tail  = size - whole * 2048;
+    int alloc = (size + 3) & ~3;
+
+    if (tail > 0 && !tail_scratch) return NULL;
+
+    void *buf = malloc(alloc);
+    if (!buf) return NULL;
+
+    uint32_t sp;
+    __asm__ volatile("move %0, $sp" : "=r"(sp));
+    if ((uint32_t)buf + (uint32_t)alloc + ANZ_STACK_MARGIN > sp) {
+        free(buf);
+        return NULL;
+    }
+
+    if (whole > 0) {
+        CdControl(CdlSetloc, &file.pos, NULL);
+        CdRead(whole, (uint32_t *)buf, CdlModeSpeed);
+        CdReadSync(0, NULL);
+    }
+    if (tail > 0) {
+        CdlLOC pos;
+        CdIntToPos(CdPosToInt(&file.pos) + whole, &pos);
+        CdControl(CdlSetloc, &pos, NULL);
+        CdRead(1, (uint32_t *)tail_scratch, CdlModeSpeed);
+        CdReadSync(0, NULL);
+        memcpy((uint8_t *)buf + whole * 2048, tail_scratch, tail);
+    }
+    return buf;
+}
 
 int anzu_model_load(AnzuModel *m, const char *file, uint16_t tpage, uint16_t clut) {
     memset(m, 0, sizeof *m);

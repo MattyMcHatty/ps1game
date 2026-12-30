@@ -487,6 +487,8 @@ typedef struct {
 
 extern Rabisu rabisus[MAX_RABISUS];
 extern int    rabisu_count;
+extern int    rabisu_tex;            /* its skin, -1 if there is none            */
+extern uint32_t rbs_rng;             /* resident, so a second try is not the first again */
 
 void rabisus_load_assets(void);   /* startup: the SKIN only (see the .c)        */
 
@@ -531,7 +533,8 @@ void rabisus_rest(void);
    rabisu.c. The East Hall is the one caller (east_hall.h). */
 void rabisus_kill_area(GameState area);
 
-void update_rabisus(void);
+void update_rabisus(void);         /* every room; rabisus_update_all does the work */
+void rabisus_update_all(void);
 void draw_rabisus(RenderContext *ctx);
 
 /* Player push-out against the body cylinder. Area-gated inside, so the shared
@@ -581,6 +584,7 @@ void rbs_attacks_draw(RenderContext *ctx);
 /* Free-running pulse clock, ticked once per update_rabisus(). Pass it (plus a
    per-light offset, or everything strobes in lockstep) as `clock`. */
 extern int32_t rbs_glow_clock;
+#define RBS_POOL_LEVEL       210     /* the light on the floor under a pillar   */
 
 /* The white -> orange -> red ramp at `clock`, scaled to a 0..256 `level`. */
 void rbs_glow_pulse(int32_t clock, int32_t level,

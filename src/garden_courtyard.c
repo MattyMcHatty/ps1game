@@ -8,6 +8,7 @@
 #include <smd/smd.h>
 #include "render.h"
 #include "room_arena.h"
+#include "overlay.h"
 #include "cull_arena.h"
 #include "tim_slots.h"
 #include "camera.h"
@@ -203,6 +204,7 @@ static void gc_build_cull_keys(void) {
 void garden_courtyard_load_geometry(void) {
     garden_courtyard_buff = room_arena_load("\\TEX\\GRDNCRTY.SMD;1");
     garden_courtyard_smd  = garden_courtyard_buff ? smdInitData(garden_courtyard_buff) : NULL;
+    overlay_load(OVL_RABISU);
     /* ...and the tex map, no-cull bits and walls packed onto the end of
        the same file (src/room_data.h). No block, no room. */
     if (garden_courtyard_smd && !room_data_bind(garden_courtyard_smd->n_prims)) garden_courtyard_smd = NULL;

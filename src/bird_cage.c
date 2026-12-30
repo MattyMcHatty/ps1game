@@ -7,6 +7,7 @@
 #include <smd/smd.h>
 #include "render.h"
 #include "room_arena.h"
+#include "overlay.h"
 #include "tim_slots.h"
 #include "texmgr.h"
 #include "camera.h"
@@ -16,6 +17,7 @@
 #include "cage_mesh.h"         /* the cage's draw loop, shared with Caged Pillars */
 #include "underworld.h"
 #include "underworld_sky.h"
+#include "anzu_skins.h"
 #include "stairway_to_heaven.h" /* the bars and the gate, a narrow uploader */
 #include "save_point.h"
 #include "dresser.h"
@@ -114,6 +116,7 @@ void bird_cage_upload_textures(void) {
 void bird_cage_load_geometry(void) {
     bc_buff = room_arena_load("\\TEXUNDW\\BIRDCAGE.SMD;1");
     bc_smd  = bc_buff ? smdInitData(bc_buff) : NULL;
+    overlay_load(OVL_ANZU1);       /* the boss (src/overlay.h) */
     /* ...and the tex map, no-cull bits and walls packed onto the end of the
        same file (src/room_data.h). No block, no room. */
     if (bc_smd && !room_data_bind(bc_smd->n_prims)) bc_smd = NULL;

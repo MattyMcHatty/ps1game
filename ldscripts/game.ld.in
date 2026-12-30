@@ -25,17 +25,29 @@ MEMORY {
 	APP_RAM    (rwx) : ORIGIN = 0x80010000, LENGTH = 0x7f0000
 }
 
+/* The overlays in a segment that is not loaded, or elf2x makes the program reach
+ * to the last of them */
+PHDRS {
+	program  PT_LOAD;
+	overlays PT_NULL;
+}
+
 SECTIONS {
 	/* Text section, i.e. code and constants */
 
 	.text : {
 		__text_start = .;
 
-		*(EXCLUDE_FILE(*_ovl.c.obj) .text EXCLUDE_FILE(*_ovl.c.obj) .text.* .gnu.linkonce.t.*)
+		*(EXCLUDE_FILE(*overlay_gates.c.obj @OVL@) .text EXCLUDE_FILE(*overlay_gates.c.obj @OVL@) .text.* .gnu.linkonce.t.*)
 		*(.plt .MIPS.stubs)
+	} > APP_RAM :program
+	/* The only code that may refer to an overlay (NOCROSSREFS_TO, at the foot) */
+
+	.gates : {
+		*overlay_gates.c.obj(.text .text.*)
 	} > APP_RAM
 	.rodata : {
-		*(EXCLUDE_FILE(*_ovl.c.obj) .rodata EXCLUDE_FILE(*_ovl.c.obj) .rodata.* .gnu.linkonce.r.*)
+		*(EXCLUDE_FILE(@OVL@) .rodata EXCLUDE_FILE(@OVL@) .rodata.* .gnu.linkonce.r.*)
 	} > APP_RAM
 
 	/* Global constructor and destructor arrays (length-prefixed) */
@@ -72,7 +84,7 @@ SECTIONS {
 	/* Data sections, i.e. variables with default values */
 
 	.data : {
-		*(EXCLUDE_FILE(*_ovl.c.obj) .data EXCLUDE_FILE(*_ovl.c.obj) .data.* .gnu.linkonce.d.*)
+		*(EXCLUDE_FILE(@OVL@) .data EXCLUDE_FILE(@OVL@) .data.* .gnu.linkonce.d.*)
 	} > APP_RAM
 
 	/*
@@ -108,7 +120,7 @@ SECTIONS {
 		__room_arena_end = .;
 	} > APP_RAM
 	.bss (NOLOAD) : {
-		*(EXCLUDE_FILE(*_ovl.c.obj) .bss EXCLUDE_FILE(*_ovl.c.obj) .bss.* .gnu.linkonce.b.*)
+		*(EXCLUDE_FILE(@OVL@) .bss EXCLUDE_FILE(@OVL@) .bss.* .gnu.linkonce.b.*)
 		*(COMMON)
 	} > APP_RAM
 
@@ -122,24 +134,27 @@ SECTIONS {
 	} > APP_RAM
 
 	/*
-	 * THE OVERLAYS: code that is on the disc until it is wanted, linked to run
-	 * in the room arena. CMakeLists.txt cuts each out into a file of its own and
-	 * out of the program. Everything a *_ovl.c has is in here, its variables too,
-	 * so they are as the file has them each time it is read. ANOTHER ONE is a
-	 * section like this, with the same address and its own file name.
+	 * THE OVERLAYS (src/overlay.h, tools/ADDING_AN_OVERLAY.txt): code that is on
+	 * the disc until it is wanted, linked to run in the room arena behind its room's
+	 * mesh. CMakeLists.txt cuts each out into a file of its own and out of the
+	 * program. All a listed file has is in here, its variables too, so they are as
+	 * the file has them each time it is read. A file listed here must be listed in
+	 * the EXCLUDE_FILEs above as well, or its code goes into the program.
+	 *
+	 * The address is a whole number of 2 KB sectors, because the disc is read in
+	 * them. Overlays in different rooms may overlap.
 	 */
 
-	.ovl_credits __room_arena : AT(__room_arena) {
-		KEEP(*credits_ovl.c.obj(.ovl_head))
-		*credits_ovl.c.obj(.text .text.* .rodata .rodata.* .data .data.* .bss .bss.* COMMON)
-		. = ALIGN(4);
-		KEEP(*credits_ovl.c.obj(.ovl_tail))
-	} > APP_RAM
-	ASSERT(SIZEOF(.ovl_credits) <= __room_arena_end - __room_arena, "the credits overlay is larger than the room arena")
-
+@SECTIONS@
 	/* Remove anything flagged as link-time optimized */
 
 	/DISCARD/ : {
 		*(.gnu.lto_*)
 	}
 }
+
+/*
+ * Nothing in the program may refer to an overlay but the gates: a call that did would
+ * run whatever is in the arena. "prohibited cross reference" is this.
+ */
+@NOCROSS@

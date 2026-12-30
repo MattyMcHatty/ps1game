@@ -4,19 +4,17 @@
 #include <psxgte.h>
 #include "render.h"
 #include "camera.h"
-#include "texmgr.h"
 #include "title.h"              /* STATE_CAGED_PILLARS, current_area */
 #include "tim_slots.h"
 #include "gte_matrix.h"
 #include "anzu_model.h"
-#include "anzu.h"               /* anzu_read_file */
+#include "anzu_skins.h"
 #include "anzu_enraged.h"
 #include "anzu_enraged_nocull.h"
 #include "anzu_enraged_parts.h"
 
 /* See anzu_enraged.h. */
 
-static int       anr_tex = -1;
 static AnzuModel body;
 static int       model_loaded;
 
@@ -59,15 +57,6 @@ void anzu_enraged_free_model(void) {
     }
     pose_key = -1;
     model_loaded = 0;
-}
-
-void anzu_enraged_load_assets(void) {
-    texmgr_set_bank(TEXBANK_UNDERWORLD);
-    anr_tex = texmgr_register("\\TEXUNDW\\ANZUENRG.TIM;1");
-}
-
-void anzu_enraged_upload_texture(void) {
-    if (anr_tex >= 0) texmgr_upload(anr_tex);
 }
 
 void anzu_enraged_play(int clip, int first, int last, int loop) {

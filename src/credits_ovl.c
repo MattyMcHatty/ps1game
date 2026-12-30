@@ -158,10 +158,6 @@ extern volatile size_t  pad_buff_len[2];
 #define t     credits_t
 static void enter(int s) { state = s; t = 0; }
 
-/* The loader's proof of a whole file (credits.c): these are linked first and last. */
-const uint32_t credits_ovl_head __attribute__((section(".ovl_head"))) = CREDITS_OVL_TAG;
-const uint32_t credits_ovl_tail __attribute__((section(".ovl_tail"))) = CREDITS_OVL_TAG;
-
 /* ---------------------------------------------------------------- textures */
 static int mix(int from, int to, int level) {
     return from + (to - from) * level / CR_FULL;

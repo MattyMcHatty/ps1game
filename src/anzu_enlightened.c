@@ -4,10 +4,9 @@
 #include <psxgte.h>
 #include <inline_c.h>
 #include "render.h"
-#include "texmgr.h"
 #include "tim_slots.h"
 #include "gte_matrix.h"
-#include "anzu.h"               /* anzu_read_file */
+#include "anzu_skins.h"
 #include "anzu_model.h"
 #include "anzu_enlightened.h"
 #include "anzu_enlightened_nocull.h"
@@ -16,7 +15,6 @@
 
 /* See anzu_enlightened.h. */
 
-static int       anl_tex = -1;
 static AnzuModel body;
 static int       model_loaded;
 
@@ -57,15 +55,6 @@ void anzu_enlightened_free_model(void) {
     }
     pose_key = -1;
     model_loaded = 0;
-}
-
-void anzu_enlightened_load_assets(void) {
-    texmgr_set_bank(TEXBANK_UNDERWORLD);
-    anl_tex = texmgr_register("\\TEXUNDW\\ANZUENLT.TIM;1");
-}
-
-void anzu_enlightened_upload_texture(void) {
-    if (anl_tex >= 0) texmgr_upload(anl_tex);
 }
 
 void anzu_enlightened_play(int clip, int first, int last, int loop, int ticks) {
