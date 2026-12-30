@@ -6,6 +6,7 @@
 
 #define MAX_SML_MEDS          8
 #define SML_MED_PICKUP_RADIUS 200
+#define SML_MED_HEAL          50   /* HP restored per medipac, out of MAX_HEALTH 100 */
 /* Vertical reach, paired with the radius above. Needed because the Garden
    Stairs stacks landings over one XZ footprint: without it, walking the landing
    two flights up collects the medipac on the floor below. Both bounds are
@@ -27,7 +28,7 @@ void sml_meds_update(void);
 void sml_meds_draw(RenderContext *ctx);
 void sml_meds_reset(void);
 
-/* Spend one carried medipac: heals a quarter of MAX_HEALTH and starts the green
+/* Spend one carried medipac: heals SML_MED_HEAL (capped at MAX_HEALTH) and starts the green
    flash. Returns 0, doing nothing, if none is held. */
 int  sml_med_use(void);
 /* The flash. Drawn and timed here, once per frame, by main.c's

@@ -12,7 +12,6 @@
 #include "savegame.h"
 #include "debug_opts.h"
 #include "intro.h"
-#include "door.h"
 #include "sound.h"
 
 extern volatile uint8_t pad_buff[2][34];
@@ -73,9 +72,9 @@ static SaveSlotInfo tmenu_slots[SAVE_MAX_SLOTS];
 static int tmenu_slot_count = 0;
 static int load_list_fnt    = -1;            /* wider stream for save titles */
 
-/* The menu sits in the band under the title stack (which ends at y=133) and
-   above the corner captions (which start at y=224). The debug font is 8x8 and
-   FntPrint steps one line per 8px, so the band holds ten rows.
+/* The menu sits in the band under the logo (which ends at y=164), with nothing
+   below it but its own button prompt. The debug font is 8x8 and FntPrint steps
+   one line per 8px, so the band holds six rows above the prompt.
 
    Its window is 22 characters wide starting at TMENU_X, giving a centre line of
    TMENU_X + 88 = 168. FntPrint is left-aligned and the window cannot move per
@@ -83,19 +82,18 @@ static int load_list_fnt    = -1;            /* wider stream for save titles */
    leading spaces; that only buys 8px steps, hence the odd half-character
    offsets noted against the strings below. */
 #define TMENU_X          80
-#define TMENU_Y         144
+#define TMENU_Y         172
 #define TMENU_ROW         8   /* 8x8 font: one printed line */
 
 /* One prompt, one place, for all three menu states — TM_MAIN, TM_CARD and
    TM_FILE each lay their rows out above it rather than trailing it after their
-   own last line. It is 15 characters, so x=100 centres it on 160, and it sits
-   one blank row above the captions. */
+   own last line. It is 15 characters, so x=100 centres it on 160. */
 #define TMENU_PROMPT    BTN_CIRCLE ":SELECT " BTN_CROSS ":BACK"
 #define TMENU_PROMPT_X  100
-#define TMENU_PROMPT_Y  212
+#define TMENU_PROMPT_Y  220
 
 /* Save rows that fit between the save list's first entry (heading + blank row
-   below TMENU_Y) and the prompt. Six at the current spacing; a full card holds
+   below TMENU_Y) and the prompt. Four at the current spacing; a full card holds
    fifteen saves, so the list scrolls. */
 #define TMENU_FILE_ROWS ((TMENU_PROMPT_Y - (TMENU_Y + 2 * TMENU_ROW)) / TMENU_ROW)
 
@@ -871,7 +869,7 @@ static void draw_press_start(RenderContext *ctx) {
     int32_t letter_width = 5 * tile_size + tile_size;   /* 12  */
     int32_t total_width  = letter_width * 11;            /* 132 */
     int32_t start_x      = (SCREEN_XRES - total_width) / 2;
-    int32_t start_y      = 152;
+    int32_t start_y      = 182;
     int i;
 
     for (i = 0; i < 11; i++) {
@@ -881,73 +879,147 @@ static void draw_press_start(RenderContext *ctx) {
     }
 }
 
-/* ---- Bottom-corner captions ------------------------------------------------
-   Build stamp on the left, credit on the right, both on the same baseline in
-   the 5x7 screen font (door_draw_string_2d). At 6px per cell the pair is 186 +
-   90 = 276px of the 320 available, which the 8px debug font could not manage;
-   TITLE_CAPTION_Y keeps them inside the overscan-safe area. Dim grey so they
-   read as a footnote under the pulsing logo. */
-#define TITLE_CAPTION_Y  224
-#define TITLE_CAPTION_X    8   /* also the right margin, mirrored */
-
-static const char TITLE_CAPTION_LEFT[]  = "Preview Version";
-static const char TITLE_CAPTION_RIGHT[] = "Created by @electricreload 2026";
-
-static void draw_title_captions(RenderContext *ctx) {
-    door_draw_string_2d(ctx, TITLE_CAPTION_LEFT,
-                        TITLE_CAPTION_X, TITLE_CAPTION_Y, 150, 150, 150, 1);
-    door_draw_string_2d(ctx, TITLE_CAPTION_RIGHT,
-                        SCREEN_XRES - TITLE_CAPTION_X
-                            - door_small_text_width(TITLE_CAPTION_RIGHT),
-                        TITLE_CAPTION_Y, 150, 150, 150, 1);
-}
-
 /* ---- Public functions ---- */
 
-/* The game's title at its title-screen size and position. Shared by draw_title
-   (which pulses it red) and by the opening sequence, which fades it to black.
+/* ---- The logo --------------------------------------------------------------
+   The 512x512 original shrunk to 144 tall by tools/make_title_logo.py, 8bpp,
+   drawn 1:1 so its thin lines are never rescaled. A V range cannot hold 144 rows
+   from y=0 without running into the door panels at y=128, so it is two TIMs that
+   share one palette and meet on a pixel boundary:
 
-   One word per line, so it is the seven letters of NINURTA — not all sixteen
-   characters — that have to fit across. A cell costs 6 * tile_size wide and a
-   line 8 * tile_size tall (7 glyph rows + a blank row between lines), giving
-   7 * 6 * 5 = 210 wide and 3 * 8 * 5 - 5 = 115 tall at this size. The stack
-   ends at y=133, which is what leaves the band below it free for the menu. */
-static const char *const title_lines[3] = { "ORDER", "OF", "NINURTA" };
+     TITLLOGO  rows 0..127    x[512,576) y[0,128), CLUT (672,500)
+     TITLLOG2  rows 128..143  x[64,128) y[484,500), unused space in the CLUT band
 
-void title_draw_logo(RenderContext *ctx, uint8_t r, uint8_t g, uint8_t b) {
-    int32_t tile_size    = 5;
-    int32_t letter_width = 5 * tile_size + tile_size;   /* 30 */
-    int32_t line_step    = 7 * tile_size + tile_size;   /* 40 */
-    int32_t start_y      = 18;                          /* stack runs 18..133 */
-    int i, len;
+   THE FIRST ONE'S VRAM IS BORROWED: it is exactly the slot Asag's arena wall
+   uses. Everything else there belongs to a room that uploads it again on entry,
+   so the title need not put it back. (The page to its right would have held the
+   overflow, but is NOT borrowable: red_wlppr lives there and only the kitchen
+   uploads it.) The reverse is why title_load_logo() has to run on EVERY arrival
+   at the title: whichever room the player quit from may be sitting in it. */
+#define LOGO_W       128
+#define LOGO_TOP_H   128
+#define LOGO_BOT_H    16
+#define LOGO_X       ((SCREEN_XRES - LOGO_W) / 2)
+#define LOGO_Y        20
+#define LOGO_FADE     90   /* 1.5s at 60Hz */
 
-    /* Each line is centred on its own width, so the block reads as centred
-       however the words are later reworded. */
-    for (i = 0; i < 3; i++) {
-        for (len = 0; title_lines[i][len]; len++) ;
-        draw_title_string(ctx, title_lines[i],
-                          (SCREEN_XRES - len * letter_width) / 2,
-                          start_y + i * line_step,
-                          tile_size, r, g, b);
+typedef struct { uint16_t tpage, clut; uint8_t v; } LogoPart;
+static LogoPart logo_top, logo_bot;      /* tpage 0 = not loaded, not drawn */
+
+static uint16_t logo_pal[256];           /* the art's own palette            */
+static uint16_t logo_pal_now[256];       /* ...eased towards the background  */
+static RECT     logo_pal_rect;
+static int      logo_fade = 0;           /* frames of the fade-in drawn      */
+static int32_t  title_flash = 0;         /* PRESS START's blink              */
+
+static void load_logo_part(const char *path, LogoPart *part) {
+    CdlFILE file;
+    if (!CdSearchFile(&file, path)) return;
+    int   sectors = (file.size + 2047) / 2048;
+    void *buf     = malloc(sectors * 2048);
+    if (!buf) return;
+    CdControl(CdlSetloc, &file.pos, NULL);
+    CdRead(sectors, (uint32_t *)buf, CdlModeSpeed);
+    CdReadSync(0, NULL);
+
+    TIM_IMAGE tim;
+    int i;
+    GetTimInfo((uint32_t *)buf, &tim);
+    DrawSync(0);                  /* the last frame may still be drawing */
+    LoadImage(tim.prect, tim.paddr);
+    DrawSync(0);
+    /* The palette goes up from draw_title's fade, not from here. */
+    for (i = 0; i < 256; i++) logo_pal[i] = ((uint16_t *)tim.caddr)[i];
+    logo_pal_rect = *tim.crect;
+    part->clut  = getClut(tim.crect->x, tim.crect->y);
+    part->tpage = getTPage(tim.mode & 3, 0, tim.prect->x, tim.prect->y);
+    part->v     = (uint8_t)(tim.prect->y & 255);
+    free(buf);
+}
+
+void title_load_logo(void) {
+    load_logo_part("\\TEX\\TITLLOGO.TIM;1", &logo_top);
+    load_logo_part("\\TEX\\TITLLOG2.TIM;1", &logo_bot);
+    logo_fade   = 0;              /* every arrival starts on a blank screen */
+    title_flash = 0;
+}
+
+/* Fade in by easing the PALETTE from the background colour to the art's own.
+   Dimming the primitive instead would start from black, not from the purple, and
+   the logo would first show up as a dark cut-out of itself. Entry 0x0000 is the
+   transparent one and stays put. */
+static void logo_fade_step(void) {
+    static const int bg[3] = { TITLE_BG_R >> 3, TITLE_BG_G >> 3, TITLE_BG_B >> 3 };
+    int i, c;
+    logo_fade++;
+    for (i = 0; i < 256; i++) {
+        uint16_t src = logo_pal[i], out = 0;
+        if (src) {
+            out = src & 0x8000;
+            for (c = 0; c < 3; c++) {
+                int v = (src >> (c * 5)) & 31;
+                v = bg[c] + (v - bg[c]) * logo_fade / LOGO_FADE;
+                out |= (uint16_t)(v << (c * 5));
+            }
+        }
+        logo_pal_now[i] = out;
+    }
+    DrawSync(0);                  /* the frame in flight reads this palette */
+    LoadImage(&logo_pal_rect, (uint32_t *)logo_pal_now);
+    DrawSync(0);
+}
+
+static void draw_logo_part(RenderContext *ctx, const LogoPart *part,
+                           int y, int h, int level) {
+    uint8_t *buf_end = ctx->buffers[ctx->active_buffer].buffer + BUFFER_LENGTH;
+    if (!part->tpage || ctx->next_packet + sizeof(POLY_FT4) > buf_end) return;
+
+    POLY_FT4 *p = (POLY_FT4 *)ctx->next_packet;
+    setPolyFT4(p);
+    setRGB0(p, level, level, level);
+    setXYWH(p, LOGO_X, y, LOGO_W, h);
+    setUVWH(p, 0, part->v, LOGO_W, h);
+    p->tpage = part->tpage;
+    p->clut  = part->clut;
+    addPrim(&ctx->buffers[ctx->active_buffer].ot[1], p);
+    ctx->next_packet += sizeof(POLY_FT4);
+}
+
+/* `level` is 0 (black) to TITLE_LOGO_FULL (the art's own colours). Shared by
+   draw_title and by the opening sequence, which fades it to black. The soft
+   edges are baked against TITLE_BG_*, so the background must be faded by the
+   same fraction or they show as an outline. */
+void title_draw_logo(RenderContext *ctx, int level) {
+    uint8_t *buf_end = ctx->buffers[ctx->active_buffer].buffer + BUFFER_LENGTH;
+    if (level <= 0) return;
+
+    draw_logo_part(ctx, &logo_top, LOGO_Y,              LOGO_TOP_H, level);
+    draw_logo_part(ctx, &logo_bot, LOGO_Y + LOGO_TOP_H, LOGO_BOT_H, level);
+
+    /* Clear any texture window the last room left set: the lower part sits deep
+       in its page and would wrap. Higher OT index, so the GPU sees it first. */
+    if (ctx->next_packet + sizeof(DR_TWIN) <= buf_end) {
+        RECT     full = {0, 0, 0, 0};
+        DR_TWIN *tw   = (DR_TWIN *)ctx->next_packet;
+        setTexWindow(tw, &full);
+        addPrim(&ctx->buffers[ctx->active_buffer].ot[2], tw);
+        ctx->next_packet += sizeof(DR_TWIN);
     }
 }
 
 void draw_title(RenderContext *ctx) {
-    static int32_t pulse      = 0;
-    static int32_t title_flash = 0;
-
-    pulse = (pulse + 2) & 255;
-    uint8_t red = (uint8_t)(180 + ((pulse < 128) ? pulse / 2 : (255 - pulse) / 2));
+    /* Blank, then the logo alone, then PRESS START (see update_title, which
+       holds the pad off until the fade is done). */
+    if (logo_fade < LOGO_FADE) {
+        logo_fade_step();
+        title_draw_logo(ctx, TITLE_LOGO_FULL);
+        return;
+    }
 
     /* The debug level select takes over the whole screen — hide the title
        while it is open; it returns when Select backs out to PRESS START. */
     if (!debug_menu_open)
-        title_draw_logo(ctx, red, 0, 0);
-
-    /* Only the debug menu covers the screen; every menu state leaves the bottom
-       corners free now that they all share one prompt row at TMENU_PROMPT_Y. */
-    if (!debug_menu_open)
-        draw_title_captions(ctx);
+        title_draw_logo(ctx, TITLE_LOGO_FULL);
 
     if (debug_menu_open) {
         const DebugTree *lv = &debug_levels, *op = &debug_optlist;
@@ -1051,15 +1123,15 @@ void draw_title(RenderContext *ctx) {
 }
 
 void title_init(void) {
-    /* Font window for the start menu, in the band below the title stack — see
+    /* Font window for the start menu, in the band below the logo — see
        the TMENU_* notes above. 176px is 22 characters, wide enough for the
        memory-card lines and the longest error message, and the height stops it
        short of the prompt row. */
-    level_select_fnt = FntOpen(TMENU_X, TMENU_Y, 176, 72, 0, 256);
+    level_select_fnt = FntOpen(TMENU_X, TMENU_Y, 176, 48, 0, 256);
     /* The save-file list starts on the same row so its heading lines up with
        TM_CARD's, but needs a wider window (32-char titles + a dash and a space
        on each side is 36 characters, so 304px / 38 characters from x=8). */
-    load_list_fnt = FntOpen(8, TMENU_Y, 304, 80, 0, 512);
+    load_list_fnt = FntOpen(8, TMENU_Y, 304, 48, 0, 512);
     /* Debug menu's LEFT column only — 136px is 17 characters, which runs it
        right up to the options column's cursor at x=144: a heading is "*" plus
        up to 16 ("*CH4 - UNDERWORLD"), a room " * " plus up to 14 ("ROOM OF
@@ -1127,6 +1199,10 @@ static int input_rebase = 0;
 void title_input_arm(void) { input_rebase = 1; }
 
 void update_title(void) {
+    /* Nothing to press while the logo fades in; a button held through it is
+       swallowed like any other held on arrival. */
+    if (logo_fade < LOGO_FADE) { input_rebase = 1; return; }
+
     if (!pad_buff_len[0]) return;
     PadResponse *pad = (PadResponse *)pad_buff[0];
 

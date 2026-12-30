@@ -133,7 +133,7 @@ void sml_meds_update(void) {
 int sml_med_use(void) {
     if (player_medpacks <= 0) return 0;
     player_medpacks--;
-    player_health += MAX_HEALTH / 4;
+    player_health += SML_MED_HEAL;
     if (player_health > MAX_HEALTH)
         player_health = MAX_HEALTH;
     sound_play(SFX_PICKUP);

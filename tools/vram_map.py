@@ -1716,6 +1716,31 @@ KNOWN_STREAM_PAIRS = [
     ("xt_dr_cmplt.tim", "clouds.tim"),
     ("xt_dr_lckd.tim", "clouds.tim"),
     ("hay.tim", "clouds.tim"),
+    #   THE TITLE SCREEN'S LOGO (src/title.c title_load_logo), Dec 2026: _a is on Boss
+    # Wall's exact slot and CLUT. Every tenant is uploaded by its own room on
+    # entry, and the title re-reads the logo every time it comes up.
+    ("Boss Wall.tim"                     , "title_logo_a.tim"),
+    ("anzu emergent.tim"                 , "title_logo_a.tim"),
+    ("anzu enlightened.tim"              , "title_logo_a.tim"),
+    ("anzu enraged.tim"                  , "title_logo_a.tim"),
+    ("cuneiform _symbols.tim"            , "title_logo_a.tim"),
+    ("dresser.tim"                       , "title_logo_a.tim"),
+    ("grdn_gte.tim"                      , "title_logo_a.tim"),
+    ("kchn_wl.tim"                       , "title_logo_a.tim"),
+    ("loculus.tim"                       , "title_logo_a.tim"),
+    ("destinys door frame top right.tim" , "title_logo_a.tim"),
+    ("heavens stairs.tim"                , "title_logo_a.tim"),
+    ("ninurta tablet top right.tim"      , "title_logo_a.tim"),
+    ("rocks.tim"                         , "title_logo_a.tim"),
+    # ...and its last 16 rows on nobody's space, sharing _a's CLUT:
+    ("title_logo_a.tim"              , "title_logo_b.tim"),
+    ("Boss Wall.tim"                 , "title_logo_b.tim"),
+    ("anzu emergent.tim"             , "title_logo_b.tim"),
+    ("anzu enlightened.tim"          , "title_logo_b.tim"),
+    ("anzu enraged.tim"              , "title_logo_b.tim"),
+    ("loculus.tim"                   , "title_logo_b.tim"),
+    ("destinys door frame top right.tim", "title_logo_b.tim"),
+    ("ninurta tablet top right.tim"  , "title_logo_b.tim"),
 ]
 
 # VRAM the hardware or the SDK owns, which no TIM may be placed in. Checked, not

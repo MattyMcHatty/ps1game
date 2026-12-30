@@ -211,7 +211,7 @@
 #include "intro.h"
 
 /* Title-screen background (TITLE_BG_* live in title.h). It is the framebuffer
-   CLEAR colour, not a drawn tile: draw_title paints only the letters over it.
+   CLEAR colour, not a drawn tile: draw_title paints only the logo over it.
    Gameplay and the game-over screen both overwrite the clear colour (black /
    red), so anything that returns to the title has to put this back — see the
    STATE_TITLE entry hook at the bottom of the main loop. */
@@ -5723,6 +5723,7 @@ int main(int argc, const char **argv) {
     hud_load_texture();        /* resident in VRAM for every room; startup-only */
     menu_init();
     title_init();
+    title_load_logo();   /* LAST: it borrows VRAM the loads above may write to */
 
     /* The title's piano, ONCE (see the return-to-title hook at the foot of the
        loop for the other way in). This is the cold-boot path, and it is a
@@ -8742,6 +8743,10 @@ int main(int argc, const char **argv) {
                then always a no-op. (The read is safe because cdaudio_stop above
                has just freed the drive.) */
             sound_bank_select(SND_BANK_INTRO);
+            /* The logo, whose VRAM the room just left may have been using.
+               After the model frees (it mallocs) and before the music (it reads
+               the disc). */
+            title_load_logo();
             /* The title's piano again, once. AFTER the bank select, not before:
                that call is a CD read, and starting the music first would only
                make it suspend and resume the drive around it for nothing. */
@@ -8749,7 +8754,7 @@ int main(int argc, const char **argv) {
             /* Put the title's purple back. The screen we are coming from owns
                the clear colour and left its own in place — gameplay's black,
                or the game-over screen's red — and draw_title paints only the
-               title letters, so without this the title comes up in whatever
+               logo, so without this the title comes up in whatever
                colour the last screen happened to be using. Both buffers, since
                either may be the next one drawn into. */
             setRGB0(&ctx.buffers[0].draw_env, TITLE_BG_R, TITLE_BG_G, TITLE_BG_B);

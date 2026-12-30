@@ -404,13 +404,17 @@ static inline int area_is_dead_end(int a) {
     return a >= STATE_DEAD_END_BENJ && a <= STATE_DEAD_END_MARK;
 }
 
-/* The title screen's background. It is the framebuffer CLEAR colour, not a drawn
-   tile — draw_title paints only the letters over it. Lives here rather than in
+/* The title screen's background: a purple a step or two off black. Channels are
+   cut to 5 bits, so only multiples of 8 make a difference.
+   >>> CHANGE IT AND YOU MUST RE-RUN tools/make_title_logo.py <<< - the logo's
+   soft edges are blended against this colour.
+   It is the framebuffer CLEAR colour, not a drawn tile — draw_title paints only
+   the logo over it. Lives here rather than in
    main.c because the opening sequence fades this same colour down to black on
    its way out of the title (src/intro.c). */
-#define TITLE_BG_R 25
+#define TITLE_BG_R  8
 #define TITLE_BG_G  0
-#define TITLE_BG_B 29
+#define TITLE_BG_B 16
 
 extern GameState game_state;
 
@@ -452,11 +456,16 @@ void draw_loading_screen(RenderContext *ctx);
    not a dependency). */
 void loading_screen_load_axe(void);
 
-/* The game's title alone, at the title screen's own size and position, in an
-   arbitrary colour. The opening sequence (src/intro.c) takes the title over at
-   the moment New Game is confirmed and fades this out; the letter bitmaps and
-   the layout constants live here, so it draws through this rather than
-   duplicating them. */
-void title_draw_logo(RenderContext *ctx, uint8_t r, uint8_t g, uint8_t b);
+/* The title logo at the title screen's own size and position, at a brightness
+   from 0 (black) to TITLE_LOGO_FULL (the art as painted). The opening sequence
+   (src/intro.c) takes it over at the moment New Game is confirmed and fades it
+   out along with the background. */
+#define TITLE_LOGO_FULL 128   /* what the GPU treats as an unmodulated texel */
+void title_draw_logo(RenderContext *ctx, int level);
+
+/* Read the logo off the disc into the VRAM it borrows from the rooms (see
+   src/title.c). Must run on EVERY arrival at the title, with CD-DA stopped, and
+   at boot after every other startup load. */
+void title_load_logo(void);
 
 #endif

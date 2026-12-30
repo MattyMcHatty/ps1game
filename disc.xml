@@ -987,6 +987,10 @@
                      32 VRAM words by 128 rows, and x=672 y=128 is the only hole
                      of that shape VRAM has left. -->
                 <file name="ERLOGO.TIM"   type="data" source="C:\Users\virtu\Documents\ps1game\textures\menus\er_logo_128.tim"/>
+                <!-- THE TITLE SCREEN'S LOGO (src/title.c), read at boot and on
+                     every return to the title. Made by tools/make_title_logo.py. -->
+                <file name="TITLLOGO.TIM" type="data" source="C:\Users\virtu\Documents\ps1game\textures\menus\title_logo_a.tim"/>
+                <file name="TITLLOG2.TIM" type="data" source="C:\Users\virtu\Documents\ps1game\textures\menus\title_logo_b.tim"/>
                 <!-- ADAPA, the Library / Piano Room mini-boss (src/adapa.c).
                      Four frames, one per quarter of textures/adapa.png, shipped
                      as two 4bpp 256x128 halves because a 256-row texture can

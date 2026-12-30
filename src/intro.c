@@ -121,7 +121,7 @@
 
 /* OT buckets. Higher index draws first, so: window reset, then the picture,
    then the text over it — and the opening flash last of all, over everything
-   including the title letters (which title.c draws at index 1). */
+   including the title logo (which title.c draws at index 1). */
 #define OT_FLASH           0
 #define OT_TEXT          100
 #define OT_IMAGE         200
@@ -491,9 +491,9 @@ void intro_draw(RenderContext *ctx) {
         setRGB0(&ctx->buffers[0].draw_env, r, g, b);
         setRGB0(&ctx->buffers[1].draw_env, r, g, b);
 
-        /* The title fades with it. No pulse — it is on its way out. */
+        /* The logo fades with it, by the same fraction (see title_draw_logo). */
         if (ft < F_TITLE_FADE)
-            title_draw_logo(ctx, (uint8_t)(220 * k / F_TITLE_FADE), 0, 0);
+            title_draw_logo(ctx, (int)(TITLE_LOGO_FULL * k / F_TITLE_FADE));
     }
 
     /* The opening white flash, over everything. Modelled on the Grave-olver's

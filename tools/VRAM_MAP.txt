@@ -63,6 +63,7 @@ TEXTURE PIXEL SLOTS  (Voff = y %% 256; Voff>=128 is window-sensitive)
   grdn_gte.tim         4       512     0   128   128     0   672,490
   kchn_wl.tim          4       512     0   128   128     0   0,503
   loculus.tim          4       512     0   128   128     0   672,500
+  title_logo_a.tim     8       512     0   128   128     0   672,500
   destinys door frame top right.tim 8       512     0   128   128     0   672,500
   heavens stairs.tim   4       512     0   128   128     0   944,511
   ninurta tablet top right.tim 8       512     0   128   128     0   672,500
@@ -243,6 +244,7 @@ TEXTURE PIXEL SLOTS  (Voff = y %% 256; Voff>=128 is window-sensitive)
   ls_atk.tim           4       896   384   128    96   128   256,505  <-- Voff>=128
   ls_idle.tim          4       960   384    64    96   128   256,504  <-- Voff>=128
   mist.tim             4       832   448    32    32   192   48,480  <-- Voff>=128
+  title_logo_b.tim     8        64   484   128    16   228   672,500  <-- Voff>=128
 
 CLUT SLOTS  (8bpp = 256 words wide, 4bpp = 16)
   y=480  x[80,96)  adapa_a.tim
@@ -357,6 +359,8 @@ CLUT SLOTS  (8bpp = 256 words wide, 4bpp = 16)
   y=500  x[672,928)  anzu enraged.tim
   y=500  x[0,16)  crucifaxe.tim
   y=500  x[672,688)  loculus.tim
+  y=500  x[672,928)  title_logo_a.tim
+  y=500  x[672,928)  title_logo_b.tim
   y=500  x[256,512)  mushy_closed.tim
   y=500  x[672,928)  destinys door frame top right.tim
   y=500  x[672,928)  ninurta tablet top right.tim
@@ -465,6 +469,7 @@ OVERLAP CHECK
   Boss Wall.tim                            grdn_gte.tim         time-shared (streaming)
   Boss Wall.tim                            kchn_wl.tim          time-shared (streaming)
   Boss Wall.tim                            loculus.tim          time-shared (streaming)
+  Boss Wall.tim                            title_logo_a.tim     time-shared (streaming)
   Boss Wall.tim                            destinys door frame top right.tim time-shared (streaming)
   Boss Wall.tim                            heavens stairs.tim   time-shared (streaming)
   Boss Wall.tim                            ninurta tablet top right.tim time-shared (streaming)
@@ -489,6 +494,7 @@ OVERLAP CHECK
   anzu emergent.tim                        grdn_gte.tim         time-shared (streaming)
   anzu emergent.tim                        kchn_wl.tim          time-shared (streaming)
   anzu emergent.tim                        loculus.tim          time-shared (streaming)
+  anzu emergent.tim                        title_logo_a.tim     time-shared (streaming)
   anzu emergent.tim                        destinys door frame top right.tim time-shared (streaming)
   anzu emergent.tim                        heavens stairs.tim   time-shared (streaming)
   anzu emergent.tim                        ninurta tablet top right.tim time-shared (streaming)
@@ -499,6 +505,7 @@ OVERLAP CHECK
   anzu enlightened.tim                     grdn_gte.tim         time-shared (streaming)
   anzu enlightened.tim                     kchn_wl.tim          time-shared (streaming)
   anzu enlightened.tim                     loculus.tim          time-shared (streaming)
+  anzu enlightened.tim                     title_logo_a.tim     time-shared (streaming)
   anzu enlightened.tim                     destinys door frame top right.tim time-shared (streaming)
   anzu enlightened.tim                     heavens stairs.tim   time-shared (streaming)
   anzu enlightened.tim                     ninurta tablet top right.tim time-shared (streaming)
@@ -508,6 +515,7 @@ OVERLAP CHECK
   anzu enraged.tim                         grdn_gte.tim         time-shared (streaming)
   anzu enraged.tim                         kchn_wl.tim          time-shared (streaming)
   anzu enraged.tim                         loculus.tim          time-shared (streaming)
+  anzu enraged.tim                         title_logo_a.tim     time-shared (streaming)
   anzu enraged.tim                         destinys door frame top right.tim time-shared (streaming)
   anzu enraged.tim                         heavens stairs.tim   time-shared (streaming)
   anzu enraged.tim                         ninurta tablet top right.tim time-shared (streaming)
@@ -831,6 +839,7 @@ OVERLAP CHECK
   cuneiform _symbols.tim                   grdn_gte.tim         time-shared (streaming)
   cuneiform _symbols.tim                   kchn_wl.tim          time-shared (streaming)
   cuneiform _symbols.tim                   loculus.tim          time-shared (streaming)
+  cuneiform _symbols.tim                   title_logo_a.tim     time-shared (streaming)
   cuneiform _symbols.tim                   destinys door frame top right.tim time-shared (streaming)
   cuneiform _symbols.tim                   heavens stairs.tim   time-shared (streaming)
   cuneiform _symbols.tim                   ninurta tablet top right.tim time-shared (streaming)
@@ -855,6 +864,7 @@ OVERLAP CHECK
   dresser.tim                              grdn_gte.tim         time-shared (streaming)
   dresser.tim                              kchn_wl.tim          time-shared (streaming)
   dresser.tim                              loculus.tim          time-shared (streaming)
+  dresser.tim                              title_logo_a.tim     time-shared (streaming)
   dresser.tim                              destinys door frame top right.tim time-shared (streaming)
   dresser.tim                              heavens stairs.tim   time-shared (streaming)
   dresser.tim                              ninurta tablet top right.tim time-shared (streaming)
@@ -926,6 +936,7 @@ OVERLAP CHECK
   gravel_texture.tim                       hell bg.tim          time-shared (streaming)
   grdn_gte.tim                             kchn_wl.tim          time-shared (streaming)
   grdn_gte.tim                             loculus.tim          time-shared (streaming)
+  grdn_gte.tim                             title_logo_a.tim     time-shared (streaming)
   grdn_gte.tim                             destinys door frame top right.tim time-shared (streaming)
   grdn_gte.tim                             heavens stairs.tim   time-shared (streaming)
   grdn_gte.tim                             ninurta tablet top right.tim time-shared (streaming)
@@ -1023,6 +1034,7 @@ OVERLAP CHECK
   kchn_tile.tim                            ninurta tablet top left.tim time-shared (streaming)
   kchn_tile.tim                            xt_dr_outr.tim       time-shared (streaming)
   kchn_wl.tim                              loculus.tim          time-shared (streaming)
+  kchn_wl.tim                              title_logo_a.tim     time-shared (streaming)
   kchn_wl.tim                              destinys door frame top right.tim time-shared (streaming)
   kchn_wl.tim                              heavens stairs.tim   time-shared (streaming)
   kchn_wl.tim                              ninurta tablet top right.tim time-shared (streaming)
@@ -1066,6 +1078,7 @@ OVERLAP CHECK
   legs.tim                                 trck_clue.tim        time-shared (streaming)
   legs.tim                                 trees.tim            time-shared (streaming)
   legs.tim                                 hell bg.tim          time-shared (streaming)
+  loculus.tim                              title_logo_a.tim     time-shared (streaming)
   loculus.tim                              destinys door frame top right.tim time-shared (streaming)
   loculus.tim                              heavens stairs.tim   time-shared (streaming)
   loculus.tim                              ninurta tablet top right.tim time-shared (streaming)
@@ -1077,6 +1090,10 @@ OVERLAP CHECK
   lumberer_b.tim                           xt_dr_lft_hlf.tim    time-shared (streaming)
   mansion.tim                              column.tim           time-shared (streaming)
   mansion.tim                              ninurta statue bottom.tim time-shared (streaming)
+  title_logo_a.tim                         destinys door frame top right.tim time-shared (streaming)
+  title_logo_a.tim                         heavens stairs.tim   time-shared (streaming)
+  title_logo_a.tim                         ninurta tablet top right.tim time-shared (streaming)
+  title_logo_a.tim                         rocks.tim            time-shared (streaming)
   mud.tim                                  piano_keys.tim       time-shared (streaming)
   mud.tim                                  piano_keys_full.tim  time-shared (streaming)
   mud.tim                                  destiny door frame top left.tim time-shared (streaming)
