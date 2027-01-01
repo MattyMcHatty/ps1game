@@ -1,0 +1,13 @@
+FMV MODELS - RIGGING CHECKLIST (started 1 Jan 2027)
+===================================================
+[x] Look inside all six new models and the three rigged originals
+[x] Compare old and new: Enlightened matches; Emergent's pose differs a little;
+    Enraged's a lot (upright, flat wings, long straight tail)
+[x] Keep untouched copies of the three unrigged Anzu files
+[x] Emergent:    skeleton fitted, weights, clips (breath_poise, cat_run, dog_idle, rear_slam)
+[x] Enlightened: skeleton fitted, weights, clips (float, glide, raise)
+[x] Enraged:     skeleton fitted, weights, clips (dive, fly_idle, outstretched, Running)
+[x] Checks: every vertex weighted, clips match the originals, nothing tears
+[x] Look at every clip beside the original
+[x] Saved into fmv/models, reopened and checked from the saved files
+[x] Note written in FMV_NOTES.txt

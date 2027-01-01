@@ -11,6 +11,19 @@ THE FILES
   fmv/*.str                  the result. In disc.xml's FMV folder, type="mixed"
   src/fmv.c, fmv.h           the player
 
+THE MODELS (fmv/models/)
+  High-poly, for the videos only: Anzu Emergent, Enlightened and Enraged, Eagle,
+  Earth, Mansion. 2048 or 4096 textures, packed in the .blend.
+  The three Anzus have the game rigs (same bone names) and clips (same names, 30 fps,
+  a key a frame; an FMV runs at 15), at the game models' size, facing -Y:
+    Emergent     breath_poise, cat_run, dog_idle, rear_slam
+    Enlightened  float, glide, raise
+    Enraged      dive, fly_idle, outstretched, Running
+  tools/rig_fmv_anzu.py makes them from fmv/models/unrigged/ (as they arrived) and
+  tools/check_fmv_anzu.py checks them. RE-RUNNING THE FIRST OVERWRITES the rigged file
+  and any new clip in it: once a clip is added by hand or script, do not.
+  Eagle has a skeleton but no clips. Earth and Mansion have neither.
+
 THE RENDER SETTINGS (render_settings() in the scene script)
   320 x 240, 100%, square pixels        15 fps
   PNG sequence, RGB, 8 bit              named 0001.png up, frame 1 first
