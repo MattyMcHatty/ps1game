@@ -144,7 +144,18 @@ static void black(void) {
     DrawSync(0);
 }
 
-int fmv_play(RenderContext *ctx, const char *path) {
+/* All of it white, in 15 bits a dot and in 24: every bit set, which a fill cannot do. */
+static void white(void) {
+    RECT r = { 0, 0, SLICE_W, PIC_H };
+    memset(slices, 0xFF, sizeof(Slices));
+    for (r.y = 0; r.y < 2 * PIC_H; r.y += PIC_H)
+        for (r.x = 0; r.x < PIC_VRAM_W; r.x += SLICE_W) {
+            LoadImage(&r, slices->data[0]);
+            DrawSync(0);
+        }
+}
+
+int fmv_play(RenderContext *ctx, const char *path, int from_white) {
     CdlFILE   file;
     RECT      side = { PIC_W, 0, PIC_VRAM_W - PIC_W, 2 * PIC_H };
     uint32_t *kept, *codes[2];
@@ -172,9 +183,11 @@ int fmv_play(RenderContext *ctx, const char *path) {
     codes[1] = (uint32_t *)ctx->buffers[1].buffer;
 
     VSync(0);
-    SetDispMask(0);
+    if (!from_white) SetDispMask(0);
     StoreImage(&side, kept);
-    black();
+    DrawSync(0);
+    if (from_white) white();
+    else            black();
     SetDefDispEnv(&disp, 0, 0, PIC_W, PIC_H);
     disp.isrgb24 = 1;
     PutDispEnv(&disp);

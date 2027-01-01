@@ -1,0 +1,34 @@
+BAD ENDING FMV - CHECKLIST (started 1 Jan 2027)
+===============================================
+[x] Read the Enraged's death, the credits hand-over, the debug menu, the player
+[x] Looked at the models, the two images, the sounds, and where the music hits
+[x] One timeline for picture, text, sound
+[x] Sky: white clears on a far-off Anzu on black, idle, then he glows, still readable
+[x] Sky: slow push in, the cloud dome fades up, three lines with the speech sound
+[x] Sky: staff up, cut to the side, it catches fire, he rises; straight view, off the top
+[x] Space: the Earth's horizon, light over the top, Europe and the UK, turning slowly
+[x] Space: he glides from behind it along its curve, rises, spins, staff up
+[x] Space: fire down the staff and over him, the camera following it
+[x] Space: the light engulfs him, beams down, hits (music starts), covers the Earth
+[x] Space: the fire goes out from him downwards; he fades; the Earth is black
+[x] Space: a pause, the cracks, the long explosion, white, black
+[x] Sound mixed: the fight's own, the fire and explosions folder, the music
+[x] Stills looked at, then the full render
+[x] BADEND.STR made and inside the player's limits
+[x] Plays after the Anzu Enraged, out of its white, only without both prizes
+[x] Debug menu: FMVS group under Chapter 4 (bad ending, opening, test)
+[x] Credits: Epic Evil Cinematic Trailer by Tunetank
+[x] Rebuilt, disc made, all of it tried in the emulator
+[x] FMV_NOTES.txt updated
+
+TESTED 1 JAN 2027, PCSX-Redux, on the built disc:
+  Caged Pillars from the debug menu, the boss put into its death: white, the video,
+  the credits. 1565 of 1565 frames shown, 0 dropped, 7 vblanks at the longest (4 is on
+  time). START skips it to the credits. All three videos play from the debug menu.
+NOT DONE: the fight won by hand, the video watched in motion or heard, a real console.
+
+REVISION 1 (1 Jan 2027, the user's notes)
+[x] No snare at the two camera jumps
+[x] No speech sound as he glides over the Earth; no twinkles in his spins
+[x] The camera draws back from 2 seconds after the fire lands (it was 16), with him in
+    the picture until he has faded, 13 seconds after it lands

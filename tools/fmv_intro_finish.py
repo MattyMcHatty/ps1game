@@ -14,6 +14,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 os.chdir(ROOT)
 sys.path.insert(0, "tools")
 import fmv_intro_timing as T
+from fmv_titles import titles
 
 BLENDER = os.environ.get("BLENDER", r"C:\Program Files\Blender Foundation\Blender 5.1\blender.exe")
 DIR = "build/fmv/intro"
@@ -50,31 +51,8 @@ def render(span):
     print("rendered %d-%d" % (a, b))
 
 
-def stamp(t):
-    return "%d:%02d:%05.2f" % (t // 3600, t % 3600 // 60, t % 60)
-
-
-def titles():
-    """The text, a line at a time as it is spoken, stacked up from the bottom."""
-    out = ["[Script Info]", "ScriptType: v4.00+", "PlayResX: 320", "PlayResY: 240", "[V4+ Styles]",
-           "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, "
-           "Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, "
-           "Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
-           "Style: T,Chiller,21,&H001414E6,&H0,&H00000008,&H0,-1,0,0,0,100,100,0,0,1,1.2,0,2,0,0,0,1",
-           "Style: G,Chiller,21,&H40000010,&H0,&H30000008,&H0,-1,0,0,0,100,100,0,0,1,4,0,2,0,0,0,1",
-           "[Events]", "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text"]
-    for _, at, gone, lines in T.VOICES:
-        for i, (t, line) in enumerate(lines):
-            y = 224 - 18 * (len(lines) - 1 - i)
-            for layer, style, blur in ((0, "G", 4), (1, "T", .4)):       # a dark halo behind
-                out.append("Dialogue: %d,%s,%s,%s,,0,0,0,,{\\pos(160,%d)\\blur%s\\fad(700,900)}%s" % (
-                    layer, stamp(at + t), stamp(gone + .9), style, y, blur, line))
-    with open(DIR + "/text.ass", "w", encoding="utf-8") as f:
-        f.write("\n".join(out) + "\n")
-
-
 def picture():
-    titles()
+    titles(DIR + "/text.ass", [(gone, [(at + t, line) for t, line in lines]) for _, at, gone, lines in T.VOICES])
     shutil.rmtree(FINAL, ignore_errors=True)
     os.makedirs(FINAL)
     gone = [f for f in range(FIRST, LAST + 1) if not os.path.exists("%s/%04d.png" % (RAW, f))]

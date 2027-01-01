@@ -488,6 +488,11 @@ void reset_game(RenderContext *ctx) {
     setRGB0(&ctx->buffers[1].draw_env, 0, 0, 0);
 }
 
+/* The BAD ENDING: the Anzu Enraged is dead and the player has not got what it takes to
+   go on. Its death has left the screen white, and the video (tools/FMV_NOTES.txt) opens
+   on white; the credits come straight after it, with no fade of their own. */
+static int bad_ending = 0;
+
 /* From an ending's room, faded to the title's purple, into STATE_CREDITS.
 
    >>> THE SESSION IS OVER HERE, not when the credits are. <<< The game is reset and
@@ -508,6 +513,9 @@ static void begin_credits(RenderContext *ctx) {
     anzu_enraged_free_model();
     anzu_enlightened_free_model();
     reset_game(ctx);                  /* ...which stops the credits too, so: */
+    /* The boss is freed, and the credits' code is not in yet: the video has the heap. */
+    if (bad_ending) fmv_play(ctx, "\\FMV\\BADEND.STR;1", 1);
+    bad_ending = 0;
     credits_start(with_tablet);
     render_set_clear_colour(ctx, TITLE_BG_R, TITLE_BG_G, TITLE_BG_B);
     current_area = STATE_DELIVERY_AREA;
@@ -955,9 +963,9 @@ static void update_current_area(GameState area) {
            WITH BOTH OF THE CHAMBER OF DESTINY'S PRIZES, Sharur and the REAL
            Tablet (the fake one is another item), there is a third stage: the
            sky is loaded under that white, which is also what frees this stage.
-           WITHOUT BOTH, THE END OF THE GAME: the white fades to the end credits
-           (src/credits.h). Their branch at the foot of main() owns the frame from
-           the next one on. */
+           WITHOUT BOTH, THE END OF THE GAME: the bad ending's video, out of that
+           white, and the end credits (src/credits.h). Their branch at the foot of
+           main() owns the frame from the next one on. */
         if (anzu_boss2_finished() && !credits_fading()) {
             if ((player_weapons & (1 << WEAPON_SHARUR)) &&
                 (player_items & (1 << ITEM_TABLET_OF_DESTINIES))) {
@@ -967,6 +975,7 @@ static void update_current_area(GameState area) {
                 white_transition  = 1;
                 game_state        = STATE_LOADING;
             } else {
+                bad_ending = 1;
                 credits_fade_start();
             }
         }
@@ -5803,9 +5812,12 @@ int main(int argc, const char **argv) {
                only incidentally, by intro_end's own stop.) */
             if (game_state != STATE_TITLE) cdaudio_stop();
 
-            if (title_fmv_test) {
-                title_fmv_test = 0;
-                fmv_play(&ctx, "\\FMV\\TEST.STR;1");
+            if (title_fmv) {
+                static const char *const film[] = {
+                    "\\FMV\\BADEND.STR;1", "\\FMV\\INTRO.STR;1", "\\FMV\\TEST.STR;1"
+                };
+                fmv_play(&ctx, film[title_fmv - 1], title_fmv == 1);
+                title_fmv = 0;
                 title_input_arm();
                 cdaudio_play(CDAUDIO_TITLE_TRACK, 0);
             }
@@ -5823,7 +5835,7 @@ int main(int argc, const char **argv) {
             intro_update();
             intro_draw(&ctx);
             if (intro_finished()) {
-                if (!intro_skipped()) fmv_play(&ctx, "\\FMV\\INTRO.STR;1");
+                if (!intro_skipped()) fmv_play(&ctx, "\\FMV\\INTRO.STR;1", 0);
                 handle_menu_open_arm();   /* Start may still be down from a skip */
                 game_state = STATE_DELIVERY_AREA;
             }
@@ -8326,7 +8338,7 @@ int main(int argc, const char **argv) {
                    room ticks, no menu, no HUD; it is drawn, frozen, because it is
                    what is being faded. */
                 credits_fade_update();
-                if (credits_fade_done()) {
+                if (bad_ending || credits_fade_done()) {
                     begin_credits(&ctx);
                 } else {
                     draw_current_area(&ctx, game_state);

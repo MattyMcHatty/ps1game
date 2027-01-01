@@ -2385,6 +2385,7 @@
         <!-- FULL-MOTION VIDEO (src/fmv.c), made by tools/make_fmv.py. "mixed": the
              file is raw sectors, video and XA sound together. -->
         <dir name="FMV">
+            <file name="BADEND.STR" type="mixed" source="C:\Users\virtu\Documents\ps1game\fmv\badend.str"/>
             <file name="INTRO.STR" type="mixed" source="C:\Users\virtu\Documents\ps1game\fmv\intro.str"/>
             <file name="TEST.STR" type="mixed" source="C:\Users\virtu\Documents\ps1game\fmv\test.str"/>
         </dir>

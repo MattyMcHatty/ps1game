@@ -1,7 +1,7 @@
 FULL-MOTION VIDEO
 =================
 A cutscene is a .STR on the disc, played by fmv_play() (src/fmv.c). First built
-30 Dec 2026 with a 10 s test clip: title screen debug menu, TRIANGLE.
+30 Dec 2026 with a 10 s test clip: title screen debug menu, FMVS (every video is there).
 
 THE FILES
   tools/fmv_test_scene.py    builds, saves and renders the test in headless Blender.
@@ -42,7 +42,10 @@ TO MAKE ONE
   2. python tools/make_fmv.py build/fmv/<name> build/fmv/<name>.wav fmv/<name>.str
      It fails if a frame is too big for the player.
   3. disc.xml: a line in the FMV folder. Never in the root (check_disc_root.py).
-  4. fmv_play(&ctx, "\\FMV\\<NAME>.STR;1"), then start the next music.
+  4. fmv_play(&ctx, "\\FMV\\<NAME>.STR;1", 0), then start the next music. The last is 1
+     for a video that opens on white out of a white screen.
+  5. The debug menu: a name in level_names[] (src/title.c), FMV_COUNT, and its file in
+     film[] (src/main.c), in the same order.
 
 SIZE: 150 sectors a second, 21 MB a minute; as long on the disc as it runs.
 
@@ -73,6 +76,25 @@ THE OPENING (fmv/intro.str, 80.5 s)
   The music is mixed into the video: CD music cannot play while it runs.
   The text is the Windows font Chiller. Python is not on PATH here: use
   %LOCALAPPDATA%\Python\pythoncore-3.14-64\python.exe.
+
+THE BAD ENDING (fmv/badend.str, 104.4 s)
+  After the Anzu Enraged's death, for a player without both Sharur and the Tablet of
+  Destinies: begin_credits() in main.c plays it out of the white, once the boss is freed.
+  Blender does only Anzu and the cloud dome. The fire, his glow, the beam, the Earth, the
+  cracks and the explosions are drawn over that by a script, each frame on its own.
+  tools/fmv_bad_ending_timing.py   every time in it, the cameras, where he is. Start here.
+                                   HIT is when the music starts; the rest hangs off its beats.
+  tools/fmv_bad_ending_scene.py    Blender: writes blender models/FMV/Bad Ending.blend,
+                                   OVERWRITING it, and his surface for the fire. 20 s.
+  tools/fmv_bad_ending_fx.py       the effects. Run by Blender's own Python, for its numpy.
+  tools/fmv_europe.py              Europe's coasts and cities. The Earth model's skin is
+                                   used for the rest: its own Europe could not be told.
+  tools/fmv_bad_ending_finish.py   the rest. No arguments does all of it, or:
+      --render   Anzu and the clouds      --fx 800-900   those frames' effects
+      --sound    heard() lists every sound, when and how loud
+      --str      the text, the .STR, and build/fmv/badend_preview.mp4 to watch
+  After changing a time: the scene script, then all of the finish script.
+  tools/fmv_titles.py draws the red text for both videos.
 
 PSXAVENC 0.3.1 (github.com/WonderfulToolchain/psxavenc, zlib licence) is in
 C:\Users\virtu\Documents\psxavenc, not in the repo. Another place: set PSXAVENC.

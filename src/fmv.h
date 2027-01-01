@@ -12,8 +12,11 @@
    225 KB of heap WHILE IT PLAYS, so play one with no room or boss loaded. The frame
    being built is dropped, both framebuffers are left black, and the music is stopped.
 
+   from_white: for one that opens on white, out of a white screen. The screen stays
+   white until its first frame is up, where it would otherwise go black.
+
    Returns 1 if it played, 0 if it could not start (no file, or not enough heap). */
-int fmv_play(RenderContext *ctx, const char *path);
+int fmv_play(RenderContext *ctx, const char *path, int from_white);
 
 /* How the last one went, for checking a new video. */
 typedef struct {

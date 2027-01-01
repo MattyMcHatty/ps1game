@@ -27,7 +27,7 @@ extern volatile size_t  pad_buff_len[2];
 enum { DBG_COL_LEVELS = 0, DBG_COL_OPTS };
 
 static int debug_menu_open   = 0;
-int        title_fmv_test    = 0;
+int        title_fmv         = 0;
 static int debug_col         = DBG_COL_LEVELS;
 static int level_select_fnt  = -1;
 static int debug_fnt         = -1;   /* left column, top-left  */
@@ -300,7 +300,12 @@ static const char *const level_names[] = {
     "BIRD CAGE",
     "CAGED PILLARS",
     "THE SKY",
+    /* FMVS: not rooms. The last FMV_COUNT rows, in title_fmv's order (title.h). */
+    "BAD ENDING",
+    "OPENING",
+    "TEST CLIP",
 };
+#define FMV_COUNT 3
 #define LEVEL_SELECT_COUNT ((int)(sizeof(level_names) / sizeof(level_names[0])))
 
 /* Target game state for each entry (index matches level_names). Rooms set up by
@@ -510,7 +515,8 @@ static const DebugGroup debug_chapters[] = {
     {  0, "CH1 - MANSION"    },
     { 14, "CH2 - GARDEN"     },   /* FOUNTAIN SQR onwards, WEST CORRIDOR included */
     { 27, "CH3 - CATACOMBS"  },   /* CATACOMBS ENTRY onwards */
-    { 63, "CH4 - UNDERWORLD" },   /* DESCENT TO HELL onwards */
+    { 62, "CH4 - UNDERWORLD" },   /* DESCENT TO HELL onwards */
+    { LEVEL_SELECT_COUNT - FMV_COUNT, "FMVS" },
 };
 
 /* Option column: the DebugOpt enum is in the order the options were ADDED, not
@@ -1076,7 +1082,7 @@ void draw_title(RenderContext *ctx) {
            separately). Circle acts, Cross backs out — the same convention as
            the start menu and the in-game save menu. */
         btn_prompt_draw(ctx, 8, DBG_FOOTER_Y,
-                        BTN_CIRCLE ":LOAD/TOGGLE  " BTN_CROSS ":BACK  " BTN_TRIANGLE ":FMV", 1);
+                        BTN_CIRCLE ":LOAD/TOGGLE  " BTN_CROSS ":BACK", 1);
     } else if (tmenu == TM_MAIN) {
         /* 12 characters wide with both dashes; 4 spaces put them at x=112..208,
            dead centre. */
@@ -1317,7 +1323,6 @@ void update_title(void) {
             if (nav & PAD_DOWN) debug_tree_step(t,  1);
         }
 
-        if (pressed & PAD_TRIANGLE) title_fmv_test = 1;
         if (pressed & (PAD_SELECT | PAD_CROSS)) {
             debug_menu_open = 0;
             sound_play(SFX_BACK);
@@ -1334,6 +1339,9 @@ void update_title(void) {
                 /* Toggling leaves the menu open so several can be set in a row. */
                 k = debug_opt_order[k];
                 debug_opts[k] = !debug_opts[k];
+            } else if (k >= LEVEL_SELECT_COUNT - FMV_COUNT) {
+                /* A video: played over the title, and back to this menu. */
+                title_fmv = k - (LEVEL_SELECT_COUNT - FMV_COUNT) + 1;
             } else {
                 debug_menu_open = 0;
                 GameState target = level_states[k];

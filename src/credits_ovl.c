@@ -101,6 +101,7 @@ static const Row ROWS[] = {
     SONG("CINEMATIC HEAVEN",                  "BY MEGIS MUSIC"),
     SONG("THE FINAL HOUR",                    "BY JOHNNYBACON156"),
     SONG("THE UNMADE",                        "BY U_WB2932WT65"),
+    SONG("EPIC EVIL CINEMATIC TRAILER",       "BY TUNETANK"),
     { R_HEAD, 64, "THANKS FOR PLAYING!" },
     { R_ER,   20, 0 },                        /* LAST: the scroll stops on it */
 };

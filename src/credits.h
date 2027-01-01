@@ -10,6 +10,9 @@
    a player without the Chamber of Destiny's prizes (src/anzu_boss2.h), and the
    Anzu Enlightened's for one with them (src/anzu_boss3.h).
 
+   THE BAD ENDING, the first of those, plays its video (\FMV\BADEND.STR) instead of the
+   FADE below, then goes on from WAIT: see bad_ending in main.c.
+
      FADE     over the room that armed it, still drawn but not updated: 4 s to the
               title screen's purple
      (main.c then throws the session away and enters STATE_CREDITS)
