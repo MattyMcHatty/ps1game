@@ -813,13 +813,6 @@
                 <file name="GRINDER.SMD" type="data" source="C:\Users\virtu\Documents\ps1game\build\models\props\Grinder.smd"/>
                 <file name="GRINDER.TIM" type="data" source="C:\Users\virtu\Documents\ps1game\textures\grinder.tim"/>
 
-                <!-- Opening sequence (src/intro.c): the mansion still that fades
-                     in behind the last block of text. Uploaded once at startup
-                     into the free 128x128 8bpp slot at x[448,512) y[128,256) —
-                     Voff 128, so the intro resets the texture window before
-                     drawing it (see door_anim.c for the same). -->
-                <file name="MANSION.TIM"  type="data" source="C:\Users\virtu\Documents\ps1game\textures\mansion.tim"/>
-
                 <!-- The West Corridor (src/west_corridor.c): the upper-floor
                      passage between Reception's north-west door and the door at
                      the top of the Rear Gate's ramp. MESH ONLY — no TIM of its
@@ -2371,8 +2364,7 @@
         <!-- COLUMN (src/column.h): ONE 128x128 8bpp sheet
              (textures/underworld/column.png) - the idle column on the top
              half, the arch's five pieces on the bottom. 8bpp, never 4bpp
-             (the user's standing rule). x[448,512) y[128,256): the intro
-             still's (MANSION.TIM, which intro_start() reads itself) and
+             (the user's standing rule). x[448,512) y[128,256): shared with
              lumberer_a's (re-uploaded on entry to every Catacombs room) -
              nothing in Chapter 4 draws there. CLUT (256,487), its own. -->
             <file name="COLUMN.TIM"   type="data" source="C:\Users\virtu\Documents\ps1game\textures\underworld\column.tim"/>
@@ -2393,6 +2385,7 @@
         <!-- FULL-MOTION VIDEO (src/fmv.c), made by tools/make_fmv.py. "mixed": the
              file is raw sectors, video and XA sound together. -->
         <dir name="FMV">
+            <file name="INTRO.STR" type="mixed" source="C:\Users\virtu\Documents\ps1game\fmv\intro.str"/>
             <file name="TEST.STR" type="mixed" source="C:\Users\virtu\Documents\ps1game\fmv\test.str"/>
         </dir>
 

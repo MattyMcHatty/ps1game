@@ -1,0 +1,31 @@
+OPENING FMV - CHECKLIST (started 1 Jan 2027)
+============================================
+[x] Read the old opening, the voice-overs, the storm, the models and the seal art
+[x] Eagle: perched pose with folded wings, wing flap, a beak that opens
+[x] One timeline for picture, text, voices and thunder
+[x] Shot 1: black, first paragraph
+[x] Shot 2: the seal comes out of the dark, camera passes through it, thunder
+[x] Shot 3: cliff, maze, once round the house (door, then eagle), steps, gate
+[x] Purple sky, fog, lightning
+[x] Text: red horror font, in time with the voices
+[x] Sound: Reception music, storm, three voices, mixed
+[x] Stills looked at, then a rough cut, then the full render
+[x] INTRO.STR made and checked against the player's limits
+[x] Plays on New Game in place of the old scene; START skips it
+[x] Rebuilt, disc made, tested in the emulator
+[x] FMV_NOTES.txt updated
+
+TESTED 1 JAN 2027, PCSX-Redux, from New Game on the built disc:
+  Played through: 1208 of 1208 frames shown, 0 dropped, 7 vblanks at the longest
+  (4 is on time). START in the title and START in the video both reach the
+  Delivery Area with the HUD up.
+NOT DONE: watched in motion, heard by ear, or run on a real console.
+
+CHANGES ASKED FOR 1 JAN 2027
+[x] Flash and "Order of Ninurta" voice stay
+[x] Mansion V2 in place of the first mansion
+[x] Eagle: wings outside the body, feet planted
+[x] Wing beats slower (1.5 s each, was 0.5)
+[x] Eagle sound as it opens its wings
+[x] Voices roughened, 90s style
+[x] Rendered, disc made, played through in the emulator

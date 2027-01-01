@@ -1,7 +1,5 @@
 #include <stdint.h>
-#include <stdlib.h>
 #include <psxgpu.h>
-#include <psxcd.h>
 #include <psxpad.h>
 #include "render.h"
 #include "intro.h"
@@ -13,79 +11,42 @@
 /* ============================================================================
    OPENING SEQUENCE
    ============================================================================
-   Runs between "NEW GAME" on the title screen and the first frame of the
-   Delivery Area (main.c's STATE_INTRO branch). The whole thing is one frame
-   counter, `t`, with the phase boundaries below computed from it.
+   Runs between "NEW GAME" on the title screen and the opening video. One frame
+   counter, `t`:
 
      t = 0                 the title's menu text has already vanished (main.c
                            simply stops calling draw_title), leaving the title
                            over the purple background. The screen flashes white
                            and the Order of Ninurta line plays
-     .. F_FLASH_HOLD       the title sits under the burning-off flash
-     .. F_VOICE            the line plays out; then the music starts
+     .. F_VOICE            the title sits under the burning-off flash while the
+                           line plays out
      .. F_TITLE_FADE       the title and background fade together to black
-     .. + F_TITLE_HOLD     black
-     T_B1 ..               block 1: three lines fade in one at a time, hold,
-                           fade out together
-     T_B2 ..               block 2: the same, three more lines
-     T_B3 ..               block 3: the mansion fades in top-left, then two
-                           lines; then everything AND the music fade out
-     T_END                 done -> Delivery Area
+     T_END                 done -> main.c plays \FMV\INTRO.STR (src/fmv.h), then
+                           the Delivery Area
+
+   The story itself - text, seal, mansion, music, voices - is the video: see
+   tools/FMV_NOTES.txt. START here skips the lot, video included.
 
    THE BACKGROUND IS THE FRAMEBUFFER CLEAR COLOUR, not a drawn tile (same as the
-   title screen — see title.h). intro_draw writes it into both draw_envs every
+   title screen - see title.h). intro_draw writes it into both draw_envs every
    frame, which is what makes the 3-second title fade possible at all.
 
-   TEXT is drawn as 1x1..5x1 TILEs from the 5x7 bitmaps below, one primitive per
-   horizontal run of lit pixels. That is the only way to get a smooth fade: the
-   SDK's font streams (FntPrint/FntSort) draw at a fixed brightness with no
-   per-primitive colour, so they cannot be faded at all. The longest line here
-   ("WHEN DARKNESS FALLS, ...") is 277px wide at the advances below, so there is
-   about 20px of slack each side — check any reworded line against ADV_*.
-
-   MUSIC is the Reception track, started here and faded out on the drive's mixer
-   under the last block (cdaudio_set_mix; see the CD_MIX_* note in cdaudio.c for
-   why that stage and not the SPU one). It is STOPPED before the sequence hands
-   over, because the Delivery Area is entered directly and reads its mesh off
-   the disc — a data read issued while CD-DA streams hangs the drive.          */
+   TEXT (for the credits and Descent to Hell) is drawn as 1x1..5x1 TILEs from the
+   5x7 bitmaps below, one primitive per horizontal run of lit pixels. That is the
+   only way to get a smooth fade: the SDK's font streams (FntPrint/FntSort) draw at
+   a fixed brightness with no per-primitive colour, so they cannot be faded at all. */
 
 /* ------------------------------------------------------------------- timing */
-#define F_FLASH_OPAQUE     4   /* frames of PURE white — the pop                */
+#define F_FLASH_OPAQUE     4   /* frames of PURE white - the pop                */
 #define F_FLASH_DECAY     26   /* frames the wash burns off over                */
 #define F_VOICE          300   /* 5.0s: the Ninurta line (4.82s) plays out over
-                                  the held title, then the music comes in       */
+                                  the held title                                */
 #define F_TITLE_FADE     180   /* 3.0s title + background -> black              */
-#define F_TITLE_HOLD      36   /* 0.6s of black before the first line           */
-
-/* The two WAITS — how long a line sits before the next one starts, and how long
-   the finished block sits before it goes — are deliberately long: this is text
-   the player has to read, and reading pace, not fade pace, sets it. The FADE
-   durations below are separate and stay short. */
-#define LINE_FADE         45   /* 0.75s for one line to reach full brightness   */
-#define LINE_STAGGER     110   /* 1.83s between successive lines starting       */
-#define BLOCK_HOLD       240   /* 4.0s with the whole block up                  */
-#define BLOCK_FADE        60   /* 1.0s for a block to fade out                  */
-#define BLOCK_GAP         36   /* 0.6s of black between blocks                  */
-
-#define IMG_FADE          60   /* 1.0s for the mansion to fade in (block 3)     */
-#define FINAL_FADE        90   /* 1.5s: last text + mansion + music fade out    */
-#define END_HOLD          30   /* 0.5s of black before the game starts          */
-
 #define SKIP_ARM         120   /* 2.0s before Start is allowed to skip          */
 
-#define B1_LINES           3
-#define B2_LINES           4   /* the Order's pledge is split across two lines */
-#define B3_LINES           2
-
-#define BLOCK_LEN(n)     ((n - 1) * LINE_STAGGER + LINE_FADE + BLOCK_HOLD + BLOCK_FADE)
-
 #define T_FADE (F_VOICE)                       /* when the title starts to go   */
-#define T_B1   (T_FADE + F_TITLE_FADE + F_TITLE_HOLD)
-#define T_B2   (T_B1 + BLOCK_LEN(B1_LINES) + BLOCK_GAP)
-#define T_B3   (T_B2 + BLOCK_LEN(B2_LINES) + BLOCK_GAP)
-#define B3_LEN (IMG_FADE + (B3_LINES - 1) * LINE_STAGGER + LINE_FADE \
-                + BLOCK_HOLD + FINAL_FADE)
-#define T_END  (T_B3 + B3_LEN + END_HOLD)
+#define T_END  (T_FADE + F_TITLE_FADE + 2)     /* two frames of black, one in each
+                                                  framebuffer                   */
 
 /* ------------------------------------------------------------------- layout */
 #define TEXT_R           235   /* full-brightness text colour (bone white)      */
@@ -98,35 +59,7 @@
 #define ADV_SPACE          4   /* narrower than a letter: the longest line only
                                   fits inside 320px because of this             */
 #define ADV_DOT            3   /* so "..." reads as an ellipsis, not three stops */
-#define LINE_SPACING      14
-
-/* The two full-screen blocks are centred on this line, so a three-line and a
-   four-line block both sit in the middle of the screen rather than the
-   four-line one hanging low. */
-#define BLOCK12_MID      120
-#define BLOCK12_TOP(n)   (BLOCK12_MID - (n) * LINE_SPACING / 2)
-
-#define MANSION_X         16   /* the still, top-left                            */
-#define MANSION_Y         16
-#define MANSION_SIZE      96   /* drawn size; the source TIM is 128x128          */
-#define B3_TEXT_TOP      150   /* block 3's text sits below the picture          */
-
-/* MANSION.TIM lives at VRAM x[448,512) y[128,256), 8bpp — see tools/VRAM_MAP.txt.
-   y=128 within a 256-tall page puts it at Voff 128, so its V range is 128..255
-   and a stale 128x128 texture window left behind by a room would wrap it back
-   onto the wrong art. intro_draw sorts a full window reset above it. */
-#define MANSION_U0         0
-#define MANSION_U1       127
-#define MANSION_V0       128
-#define MANSION_V1       255
-
-/* OT buckets. Higher index draws first, so: window reset, then the picture,
-   then the text over it — and the opening flash last of all, over everything
-   including the title logo (which title.c draws at index 1). */
-#define OT_FLASH           0
-#define OT_TEXT          100
-#define OT_IMAGE         200
-#define OT_TWIN          300
+#define OT_FLASH           0   /* drawn last, over the logo (title.c: index 1)  */
 
 /* ------------------------------------------------------------ the 5x7 font */
 /* One byte per row, top row first, bit 0 = leftmost column (same convention as
@@ -218,82 +151,20 @@ static int advance_for(char c) {
     return ADV_LETTER;
 }
 
-/* ------------------------------------------------------------- the script */
-/* Written in the caps the font supports; "..." stands in for the ellipsis. */
-static const char *const BLOCK1[3] = {
-    "WHEN DARKNESS FALLS, THE DEMONS COME OUT TO DANCE",
-    "EVIL BEYOND COMPREHENSION",
-    "THAT FEEDS ON THE ILLS OF MEN",
-};
-static const char *const BLOCK2[4] = {
-    "CENTURIES AGO THE ORDER OF NINURTA",
-    "PLEDGED TO FIGHT THE DEMONS",
-    "AND PROTECT THE HUMAN WORLD",
-    "ONLY ONE MEMBER OF THEIR ORDER REMAINS...",
-};
-static const char *const BLOCK3[2] = {
-    "ALL ROADS LEAD HERE",
-    "FOR THE EVIL CANNOT BE ALLOWED TO BE SATIATED...",
-};
-
 /* ------------------------------------------------------------------- state */
 static int32_t  t          = 0;
 static int      active     = 0;
-static uint16_t tex_tpage  = 0;
-static uint16_t tex_clut   = 0;
-static int      tex_loaded = 0;
+static int      skipped    = 0;
 static uint16_t prev_held  = 0;   /* pad edge state for the Start skip */
 
 extern volatile uint8_t pad_buff[2][34];
 extern volatile size_t  pad_buff_len[2];
 
-/* ------------------------------------------------------------ asset loading */
-/* ON DEMAND, from intro_start(), and no longer from main()'s startup block —
-   see the note in intro.h for why that change matters to VRAM. Modelled on
-   door_anim's loader.
-
-   The usual LoadImage warning (tools/TEXTURING_NOTES.txt PROBLEM A) is about
-   issuing one while a frame's OT is in flight. This runs from update_title(),
-   before the frontend's own draw for the frame, with the previous frame already
-   flushed by the loop's VSync — the same window the Load Game path does seconds
-   of reading in. */
-void intro_load_assets(void) {
-    CdlFILE file;
-    if (!CdSearchFile(&file, "\\TEX\\MANSION.TIM;1")) return;
-
-    int   sectors = (file.size + 2047) / 2048;
-    void *buf     = malloc(sectors * 2048);
-    if (!buf) return;
-
-    CdControl(CdlSetloc, &file.pos, NULL);
-    CdRead(sectors, (uint32_t *)buf, CdlModeSpeed);
-    CdReadSync(0, NULL);
-
-    TIM_IMAGE tim;
-    GetTimInfo((uint32_t *)buf, &tim);
-    LoadImage(tim.prect, tim.paddr);
-    DrawSync(0);
-    if (tim.mode & 0x8) {
-        LoadImage(tim.crect, tim.caddr);
-        DrawSync(0);
-        tex_clut = getClut(tim.crect->x, tim.crect->y);
-    }
-    tex_tpage = getTPage(tim.mode & 0x3, 0, tim.prect->x, tim.prect->y);
-
-    free(buf);
-    tex_loaded = 1;
-}
-
 /* ------------------------------------------------------------ state machine */
 void intro_start(void) {
-    /* The still, read HERE rather than at startup. Its page (x[448,512) y128)
-       is lent to the Lumberer's sheet while the player is in the Catacombs, and
-       a New Game started after quitting to the title from down there would
-       otherwise open on a slice of that creature. One 17 KB read, on the rarest
-       transition in the game. */
-    intro_load_assets();
     t         = 0;
     active    = 1;
+    skipped   = 0;
     prev_held = 0xFFFF;   /* whatever is held on the first frame is not an edge */
 
     /* The voice lives in a bank of its own. This is normally a no-op — the
@@ -302,16 +173,13 @@ void intro_start(void) {
        — so the flash lands on the frame the button is pressed rather than
        behind a quarter-second of drive time. It is called anyway so the voice
        cannot be silently missing if some future path reaches the title with
-       another bank in.
-
-       No music yet: it comes in at T_FADE, when the title starts to go. */
+       another bank in. */
     sound_bank_select(SND_BANK_INTRO);
     sound_play(SFX_NINURTA);
 }
 
-/* End the sequence: silence the drive so the Delivery Area's mesh read (issued
-   the moment main.c leaves this state) is not competing with CD-DA, and cut the
-   voice, which on a skip is still mid-sentence. */
+/* End the sequence: cut the voice, which on a skip is still mid-sentence, and leave
+   the drive silent for the read that comes next. */
 static void intro_end(void) {
     sound_stop(SFX_NINURTA);
     cdaudio_stop();
@@ -332,22 +200,10 @@ void intro_update(void) {
         uint16_t pressed = held & ~prev_held;
         prev_held        = held;
         if (t >= SKIP_ARM && (pressed & PAD_START)) {
+            skipped = 1;
             intro_end();
             return;
         }
-    }
-
-    /* The music starts as the title begins to fade, once the voice has had its
-       five seconds. Reception's track, at full level — the fade-out at the end
-       runs on the drive mixer, and cdaudio_play re-asserts the level every time
-       it is called, so the Delivery Area's music comes up loud again by itself. */
-    if (t == T_FADE) cdaudio_play(CDAUDIO_RECEPTION_TRACK, 1);
-
-    /* The music rides the last fade down with the picture and the text. */
-    if (t >= T_B3 + B3_LEN - FINAL_FADE) {
-        int32_t f = t - (T_B3 + B3_LEN - FINAL_FADE);
-        if (f > FINAL_FADE) f = FINAL_FADE;
-        cdaudio_set_mix(cdaudio_mix_full() * (FINAL_FADE - f) / FINAL_FADE);
     }
 
     if (t >= T_END) intro_end();
@@ -360,6 +216,8 @@ int intro_finished(void) {
     }
     return 0;
 }
+
+int intro_skipped(void) { return skipped; }
 
 /* ------------------------------------------------------------------ drawing */
 static void tile_run(RenderContext *ctx, int x, int y, int w, int h,
@@ -431,67 +289,6 @@ void intro_text_draw_scaled(RenderContext *ctx, const char *s, int x, int y, int
     }
 }
 
-static void draw_line(RenderContext *ctx, const char *s, int y, int level) {
-    intro_text_draw(ctx, s, y, level, OT_TEXT);
-}
-
-/* Brightness of line `line` of a block, given the block-local time `bt`.
-   `delay` shifts the whole block's fade-in (block 3 waits for the picture), and
-   the block-wide fade-out clamps every line at once. */
-static int line_level(int32_t bt, int line, int delay,
-                      int32_t fade_out_start, int32_t fade_out_len) {
-    int32_t in_start = delay + line * LINE_STAGGER;
-    if (bt <= in_start) return 0;
-
-    int32_t v = (bt - in_start) * 255 / LINE_FADE;
-    if (v > 255) v = 255;
-
-    if (bt >= fade_out_start) {
-        int32_t f = 255 - (bt - fade_out_start) * 255 / fade_out_len;
-        if (f < 0) f = 0;
-        if (f < v) v = f;
-    }
-    return (int)v;
-}
-
-static void draw_block(RenderContext *ctx, const char *const *lines, int count,
-                       int32_t bt, int delay, int top,
-                       int32_t fade_out_start, int32_t fade_out_len) {
-    int i;
-    for (i = 0; i < count; i++)
-        draw_line(ctx, lines[i], top + i * LINE_SPACING,
-                  line_level(bt, i, delay, fade_out_start, fade_out_len));
-}
-
-/* The mansion still, top-left, at `level` (0-255). Textured primitives take 128
-   as "unmodulated", so full brightness is 128 — same convention door_anim uses
-   for its panels. */
-static void draw_mansion(RenderContext *ctx, int level) {
-    if (!tex_loaded || level <= 0) return;
-    uint8_t *buf_end = ctx->buffers[ctx->active_buffer].buffer + BUFFER_LENGTH;
-    if (ctx->next_packet + sizeof(POLY_FT4) > buf_end) return;
-
-    uint8_t i = (uint8_t)(128 * level / 255);
-    int x0 = MANSION_X, y0 = MANSION_Y;
-    int x1 = MANSION_X + MANSION_SIZE, y1 = MANSION_Y + MANSION_SIZE;
-
-    POLY_FT4 *p = (POLY_FT4 *)ctx->next_packet;
-    setPolyFT4(p);
-    setRGB0(p, i, i, i);
-    p->x0 = (int16_t)x0; p->y0 = (int16_t)y0;
-    p->x1 = (int16_t)x1; p->y1 = (int16_t)y0;
-    p->x2 = (int16_t)x0; p->y2 = (int16_t)y1;
-    p->x3 = (int16_t)x1; p->y3 = (int16_t)y1;
-    p->u0 = MANSION_U0; p->v0 = MANSION_V0;
-    p->u1 = MANSION_U1; p->v1 = MANSION_V0;
-    p->u2 = MANSION_U0; p->v2 = MANSION_V1;
-    p->u3 = MANSION_U1; p->v3 = MANSION_V1;
-    p->tpage = tex_tpage;
-    p->clut  = tex_clut;
-    addPrim(&ctx->buffers[ctx->active_buffer].ot[OT_IMAGE], p);
-    ctx->next_packet += sizeof(POLY_FT4);
-}
-
 void intro_draw(RenderContext *ctx) {
     /* Background: the title's purple for the first three seconds, easing to
        black, and black for the rest. Written into BOTH draw_envs because either
@@ -544,43 +341,5 @@ void intro_draw(RenderContext *ctx) {
             addPrim(&ctx->buffers[ctx->active_buffer].ot[OT_FLASH], dp);
             ctx->next_packet += sizeof(DR_TPAGE);
         }
-    }
-
-    /* Full texture-window reset, so the mansion's V range (128..255) is not
-       wrapped by a 128x128 window a room left behind. Sorted above the picture,
-       and nothing else in this state uses a window. */
-    {
-        uint8_t *buf_end = ctx->buffers[ctx->active_buffer].buffer + BUFFER_LENGTH;
-        if (ctx->next_packet + sizeof(DR_TWIN) <= buf_end) {
-            RECT     tw   = { 0, 0, 0, 0 };
-            DR_TWIN *twin = (DR_TWIN *)ctx->next_packet;
-            setTexWindow(twin, &tw);
-            addPrim(&ctx->buffers[ctx->active_buffer].ot[OT_TWIN], twin);
-            ctx->next_packet += sizeof(DR_TWIN);
-        }
-    }
-
-    if (t >= T_B1 && t < T_B1 + BLOCK_LEN(B1_LINES)) {
-        draw_block(ctx, BLOCK1, B1_LINES, t - T_B1, 0, BLOCK12_TOP(B1_LINES),
-                   BLOCK_LEN(B1_LINES) - BLOCK_FADE, BLOCK_FADE);
-    } else if (t >= T_B2 && t < T_B2 + BLOCK_LEN(B2_LINES)) {
-        draw_block(ctx, BLOCK2, B2_LINES, t - T_B2, 0, BLOCK12_TOP(B2_LINES),
-                   BLOCK_LEN(B2_LINES) - BLOCK_FADE, BLOCK_FADE);
-    } else if (t >= T_B3 && t < T_B3 + B3_LEN) {
-        int32_t bt = t - T_B3;
-
-        /* The picture leads: it fades in over IMG_FADE, holds while the two
-           lines arrive, and goes out with them on the final fade. */
-        int level = (int)(bt * 255 / IMG_FADE);
-        if (level > 255) level = 255;
-        if (bt >= B3_LEN - FINAL_FADE) {
-            int32_t f = 255 - (bt - (B3_LEN - FINAL_FADE)) * 255 / FINAL_FADE;
-            if (f < 0) f = 0;
-            if (f < level) level = (int)f;
-        }
-        draw_mansion(ctx, level);
-
-        draw_block(ctx, BLOCK3, B3_LINES, bt, IMG_FADE, B3_TEXT_TOP,
-                   B3_LEN - FINAL_FADE, FINAL_FADE);
     }
 }

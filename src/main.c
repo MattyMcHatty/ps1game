@@ -5567,10 +5567,6 @@ int main(int argc, const char **argv) {
     loading_screen_pump(&ctx);
     tentacles_init();          /* conservatory + attic exit tentacles */
     loading_screen_pump(&ctx);
-    /* THE OPENING STILL IS NOT LOADED HERE ANY MORE. intro_start() reads it on
-       the frame New Game is confirmed, which is what makes its VRAM page
-       (x[448,512) y128) borrowable rather than permanently spoken for — see
-       src/intro.h. The Lumberer's sheet is what borrows it. */
     door_anim_load_assets();   /* level-transition door panel (texture) */
     loading_screen_pump(&ctx);
     stair_anim_load_assets();  /* conservatory<->2F stair-climb transition (upstairs tex) */
@@ -5820,13 +5816,14 @@ int main(int argc, const char **argv) {
                      game_state == STATE_DELIVERY_AREA)
                 show_loading_screen_now(&ctx);
         } else if (game_state == STATE_INTRO) {
-            /* Opening sequence (src/intro.c). It owns the clear colour for its
-               whole run — the title's purple fading to black — and stops the
-               music itself before it finishes, because the hook below reads the
-               Delivery Area's mesh off the disc the moment we leave here. */
+            /* Opening sequence (src/intro.c): the title's flash, voice and fade,
+               and then the opening video. No room is loaded yet, so the heap has
+               room for it, and the video leaves the drive idle for the hook
+               below, which reads the Delivery Area's mesh at once. */
             intro_update();
             intro_draw(&ctx);
             if (intro_finished()) {
+                if (!intro_skipped()) fmv_play(&ctx, "\\FMV\\INTRO.STR;1");
                 handle_menu_open_arm();   /* Start may still be down from a skip */
                 game_state = STATE_DELIVERY_AREA;
             }
@@ -6844,10 +6841,9 @@ int main(int argc, const char **argv) {
                that puts something back for a module OUTSIDE this block.
 
                Its sheet sits on four door-panel leaves and the New Game opening
-               still, none of which Chapter 3 draws (src/lumberer.h). All five
-               were startup-only LoadImages with no way to be restored, so both
-               owners were given one: this line runs the panels', and
-               intro_start() runs the still's on the frame New Game is confirmed.
+               still, none of which Chapter 3 draws (src/lumberer.h). The still is
+               gone (the opening is a video now), so only the panels need putting
+               back, and this line does it.
 
                >>> THE RESTORE IS ON THE WAY IN, NOT ON THE WAY OUT. <<<
                door_anim draws its panel BETWEEN the outgoing room's last update

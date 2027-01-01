@@ -55,6 +55,25 @@ THE PLAYER
   START skips it. fmv_stats says how it went: 149 shown, 0 dropped, 5 vblanks at most.
   make_fmv.py delays the sound 100 ms, about what a frame takes to reach the screen.
 
+THE OPENING (fmv/intro.str, 80.5 s)
+  New Game: src/intro.c shows the title's flash and says "Order of Ninurta", then
+  main.c plays \FMV\INTRO.STR. START in the title part skips the video too.
+  tools/fmv_intro_timing.py   every time in it: text, voices, thunder, cuts. Start here.
+  tools/fmv_intro_scene.py    builds blender models/FMV/Intro.blend, OVERWRITING it:
+                              change the script, not the .blend. Camera path: PATH.
+  tools/fmv_eagle.py          the eagle's pose, wings and beak.
+  tools/fmv_intro_finish.py   the rest. No arguments does all of it, or:
+      --render 474-600   those frames only       --picture   glow, fades, text
+      --sound            music, storm, voices    --str       the .STR, and
+                                                 build/fmv/intro_preview.mp4 to watch
+  New words or volumes need no render: --picture, --sound, --str, then make the disc.
+  The house is fmv/models/Mansion V2.blend; the script levels the tall tower's roof
+  for the eagle (the model file is not changed). The eagle's cry and flap: EAGLE in the
+  timing file. How rough the voices sound: LOFI in fmv_intro_finish.py.
+  The music is mixed into the video: CD music cannot play while it runs.
+  The text is the Windows font Chiller. Python is not on PATH here: use
+  %LOCALAPPDATA%\Python\pythoncore-3.14-64\python.exe.
+
 PSXAVENC 0.3.1 (github.com/WonderfulToolchain/psxavenc, zlib licence) is in
 C:\Users\virtu\Documents\psxavenc, not in the repo. Another place: set PSXAVENC.
 

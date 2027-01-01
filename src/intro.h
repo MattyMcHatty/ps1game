@@ -3,26 +3,14 @@
 
 #include "render.h"
 
-/* Opening sequence: runs between "NEW GAME" on the title screen and the first
-   frame of the Delivery Area. See src/intro.c for the timeline. */
-
-/* LoadImage of MANSION.TIM into x[448,512) y128.
-
-   >>> NOT STARTUP-ONLY ANY MORE, AND THAT IS THE POINT OF IT. <<< It used to be
-   read once in main()'s init block and never again, which made its VRAM page
-   permanently untouchable: nothing could borrow it, because nothing could put
-   it back. intro_start() calls this instead, so the still is read on the one
-   transition that shows it and the page is an ordinary borrowable slot for the
-   rest of the run — the same move zombies_upload_textures() made for the zombie
-   pair. src/lumberer.c is what borrows it; tools/VRAM_MAP_CATACOMBS.txt says so.
-
-   Safe to call from the frontend: intro_start() already does a
-   sound_bank_select(), which is the same class of drive work, and the Load Game
-   path blocks for seconds from the same update_title(). */
-void intro_load_assets(void);
+/* Opening sequence: the title's flash, voice and fade, between "NEW GAME" and the
+   opening video (\FMV\INTRO.STR, played by main.c). See src/intro.c.
+   MANSION.TIM, the still the old text opening showed, is no longer on the disc:
+   its VRAM page (x[448,512) y128) is an ordinary slot. */
 void intro_start(void);              /* called the moment New Game is confirmed */
 void intro_update(void);
 void intro_draw(RenderContext *ctx);
+int  intro_skipped(void);            /* 1: START ended it, so no video either    */
 int  intro_finished(void);           /* 1 once, when the sequence is over       */
 
 /* ---- The 5x7 fade-able font ------------------------------------------------
