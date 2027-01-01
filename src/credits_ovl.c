@@ -16,7 +16,6 @@
 /* The end credits. See credits.h for the beats. */
 
 /* ------------------------------------------------------------------- timing */
-#define CR_T_FADE      240   /* the room -> the title's purple                   */
 #define CR_T_WAIT      180   /* 3 s of silence, in vblanks: the load is inside it */
 #define CR_SCROLL_DIV    2   /* vblanks a pixel                                  */
 #define CR_T_HOLD      240   /* the Electric Reload logo, still                  */
@@ -102,6 +101,9 @@ static const Row ROWS[] = {
     SONG("THE FINAL HOUR",                    "BY JOHNNYBACON156"),
     SONG("THE UNMADE",                        "BY U_WB2932WT65"),
     SONG("EPIC EVIL CINEMATIC TRAILER",       "BY TUNETANK"),
+    { R_TEXT, 18, "STILLNESS LOOP:" },
+    { R_TEXT,  5, "MINIMAL CALM BACKGROUND MUSIC" },
+    { R_BY,    5, "BY CHRISDJYOGI" },
     { R_HEAD, 64, "THANKS FOR PLAYING!" },
     { R_ER,   20, 0 },                        /* LAST: the scroll stops on it */
 };

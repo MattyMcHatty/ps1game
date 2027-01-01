@@ -657,9 +657,9 @@ typedef enum {
                       and the player is anchored while they play, so the
                       footsteps (ids 16/17, voices 1/2) cannot cut them. */
     SFX_SPIRIT_DESC = 65, /* BANKED (plinth). spirit_decend, 4.40 s            */
-    SFX_TWINKLE1   = 66,  /* BANKED (plinth, anzu sky). twinkle1, 0.94 s       */
-    SFX_TWINKLE2   = 67,  /* BANKED (plinth, anzu sky). twinkle2, 0.94 s       */
-    SFX_TWINKLE3   = 68,  /* BANKED (plinth, anzu sky). twinkle3, 0.94 s       */
+    SFX_TWINKLE1   = 66,  /* BANKED (plinth). twinkle1, 0.94 s                 */
+    SFX_TWINKLE2   = 67,  /* BANKED (plinth). twinkle2, 0.94 s                 */
+    SFX_TWINKLE3   = 68,  /* BANKED (plinth). twinkle3, 0.94 s                 */
     /* DESTINY'S DOOR's transition (src/door_anim.c, DOOR_PANEL_DESTINY), both
        ways between Hero's Plinth and the Chamber of Destiny. BANKED (plinth)
        and nowhere else - both rooms load it. 11025 Hz mono ONE-SHOTS, loop
@@ -943,9 +943,8 @@ typedef enum {
        chapter test it would otherwise match. The swap is read behind the
        anzu gate's transition. */
     SND_BANK_ANZU       = 2048,
-    /* THE SKY, the Anzu fight's third arena, alone: with SFX_EMERGE (70 KB, the death)
-       the three stages did not fit one bank. SNARE, ENL_SPEECH, LIGHT_BEAM, TWINKLE1-3
-       and EMERGE; the rest of what is heard there is resident. Read behind the white
+    /* THE SKY, the Anzu fight's third arena, alone: the three stages did not fit
+       one bank. SNARE, ENL_SPEECH and LIGHT_BEAM; the rest of what is heard there is resident. Read behind the white
        the second stage ends in. */
     SND_BANK_ANZU_SKY   = 4096,
 } SoundBank;

@@ -96,6 +96,22 @@ THE BAD ENDING (fmv/badend.str, 104.4 s)
   After changing a time: the scene script, then all of the finish script.
   tools/fmv_titles.py draws the red text for both videos.
 
+THE GOOD ENDING (fmv/goodend.str, 102.8 s)
+  After the Anzu Enlightened's last words (src/anzu_boss3.c fades to black): main.c's
+  begin_credits() plays it. Two halves: Anzu undone, form by form, and the mansion at dawn.
+  tools/fmv_good_ending_timing.py  every time in it, both cameras, the Tablet's and the
+                                   eagle's ways, the sunrise (dawn()). Start here.
+  tools/fmv_good_ending_scene.py   Blender: writes blender models/FMV/Good Ending.blend,
+                                   OVERWRITING it. SHAKE is how each of them writhes.
+  tools/fmv_good_ending_fx.py      stars, glow, white, the Tablet's trail, fire, shafts of
+                                   light, explosion, what is left. Anzu's half only.
+  tools/fmv_good_ending_finish.py  as the bad ending's: --render, --fx, --sound, --str.
+                                   All of it is about 6 minutes.
+  It uses the other two videos' scripts as modules: the bad ending's poses, fire and sound
+  mixing, the opening's house and fog, and tools/fmv_eagle.py, whose fly= is its flight.
+  CHANGE ONE OF THOSE and check the video it was written for as well.
+  A picture made in a script has to be packed (image.pack()) or it is black when rendered.
+
 PSXAVENC 0.3.1 (github.com/WonderfulToolchain/psxavenc, zlib licence) is in
 C:\Users\virtu\Documents\psxavenc, not in the repo. Another place: set PSXAVENC.
 

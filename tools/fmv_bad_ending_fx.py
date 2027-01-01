@@ -91,6 +91,7 @@ class Fire:
     """Little flames let go all over him and carried up. Each is where he was when it was
     lit, in his own space, so they go with him and with the camera."""
     PER, LIFE = 300, 11                 # lit every frame, and the frames they last
+    FOCAL = T.FOCAL
 
     def __init__(self):
         d = np.load(os.path.join(DIR, "points.npz"))
@@ -101,6 +102,9 @@ class Fire:
         self.cost = np.where(self.rod, 2.28 - rest[:, 2],
                              .56 + np.linalg.norm(rest - hand, axis=1) * 1.05)
         self.cost *= 2.55 / self.cost.max()
+
+    def same_shot(self, a, b):
+        return (a < T.frame(T.SPACE)) == (b < T.frame(T.SPACE))
 
     def amount(self, t):
         """(how far down the staff and him it is, how strong)"""
@@ -116,7 +120,7 @@ class Fire:
         scale = None
         for age in range(self.LIFE):
             b = f - age
-            if b < 1 or b >= len(self.P) or (b < T.frame(T.SPACE)) != (f < T.frame(T.SPACE)):
+            if b < 1 or b >= len(self.P) or not self.same_shot(b, f):
                 continue
             reach, k = self.amount(T.at(b))
             if k <= 0:
@@ -136,7 +140,7 @@ class Fire:
             p[:, 0] += .05 * np.sin(a * 13 + seed[:, 1] * 6.3) + (seed[:, 2] - .5) * .05
             q = np.c_[p, np.ones(n)] @ m.T
             sx, sy = (q[:, 0] / q[:, 3] * .5 + .5) * W, (.5 - q[:, 1] / q[:, 3] * .5) * H
-            scale = T.FOCAL / q[:, 3]
+            scale = self.FOCAL / q[:, 3]
             life = a * T.FPS / self.LIFE
             size = np.where(self.rod[i], .062, .088) * (1 - .62 * life) * (.7 + .7 * seed[:, 3]) * scale
             hot = (1 - life) ** 1.25 * .25

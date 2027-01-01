@@ -34,7 +34,7 @@ def together(jobs):
         sys.exit("one of the parts failed")
 
 
-def render(a, b):
+def render(a, b, blend="Bad Ending", folder=DIR):
     jobs = []
     for k in range(PARTS):
         code = ("import bpy\n"
@@ -42,15 +42,15 @@ def render(a, b):
                 "for n,f in fs[%d::%d]:\n"
                 "    sc=bpy.data.scenes[n];bpy.context.window.scene=sc;sc.frame_set(f)\n"
                 "    sc.render.filepath=r'%s/%%s/%%04d.png'%%(n,f)\n"
-                "    bpy.ops.render.render(write_still=True,scene=n)\n" % (a, b, k, PARTS, os.path.abspath(DIR)))
-        jobs.append([BLENDER, "-b", "blender models/FMV/Bad Ending.blend", "--python-exit-code", "1",
+                "    bpy.ops.render.render(write_still=True,scene=n)\n" % (a, b, k, PARTS, os.path.abspath(folder)))
+        jobs.append([BLENDER, "-b", "blender models/FMV/%s.blend" % blend, "--python-exit-code", "1",
                      "--python-expr", code])
     together(jobs)
     print("rendered")
 
 
-def effects(a, b):
-    together([[BPY, "tools/fmv_bad_ending_fx.py", "%d-%d:%d" % (a + k, b, PARTS), FX] for k in range(PARTS)])
+def effects(a, b, script="tools/fmv_bad_ending_fx.py", folder=FX):
+    together([[BPY, script, "%d-%d:%d" % (a + k, b, PARTS), folder] for k in range(PARTS)])
     print("effects: %d-%d" % (a, b))
 
 
@@ -96,8 +96,12 @@ def heard():
 
 def sound():
     ff("-i", "music/wind.wav", "-af", "asetrate=22050,aresample=44100", DRONE)
+    mix(heard() + [("fmv/sounds/Epic Evil Cinematic Trailer.mp3", T.HIT, .80, 0, T.END - T.HIT, 0, .5)], T.END, WAV)
+
+
+def mix(rows, end, wav):
+    """heard()'s rows, all together, into one .wav `end` seconds long."""
     ins, g, names = [], [], []
-    rows = heard() + [("fmv/sounds/Epic Evil Cinematic Trailer.mp3", T.HIT, .80, 0, T.END - T.HIT, 0, .5)]
     for i, (f, at, v, a, n, fin, fout) in enumerate(rows):
         ins += ["-ss", a, "-t", "%.3f" % n, "-i", f]
         c = "[%d]aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo,volume=%.3f" % (i, v)
@@ -108,9 +112,9 @@ def sound():
         g.append(c + ",adelay=%d:all=1[a%d]" % (round(at * 1000), i))
         names.append("[a%d]" % i)
     g.append("%samix=%d:normalize=0:duration=longest,apad=whole_dur=%.3f,atrim=0:%.3f,volume=.9,"
-             "alimiter=limit=.92:level=0:attack=3:release=120[o]" % ("".join(names), len(rows), T.END, T.END))
-    ff(*ins, "-filter_complex", ";".join(g), "-map", "[o]", "-ar", 44100, "-ac", 2, "-c:a", "pcm_s16le", WAV)
-    print("sound:", WAV)
+             "alimiter=limit=.92:level=0:attack=3:release=120[o]" % ("".join(names), len(rows), end, end))
+    ff(*ins, "-filter_complex", ";".join(g), "-map", "[o]", "-ar", 44100, "-ac", 2, "-c:a", "pcm_s16le", wav)
+    print("sound:", wav)
 
 
 def video():
@@ -136,11 +140,12 @@ def span(flag):
     return map(int, n.split("-")) if n[:1].isdigit() else (1, T.LAST)
 
 
-if not a or "--render" in a:
-    render(*span("--render"))
-if not a or "--fx" in a:
-    effects(*span("--fx"))
-if not a or "--sound" in a:
-    sound()
-if not a or "--str" in a:
-    video()
+if __name__ == "__main__":
+    if not a or "--render" in a:
+        render(*span("--render"))
+    if not a or "--fx" in a:
+        effects(*span("--fx"))
+    if not a or "--sound" in a:
+        sound()
+    if not a or "--str" in a:
+        video()

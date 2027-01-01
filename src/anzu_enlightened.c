@@ -30,8 +30,8 @@ static uint32_t pose_serial;
 static int cur, seg_first, seg_last, seg_loop, seg_ticks, frame, tick, done;
 
 int32_t        anl_x, anl_y, anl_z, anl_yaw, anl_pitch;
-static int     hidden, ghost, flash;
-static int32_t glow, shake;
+static int     hidden, flash;
+static int32_t glow;
 
 void anzu_enlightened_load_model(void) {
     if (model_loaded) return;
@@ -78,16 +78,14 @@ void anzu_enlightened_settle(void) {
 void anzu_enlightened_reset(void) {
     anl_x = ANL_X; anl_y = ANL_Y; anl_z = ANL_Z;
     anl_yaw = ANL_YAW; anl_pitch = 0;
-    hidden = ghost = flash = 0;
-    glow = shake = 0;
+    hidden = flash = 0;
+    glow = 0;
     anzu_enlightened_play(ANL_FLOAT, 0, ANL_FLOAT_LAST, 1, ANL_TICKS);
 }
 
 void anzu_enlightened_drop(int32_t down) { hidden = down == ANL_HIDDEN; anl_y = ANL_Y + (hidden ? 0 : down); }
 void anzu_enlightened_glow(int32_t level) { glow = level; }
 void anzu_enlightened_flash(int on)       { flash = on; }
-void anzu_enlightened_shake(int32_t by)   { shake = by; }
-void anzu_enlightened_ghost(int on)       { ghost = on; }
 
 void anzu_enlightened_update(void) {
     if (++tick < seg_ticks) return;
@@ -158,20 +156,13 @@ void anzu_enlightened_draw(RenderContext *ctx, const MATRIX *view, const CageLoo
     if (!body.block) return;
     build_pose();                   /* seen or not: what is drawn after this reads it */
     gte_load_matrix(view);
-    if (hidden || (ghost && glow <= 0) ||
+    if (hidden ||
         !cage_visible(anl_x, anl_z, anl_y - ANL_TOP, anl_y + ANL_BOTTOM, ANL_CULL_RADIUS)) return;
 
-    int32_t x = anl_x, z = anl_z;
-    if (shake > 0) {
-        x += rand() % (2 * shake + 1) - shake;
-        z += rand() % (2 * shake + 1) - shake;
-    }
     /* NO FOG: nothing else here has any, and it stands past the chapter's. */
-    anzu_model_matrix(view, x, anl_y, z, anl_yaw);
-    if (ghost) anzu_model_project(&body);
-    else       anzu_model_draw(ctx, &body, cage_rgb(look, 128, 128, 128, 256) | (0x24u << 24), anl_nocull);
-    const uint32_t *bits = ghost ? anl_nocull : NULL;       /* NULL: what was just drawn */
-    if (flash)         anzu_model_glow(ctx, &body, 0x000000D0u, bits);
-    else if (glow > 0) anzu_model_glow(ctx, &body, (uint32_t)glow * 0x010101u, bits);
+    anzu_model_matrix(view, anl_x, anl_y, anl_z, anl_yaw);
+    anzu_model_draw(ctx, &body, cage_rgb(look, 128, 128, 128, 256) | (0x24u << 24), anl_nocull);
+    if (flash)         anzu_model_glow(ctx, &body, 0x000000D0u, NULL)     /* NULL: what was just drawn */;
+    else if (glow > 0) anzu_model_glow(ctx, &body, (uint32_t)glow * 0x010101u, NULL);
     gte_load_matrix(view);
 }

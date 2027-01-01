@@ -106,6 +106,7 @@ static const uint8_t GLYPH_SLASH[GLYPH_H] = {0x10,0x10,0x08,0x04,0x02,0x01,0x01}
 static const uint8_t GLYPH_OPEN[GLYPH_H]  = {0x08,0x04,0x02,0x02,0x02,0x04,0x08};
 static const uint8_t GLYPH_CLOSE[GLYPH_H] = {0x02,0x04,0x08,0x08,0x08,0x04,0x02};
 static const uint8_t GLYPH_DASH[GLYPH_H]  = {0,0,0,0x0E,0,0,0};
+static const uint8_t GLYPH_COLON[GLYPH_H] = {0,0x04,0x04,0,0x04,0x04,0};
 static const uint8_t GLYPH_UNDER[GLYPH_H] = {0,0,0,0,0,0,0x1F};
 
 /* Digits. Same 5x7 cell, same convention: bit 0 is the left column. */
@@ -135,6 +136,7 @@ static const uint8_t *glyph_for(char c) {
     if (c == '(')             return GLYPH_OPEN;
     if (c == ')')             return GLYPH_CLOSE;
     if (c == '-')             return GLYPH_DASH;
+    if (c == ':')             return GLYPH_COLON;
     if (c == '_')             return GLYPH_UNDER;
     if (c >= BTN_CIRCLE_CH && c <= BTN_TRIANGLE_CH) {
         uint8_t r, g, b;       /* the caller colours it (btn_glyph.h) */

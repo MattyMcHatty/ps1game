@@ -139,10 +139,10 @@ def read_clips(sc, arm, acts):
     return out
 
 
-def pose(table, t):
+def pose(table, t, clips=None):
     """The clips' mix at time t: {bone: (shift, turn)}"""
     parts = []
-    for clip, f, w in T.clips(t):
+    for clip, f, w in clips or T.clips(t):
         if w > 0:
             rows = table[clip]
             i = min(len(rows) - 1, int(f) - 1)
@@ -206,7 +206,7 @@ def animate(arm, root, table):
     linear(root)
 
 
-def surface(sc_of, o, root, n=2600, staff=700):
+def surface(sc_of, o, root, lo, hi, n=2600, staff=700):
     """Points spread over him, and how to put them on the screen, every frame."""
     me = o.data
     rnd = np.random.default_rng(5)
@@ -215,13 +215,12 @@ def surface(sc_of, o, root, n=2600, staff=700):
     tri = np.array([p.vertices[:3] for p in me.polygons])
     area = np.array([p.area for p in me.polygons])
     rod = np.array([all(main[v] == "Staff" for v in p.vertices) for p in me.polygons])
-    pick = np.concatenate([rnd.choice(np.nonzero(~rod)[0], n, p=area[~rod] / area[~rod].sum()),
-                           rnd.choice(np.nonzero(rod)[0], staff, p=area[rod] / area[rod].sum())])
+    pick = np.concatenate([rnd.choice(np.nonzero(k)[0], c, p=area[k] / area[k].sum())
+                           for k, c in ((~rod, n), (rod, staff)) if c])
     u, v = rnd.random(n + staff), rnd.random(n + staff)
     flip = u + v > 1
     u[flip], v[flip] = 1 - u[flip], 1 - v[flip]
     bary = np.stack((1 - u - v, u, v), 1)[:, :, None]
-    lo, hi = T.frame(T.IGNITE) - 2, T.frame(T.OUT_END)
     P = np.zeros((hi + 1, n + staff, 3), np.float32)
     M = np.zeros((hi + 1, 4, 4), np.float32)
     tip = np.zeros((hi + 1, 3), np.float32)
@@ -236,7 +235,7 @@ def surface(sc_of, o, root, n=2600, staff=700):
         m.vertices.foreach_get("co", flat)
         co = np.c_[flat.reshape(-1, 3), np.ones(len(flat) // 3)] @ np.array(root.matrix_world.inverted() @ e.matrix_world).T
         P[f] = (co[tri[pick], :3] * bary).sum(1)
-        rodv = P[f][n:]
+        rodv = P[f][n:] if staff else P[f]
         tip[f] = rodv[np.argsort(-rodv[:, 2])[:60]].mean(0)
         cam = sc.camera.evaluated_get(dg)
         pr = cam.calc_matrix_camera(dg, x=T.W, y=T.H)
@@ -247,11 +246,11 @@ def surface(sc_of, o, root, n=2600, staff=700):
 
 
 # ------------------------------------------------------------------------------- the dome
-def dome(sc):
+def dome(sc, low=-15, high=25):
     """fmv clouds.jpg round the inside of a dome: a sixth of the way each, every other
-    one mirrored so the joins meet."""
+    one mirrored so the joins meet. low, high: its own bottom and top, in degrees."""
     nx, ny, r = 96, 40, 120
-    lo, hi = math.radians(-15), math.radians(25)           # the picture's own bottom and top
+    lo, hi = math.radians(low), math.radians(high)
     verts, faces, uvs = [], [], []
     rows = [math.radians(-89)] + [lo + (hi - lo) * j / ny for j in range(ny + 1)] + [math.radians(89)]
     vs = [.004] + [.004 + .992 * j / ny for j in range(ny + 1)] + [.996]
@@ -293,63 +292,64 @@ def aim(cam, t):
     return Vector(p), (Vector(to) - Vector(p)).to_track_quat("-Z", "Y")
 
 
-bpy.context.preferences.filepaths.save_version = 0
-for o in list(bpy.data.objects):
-    bpy.data.objects.remove(o)
-first = bpy.context.scene
-flatten_earth()
+if __name__ == "__main__":
+    bpy.context.preferences.filepaths.save_version = 0
+    for o in list(bpy.data.objects):
+        bpy.data.objects.remove(o)
+    first = bpy.context.scene
+    flatten_earth()
 
-clouds = scene("Clouds", 1, SPACE0 - 1)
-sky = scene("Sky", 1, SPACE0 - 1)
-space = scene("Space", SPACE0, T.frame(T.OUT_END))
-bpy.data.scenes.remove(first)
-bpy.context.window.scene = sky
+    clouds = scene("Clouds", 1, SPACE0 - 1)
+    sky = scene("Sky", 1, SPACE0 - 1)
+    space = scene("Space", SPACE0, T.frame(T.OUT_END))
+    bpy.data.scenes.remove(first)
+    bpy.context.window.scene = sky
 
-dome(clouds)
-for sc in (clouds, sky):
-    c = sc.camera
-    c.rotation_mode = "QUATERNION"
-    for f in range(1, SPACE0):
-        c.location, c.rotation_quaternion = aim(c, T.at(f))
-        c.keyframe_insert("location", frame=f)
-        c.keyframe_insert("rotation_quaternion", frame=f)
-    linear(c)
-space.camera.rotation_euler = (math.pi / 2, 0, 0)
+    dome(clouds)
+    for sc in (clouds, sky):
+        c = sc.camera
+        c.rotation_mode = "QUATERNION"
+        for f in range(1, SPACE0):
+            c.location, c.rotation_quaternion = aim(c, T.at(f))
+            c.keyframe_insert("location", frame=f)
+            c.keyframe_insert("rotation_quaternion", frame=f)
+        linear(c)
+    space.camera.rotation_euler = (math.pi / 2, 0, 0)
 
-o, arm, acts = bring_anzu()
-root = bpy.data.objects.new("Anzu place", None)
-for sc in (sky, space):
-    for x in (o, arm, root):
-        sc.collection.objects.link(x)
-table = read_clips(sky, arm, acts)
-arm.parent = root
-animate(arm, root, table)
+    o, arm, acts = bring_anzu()
+    root = bpy.data.objects.new("Anzu place", None)
+    for sc in (sky, space):
+        for x in (o, arm, root):
+            sc.collection.objects.link(x)
+    table = read_clips(sky, arm, acts)
+    arm.parent = root
+    animate(arm, root, table)
 
-sun(sky, "Key", 2.6, (1, .95, .86), (.45, .8, -.5))
-sun(sky, "Fill", 1.3, (.55, .7, 1), (-.7, .5, -.1), .6)
-sun(sky, "Rim", 2.2, (.7, .85, 1), (-.3, -1, -.5))
-# In space the sun is behind the Earth: an edge of light from below, and a little blue.
-sun(space, "Sun", 4.0, (.72, .85, 1), (.1, -.75, .55))
-sun(space, "Key", 2.6, (.62, .74, 1), (.5, .8, -.35))
-sun(space, "Fill", 1.5, (.45, .55, 1), (-.8, .6, .1), .6)
-# The fire's own light on him.
-for sc, a, b in ((sky, T.IGNITE, None), (space, T.SPREAD, T.COVERED)):
-    d = bpy.data.lights.new("Fire light", "POINT")
-    d.color, d.shadow_soft_size = (1, .42, .1), .25
-    lamp = bpy.data.objects.new("Fire light", d)
-    lamp.parent = root
-    sc.collection.objects.link(lamp)
-    for f in range(sc.frame_start, sc.frame_end + 1):
-        t = T.at(f)
-        k = T.ramp(t, a, a + .5) * (1 + .18 * math.sin(f * 2.3) + .12 * math.sin(f * 5.1))
-        d.energy = 26 * k * (1 if b is None else (1 - T.ramp(t, T.OUT, T.OUT + 2)) * (1 + .8 * T.ramp(t, a, b)))
-        d.keyframe_insert("energy", frame=f)
-        down = 0 if b is None else min(1, T.spread(t) / 2.7)
-        lamp.location = (-.25, -.45, 2.05 - 1.1 * down)
-        lamp.keyframe_insert("location", frame=f)
+    sun(sky, "Key", 2.6, (1, .95, .86), (.45, .8, -.5))
+    sun(sky, "Fill", 1.3, (.55, .7, 1), (-.7, .5, -.1), .6)
+    sun(sky, "Rim", 2.2, (.7, .85, 1), (-.3, -1, -.5))
+    # In space the sun is behind the Earth: an edge of light from below, and a little blue.
+    sun(space, "Sun", 4.0, (.72, .85, 1), (.1, -.75, .55))
+    sun(space, "Key", 2.6, (.62, .74, 1), (.5, .8, -.35))
+    sun(space, "Fill", 1.5, (.45, .55, 1), (-.8, .6, .1), .6)
+    # The fire's own light on him.
+    for sc, a, b in ((sky, T.IGNITE, None), (space, T.SPREAD, T.COVERED)):
+        d = bpy.data.lights.new("Fire light", "POINT")
+        d.color, d.shadow_soft_size = (1, .42, .1), .25
+        lamp = bpy.data.objects.new("Fire light", d)
+        lamp.parent = root
+        sc.collection.objects.link(lamp)
+        for f in range(sc.frame_start, sc.frame_end + 1):
+            t = T.at(f)
+            k = T.ramp(t, a, a + .5) * (1 + .18 * math.sin(f * 2.3) + .12 * math.sin(f * 5.1))
+            d.energy = 26 * k * (1 if b is None else (1 - T.ramp(t, T.OUT, T.OUT + 2)) * (1 + .8 * T.ramp(t, a, b)))
+            d.keyframe_insert("energy", frame=f)
+            down = 0 if b is None else min(1, T.spread(t) / 2.7)
+            lamp.location = (-.25, -.45, 2.05 - 1.1 * down)
+            lamp.keyframe_insert("location", frame=f)
 
-bpy.ops.file.pack_all()
-out = os.path.join(ROOT, "blender models", "FMV", "Bad Ending.blend")
-bpy.ops.wm.save_as_mainfile(filepath=out)
-print("@@ saved", out)
-surface(lambda f: sky if f < SPACE0 else space, o, root)
+    bpy.ops.file.pack_all()
+    out = os.path.join(ROOT, "blender models", "FMV", "Bad Ending.blend")
+    bpy.ops.wm.save_as_mainfile(filepath=out)
+    print("@@ saved", out)
+    surface(lambda f: sky if f < SPACE0 else space, o, root, T.frame(T.IGNITE) - 2, T.frame(T.OUT_END))

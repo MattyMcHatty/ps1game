@@ -13,7 +13,7 @@ void credits_ovl_update(void);
 void credits_ovl_draw(RenderContext *ctx);
 
 /* Shared, and always in RAM (credits.c). */
-enum { CR_OFF, CR_FADE, CR_WAIT, CR_SCROLL, CR_HOLD, CR_OUT, CR_PAGE, CR_CARD, CR_DONE };
+enum { CR_OFF, CR_ARMED, CR_WAIT, CR_SCROLL, CR_HOLD, CR_OUT, CR_PAGE, CR_CARD, CR_DONE };
 enum { T_LOGO_A, T_LOGO_B, T_ER, T_ATOMIC, T_COUNT };
 extern int     credits_state;
 extern int32_t credits_t;

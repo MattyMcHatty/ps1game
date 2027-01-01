@@ -1,0 +1,34 @@
+GOOD ENDING FMV - CHECKLIST (started 1 Jan 2027)
+================================================
+[x] Read the game's present ending scene, the other two videos' scripts, the new files
+[x] One timeline for picture and sound
+[x] Sky: fades in on the Enlightened, idle, the camera looking over him
+[x] Sky: the Tablet flies in and circles him, the camera circling slower
+[x] He writhes, glows, turns white; the sky and he fade as the Enraged fades in
+[x] Stars: the Enraged writhes, glows, turns white, roars; the Emergent takes its place
+[x] The Emergent flails on its hind legs, catches fire; the Tablet spins off screen
+[x] Shafts of light and the scream; it explodes; white; a few particles left; black
+[x] Mansion: purple and fog, close on the door, drawing slowly back to all of it
+[x] The sun comes up: purple, red, yellow, blue, with the clouds picture in the sky
+[x] In and up to the eagle, looking away; it flaps, takes off, glides to the horizon
+[x] Fades as it goes; the eagle's cry low and far off
+[x] Sound: fight's own, fire and explosions, each twinkle once, Stillness Loop
+[x] Stills looked at, then the full render
+[x] GOODEND.STR made and inside the player's limits
+[x] Game: the old scene stops after the last line, then the video, then the credits
+[x] Debug menu: in the FMVS group
+[x] Credits: Stillness Loop: Minimal Calm Background Music by ChrisDjYogi
+[x] Rebuilt, disc made, tried in the emulator
+[x] FMV_NOTES.txt updated
+
+TESTED 1 JAN 2027, PCSX-Redux, on the built disc:
+  The Sky from the debug menu, the Enlightened's health set to 0 as the fight began: his
+  three lines, black, the video, the credits. 1449 of 1449 frames shown, 0 dropped, 7
+  vblanks at the longest (4 is on time). START skips it to the credits. It plays from the
+  debug menu. The bad ending's way in was changed with it: run again, white into the
+  video, then the credits.
+NOT DONE: the fight won by hand, the video watched in motion or heard, a real console.
+
+REVISION 1 (1 Jan 2027, the user's notes)
+[x] The Emergent about half the size: its body now matches the Enraged's
+[x] After the last fade, 3 seconds of black, then the speech sound, very quietly

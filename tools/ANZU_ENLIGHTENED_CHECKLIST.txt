@@ -121,3 +121,6 @@ SOUNDS CHANGED, AND THE SKY TURNS (30 Dec 2026)
       sky's corners are turned once an angle, not once a face, or the glide dropped frames
   [x] EMERGE did not fit the Anzu bank with the rest, so this arena has a sound bank of
       its own, SND_BANK_ANZU_SKY. Loads coming from Caged Pillars too
+
+SINCE 1 JAN 2027 the death stops after the three lines and fades to black; the Tablet, the
+burning and the rest of it are the good ending's video (tools/FMV_NOTES.txt).

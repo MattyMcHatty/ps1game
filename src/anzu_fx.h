@@ -76,6 +76,7 @@ void anzu_bar(RenderContext *ctx, int32_t x, int32_t y, int32_t z, int health, i
 void anzu_speech(RenderContext *ctx, const char *a, const char *b);
 /* The whole screen toward white, 0..255. */
 void anzu_white(RenderContext *ctx, int32_t level);
+void anzu_black(RenderContext *ctx, int32_t level);     /* ...and toward black */
 
 /* ---- For more of the same: packets a word at a time, several to one OT node. ---------- */
 #define ANZU_GLOW_TPAGE  (0xE1000000u | getTPage(0, 1 /* ABR=1: additive */, 320, 0))

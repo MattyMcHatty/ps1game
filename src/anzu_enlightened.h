@@ -81,8 +81,6 @@ void anzu_enlightened_drop(int32_t down);   /* this far below its place       */
 #define ANL_HIDDEN 32767                    /* ...or not there at all         */
 void anzu_enlightened_glow(int32_t level);  /* white light on it, 0..255      */
 void anzu_enlightened_flash(int on);        /* red instead: it has been hit   */
-void anzu_enlightened_shake(int32_t by);    /* units, either way              */
-void anzu_enlightened_ghost(int on);        /* the light alone, no body in it */
 
 typedef enum { ANL_FLOAT = 0, ANL_GLIDE, ANL_RAISE, ANL_CLIP_COUNT } AnlClip;
 #define ANL_FLOAT_LAST     19               /* 0..19 a loop                   */

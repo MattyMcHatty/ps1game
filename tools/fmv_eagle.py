@@ -140,13 +140,15 @@ class Eagle:
         return sum((at[n] + D[n] @ (B[n].tail_local - B[n].head_local) for n in ("Bone_005", "Bone_009")),
                    Vector()) / 2
 
-    def pose(self, frame, spread=0.0, beat=0.0, beak=0.0, look=(0, 0), breath=0.0, lean=0.0):
+    def pose(self, frame, spread=0.0, beat=0.0, beak=0.0, look=(0, 0), breath=0.0, lean=0.0,
+             fly=0.0):
         """spread: 0 folded .. 1 open. beat: degrees the open wings are raised (+) or
         beaten down (-). beak: 0..1. look: the head's (yaw, pitch) in degrees. All turns
-        are about the model's own axes: it faces -Y."""
+        are about the model's own axes: it faces -Y. fly: 0 perched .. 1 in the air, the
+        body level and the legs back; the feet no longer hold it in place."""
         X, Y, Z = Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1))
         rad = math.radians
-        body = Quaternion(X, rad(-38 + 10 * spread + lean))     # upright, for perching
+        body = Quaternion(X, rad((-38 + 10 * spread + lean) * (1 - fly) + 2 * fly))  # upright, for perching
         D = {}
         for n in self.order:
             p = D[self.up[n]] if self.up[n] else Quaternion()
@@ -158,13 +160,13 @@ class Eagle:
             elif n == "Bone_018":                              # the head stays level
                 D[n] = Quaternion(Z, rad(look[0])) @ Quaternion(X, rad(-look[1] - 4))
             elif n == "Bone_002":                              # tail down the tower
-                D[n] = Quaternion(X, rad(-46 + 30 * spread))
+                D[n] = Quaternion(X, rad((-46 + 30 * spread) * (1 - fly) + 4 * fly))
             elif n in ("Bone_007", "Bone_011"):                # legs under the body
-                D[n] = Quaternion(X, rad(2))
+                D[n] = Quaternion(X, rad(2 + 62 * fly))
             elif n in ("Bone_006", "Bone_010"):
-                D[n] = Quaternion(X, rad(-6))
+                D[n] = Quaternion(X, rad(-6 + 76 * fly))
             elif n in ("Bone_005", "Bone_009"):
-                D[n] = Quaternion(X, rad(20))
+                D[n] = Quaternion(X, rad(20 + 50 * fly))
             elif n in self.wings:
                 fold, e1, s = self.wings[n]
                 k = {"Bone_014": .55, "Bone_017": .55, "Bone_013": .9, "Bone_016": .9}.get(n, 1.15)
@@ -175,7 +177,7 @@ class Eagle:
         if not hasattr(self, "grip"):
             self.grip = feet
         root = self.arm.pose.bones[self.order[0]]
-        root.location = self.rest[self.order[0]].inverted() @ (self.grip - feet)
+        root.location = self.rest[self.order[0]].inverted() @ ((self.grip - feet) * (1 - fly))
         root.keyframe_insert("location", frame=frame)
         for n in self.order:
             p = self.up[n]

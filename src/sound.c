@@ -243,9 +243,8 @@ static const uint16_t sfx_bank[SFX_COUNT] = {   /* eleven banks: 16 bits */
                        SND_BANK_ANZU |      /* ...and the Anzu's */
                        SND_BANK_SEAL,       /* ...and the Seal's blasts */
     /* ...and THE SEAL's lines lighting (src/seal.c), in that room's own bank:
-       70 KB did not fit Lamashtu's. And the Anzu Enlightened's death, whose
-       arena has a bank to itself for the same reason. */
-    [SFX_EMERGE]     = SND_BANK_BOSS | SND_BANK_SEAL | SND_BANK_ANZU_SKY,
+       70 KB did not fit Lamashtu's. */
+    [SFX_EMERGE]     = SND_BANK_BOSS | SND_BANK_SEAL,
     /* THE DEMON SPEAKS IN BOTH BOSS ROOMS, so it is in both banks — the same
        two-copies answer SFX_GATE and SFX_RUMBLE below already take. Asag's
        opening puts one line of it over each of its two subtitles, exactly as
@@ -445,11 +444,9 @@ static const uint16_t sfx_bank[SFX_COUNT] = {   /* eleven banks: 16 bits */
     /* Destiny's Door's ceremony, PLINTH only: src/heros_plinth.c is the one
        caller. See sound.h for lengths and voices. */
     [SFX_SPIRIT_DESC] = SND_BANK_PLINTH,
-    /* ...and ANZU_SKY: the Tablet of Destinies at the end of the game
-       (src/anzu_boss3.c). */
-    [SFX_TWINKLE1]   = SND_BANK_PLINTH | SND_BANK_ANZU_SKY,
-    [SFX_TWINKLE2]   = SND_BANK_PLINTH | SND_BANK_ANZU_SKY,
-    [SFX_TWINKLE3]   = SND_BANK_PLINTH | SND_BANK_ANZU_SKY,
+    [SFX_TWINKLE1]   = SND_BANK_PLINTH,
+    [SFX_TWINKLE2]   = SND_BANK_PLINTH,
+    [SFX_TWINKLE3]   = SND_BANK_PLINTH,
     /* Destiny's Door's transition (src/door_anim.c, DOOR_PANEL_DESTINY),
        PLINTH only. A door sound's bank is the bank of the room being LEFT,
        and the door runs both ways between Hero's Plinth and the Chamber of

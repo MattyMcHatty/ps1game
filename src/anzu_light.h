@@ -5,8 +5,7 @@
 #include <psxgte.h>
 #include "render.h"
 
-/* THE ANZU ENLIGHTENED'S LIGHT: the boxes of it that climb out of the arena, and the
-   Tablet of Destinies with its tail, at the end.
+/* THE ANZU ENLIGHTENED'S LIGHT: the boxes of it that climb out of the arena.
 
    >>> TWO PASSES, NOT ONE. <<< This arena's background is a BRIGHT sky, and light that is
    only added to it cannot be red or green: red on that blue comes out pink. So a colour
@@ -30,14 +29,5 @@ void anzu_light_boxes(RenderContext *ctx, const LightBox *b, int n,
    otherwise be pink. */
 void anzu_light_fire(RenderContext *ctx, int32_t x, int32_t y, int32_t z,
                      int32_t core, int32_t edge, int32_t level, int32_t seed);
-
-/* A green ribbon through p[0] (the bright end) .. p[n - 1], `half` tall there. */
-void anzu_light_tail(RenderContext *ctx, const SVECTOR *p, int n,
-                     int32_t half);
-
-/* The Tablet of Destinies at p, facing the camera: `turn` spins it about its own upright
-   and `roll` in the plane of the picture. */
-void anzu_light_tablet(RenderContext *ctx, const SVECTOR *p, int32_t half,
-                       int32_t turn, int32_t roll);
 
 #endif

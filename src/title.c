@@ -302,10 +302,11 @@ static const char *const level_names[] = {
     "THE SKY",
     /* FMVS: not rooms. The last FMV_COUNT rows, in title_fmv's order (title.h). */
     "BAD ENDING",
+    "GOOD ENDING",
     "OPENING",
     "TEST CLIP",
 };
-#define FMV_COUNT 3
+#define FMV_COUNT 4
 #define LEVEL_SELECT_COUNT ((int)(sizeof(level_names) / sizeof(level_names[0])))
 
 /* Target game state for each entry (index matches level_names). Rooms set up by

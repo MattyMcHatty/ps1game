@@ -24,14 +24,9 @@
      PAN     the music stops; the camera goes to it, wherever it was, on the player's
              side of it, and it comes upright, floating
      PAUSE   a second; then LINES, three, SFX_ENL_SPEECH on the first and third
-     SPIN    the Tablet of Destinies comes past the camera from behind and circles it,
-             green light behind it, faster and faster to two turns a second. The camera
-             goes round with it, to one. SFX_TWINKLE1 as it appears, 2 at half speed, 3
-             at full
-     BURN    at full speed: it shakes and turns white, then fades away, twice as long as
-             any other boss, SFX_EMERGE over it all
-     CLOSE   the camera stops, and the Tablet comes tumbling up to it
-     END     main.c starts the end credits (src/credits.h) over that picture
+     FADE    to black, and that is the end of the game: main.c plays the good ending
+             (\FMV\GOODEND.STR), where the Tablet of Destinies undoes it, then the
+             credits (src/credits.h)
 
    SFX_SNARE on every jump cut. THE MUSIC is the room's: main.c starts it as the
    load ends, and it plays on through the fight.
@@ -42,7 +37,7 @@ void anzu_boss3_enter(void);        /* the room's init, AFTER its spawn       */
 void anzu_boss3_update(void);
 int  anzu_boss3_cutscene(void);
 int  anzu_boss3_finished(void);     /* the end of the game                    */
-void anzu_boss3_draw(RenderContext *ctx);   /* the attacks, the Tablet */
+void anzu_boss3_draw(RenderContext *ctx);   /* the attacks */
 void anzu_boss3_draw_overlay(RenderContext *ctx);
 
 #endif

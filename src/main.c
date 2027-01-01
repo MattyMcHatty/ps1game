@@ -488,12 +488,14 @@ void reset_game(RenderContext *ctx) {
     setRGB0(&ctx->buffers[1].draw_env, 0, 0, 0);
 }
 
-/* The BAD ENDING: the Anzu Enraged is dead and the player has not got what it takes to
-   go on. Its death has left the screen white, and the video (tools/FMV_NOTES.txt) opens
-   on white; the credits come straight after it, with no fade of their own. */
-static int bad_ending = 0;
+/* Which ENDING's video the credits open with. BAD: the Anzu Enraged is dead and the
+   player has not got what it takes to go on; its death has left the screen white, and
+   the video opens on white. GOOD: the Anzu Enlightened is dead, and the screen has gone
+   black. The credits come straight after either (tools/FMV_NOTES.txt). */
+enum { ENDING_BAD, ENDING_GOOD };
+static int ending = ENDING_BAD;
 
-/* From an ending's room, faded to the title's purple, into STATE_CREDITS.
+/* From an ending's room, through its video, into STATE_CREDITS.
 
    >>> THE SESSION IS OVER HERE, not when the credits are. <<< The game is reset and
    the world rebuilt as New Game does it, so what the save menu at the end of the
@@ -514,8 +516,8 @@ static void begin_credits(RenderContext *ctx) {
     anzu_enlightened_free_model();
     reset_game(ctx);                  /* ...which stops the credits too, so: */
     /* The boss is freed, and the credits' code is not in yet: the video has the heap. */
-    if (bad_ending) fmv_play(ctx, "\\FMV\\BADEND.STR;1", 1);
-    bad_ending = 0;
+    if (ending == ENDING_GOOD) fmv_play(ctx, "\\FMV\\GOODEND.STR;1", 0);
+    else                       fmv_play(ctx, "\\FMV\\BADEND.STR;1", 1);
     credits_start(with_tablet);
     render_set_clear_colour(ctx, TITLE_BG_R, TITLE_BG_G, TITLE_BG_B);
     current_area = STATE_DELIVERY_AREA;
@@ -966,7 +968,7 @@ static void update_current_area(GameState area) {
            WITHOUT BOTH, THE END OF THE GAME: the bad ending's video, out of that
            white, and the end credits (src/credits.h). Their branch at the foot of
            main() owns the frame from the next one on. */
-        if (anzu_boss2_finished() && !credits_fading()) {
+        if (anzu_boss2_finished() && !credits_armed()) {
             if ((player_weapons & (1 << WEAPON_SHARUR)) &&
                 (player_items & (1 << ITEM_TABLET_OF_DESTINIES))) {
                 pending_area      = STATE_ANZU_SKY;
@@ -975,8 +977,8 @@ static void update_current_area(GameState area) {
                 white_transition  = 1;
                 game_state        = STATE_LOADING;
             } else {
-                bad_ending = 1;
-                credits_fade_start();
+                ending = ENDING_BAD;
+                credits_arm();
             }
         }
         return;
@@ -986,9 +988,12 @@ static void update_current_area(GameState area) {
         anzu_boss3_update();
         player_status_update();
         update_particles();
-        /* Its death is THE END OF THE GAME: the Tablet, held in front of the
-           camera, fades to the end credits (src/credits.h). */
-        if (anzu_boss3_finished() && !credits_fading()) credits_fade_start();
+        /* Its death is THE END OF THE GAME: once it has had its say the screen goes
+           black, and the good ending's video takes it from there. */
+        if (anzu_boss3_finished() && !credits_armed()) {
+            ending = ENDING_GOOD;
+            credits_arm();
+        }
         return;
     }
     /* ...and THE SEAL's scene (src/seal.h): the camera rising off the player
@@ -5814,7 +5819,8 @@ int main(int argc, const char **argv) {
 
             if (title_fmv) {
                 static const char *const film[] = {
-                    "\\FMV\\BADEND.STR;1", "\\FMV\\INTRO.STR;1", "\\FMV\\TEST.STR;1"
+                    "\\FMV\\BADEND.STR;1", "\\FMV\\GOODEND.STR;1",
+                    "\\FMV\\INTRO.STR;1", "\\FMV\\TEST.STR;1"
                 };
                 fmv_play(&ctx, film[title_fmv - 1], title_fmv == 1);
                 title_fmv = 0;
@@ -8333,17 +8339,8 @@ int main(int argc, const char **argv) {
                    game_state == STATE_ANZU_SKY) {
             if (game_over) {
                 draw_lose_screen(&ctx);
-            } else if (credits_fading()) {
-                /* AN ENDING, FADING TO THE CREDITS (src/credits.h). Nothing in the
-                   room ticks, no menu, no HUD; it is drawn, frozen, because it is
-                   what is being faded. */
-                credits_fade_update();
-                if (bad_ending || credits_fade_done()) {
-                    begin_credits(&ctx);
-                } else {
-                    draw_current_area(&ctx, game_state);
-                    credits_fade_draw(&ctx);
-                }
+            } else if (credits_armed()) {
+                begin_credits(&ctx);      /* an ending: its video, then the credits */
             } else {
                 /* Capture the area first: handle_menu_open may switch game_state
                    to STATE_MENU mid-frame, but the rest of this frame must keep

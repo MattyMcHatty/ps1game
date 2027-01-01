@@ -448,8 +448,8 @@ void draw_title(RenderContext *ctx);
    still down on the screen we came FROM cannot act here. main.c calls it on
    every route back to the title; see the definition in title.c. */
 void title_input_arm(void);
-/* The debug menu's FMVS: 1 the bad ending, 2 the opening, 3 the test. main.c plays it
-   and clears this. */
+/* The debug menu's FMVS: 1 the bad ending, 2 the good, 3 the opening, 4 the test. main.c
+   plays it and clears this. */
 extern int title_fmv;
 
 void draw_loading_screen(RenderContext *ctx);

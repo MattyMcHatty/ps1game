@@ -10,12 +10,9 @@
    a player without the Chamber of Destiny's prizes (src/anzu_boss2.h), and the
    Anzu Enlightened's for one with them (src/anzu_boss3.h).
 
-   THE BAD ENDING, the first of those, plays its video (\FMV\BADEND.STR) instead of the
-   FADE below, then goes on from WAIT: see bad_ending in main.c.
-
-     FADE     over the room that armed it, still drawn but not updated: 4 s to the
-              title screen's purple
-     (main.c then throws the session away and enters STATE_CREDITS)
+   EACH PLAYS ITS VIDEO FIRST (tools/FMV_NOTES.txt): \FMV\BADEND.STR out of a white
+   screen, \FMV\GOODEND.STR out of a black one. main.c's begin_credits() throws the
+   session away, plays it, and enters STATE_CREDITS:
      WAIT     3 s of purple in silence. The textures load in it
      SCROLL   the Anzu Enraged's music, and the credits up from the bottom
      HOLD     the Electric Reload logo in the middle of the screen, 4 s
@@ -34,12 +31,9 @@
 void credits_load_assets(void);        /* startup: register the bank's textures   */
 void credits_upload_textures(void);    /* inside texmgr's loading window          */
 
-/* The fade, over a room. */
-void credits_fade_start(void);
-int  credits_fading(void);
-void credits_fade_update(void);
-void credits_fade_draw(RenderContext *ctx);
-int  credits_fade_done(void);          /* the screen is the title's purple        */
+/* The ending's room is done: main.c takes over from the next frame. */
+void credits_arm(void);
+int  credits_armed(void);
 
 /* STATE_CREDITS. `with_tablet`: the player held the Tablet of Destinies. Read it
    BEFORE the reset. Starts the 3 s, so call it before the textures load. */

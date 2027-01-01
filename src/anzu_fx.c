@@ -562,7 +562,7 @@ void anzu_speech(RenderContext *ctx, const char *a, const char *b) {
     ctx->next_packet += sizeof(DR_TPAGE);
 }
 
-void anzu_white(RenderContext *ctx, int32_t level) {
+static void wash(RenderContext *ctx, int32_t level, int abr) {
     if (level <= 0) return;
     /* src/descent_to_hell.c's: added over everything, and the credits' wash in the
        slot in front takes it away again. */
@@ -578,7 +578,10 @@ void anzu_white(RenderContext *ctx, int32_t level) {
     addPrim(ot, tl);
     ctx->next_packet += sizeof(TILE);
     DR_TPAGE *dp = (DR_TPAGE *)ctx->next_packet;    /* after the tile: LIFO */
-    setDrawTPage(dp, 0, 0, getTPage(0, 1, 0, 0));
+    setDrawTPage(dp, 0, 0, getTPage(0, abr, 0, 0));
     addPrim(ot, dp);
     ctx->next_packet += sizeof(DR_TPAGE);
 }
+
+void anzu_white(RenderContext *ctx, int32_t level) { wash(ctx, level, 1); }   /* B + F */
+void anzu_black(RenderContext *ctx, int32_t level) { wash(ctx, level, 2); }   /* B - F */

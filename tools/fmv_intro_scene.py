@@ -418,13 +418,7 @@ def eagle(sc, lo, hi):
     return e
 
 
-def mansion_scene():
-    sc = bpy.data.scenes.new("Mansion")
-    lo, hi = F(M0), F(T.END)
-    sc.frame_start, sc.frame_end = lo, hi
-    settings(sc, True)
-    bpy.context.window.scene = sc
-    sky(sc, (.042, .011, .092), (.007, .001, .020), (.064, .022, .122), lo, hi, 2.3)
+def house(sc):
     with bpy.data.libraries.load(os.path.join(ROOT, "fmv", "models", "Mansion V2.blend")) as (s, d):
         d.objects = ["Mesh_0"]
     h = d.objects[0]
@@ -436,6 +430,17 @@ def mansion_scene():
             v.co.z = 4.06
     sc.collection.objects.link(h)
     house_material(h.data.materials[0])
+    return h
+
+
+def mansion_scene():
+    sc = bpy.data.scenes.new("Mansion")
+    lo, hi = F(M0), F(T.END)
+    sc.frame_start, sc.frame_end = lo, hi
+    settings(sc, True)
+    bpy.context.window.scene = sc
+    sky(sc, (.042, .011, .092), (.007, .001, .020), (.064, .022, .122), lo, hi, 2.3)
+    house(sc)
     light(sc, "Moon", "SUN", 2.6, (.66, .64, 1.0), (-.75, .45, -.62), size=.03)
     light(sc, "Fill", "SUN", 1.5, (.52, .38, 1.0), (.5, -.6, -.45), size=.5)
     light(sc, "Door lamp", "POINT", 45, (1, .50, .16), (0, 0, -1), (1.15, -2.5, .30), .12)
@@ -455,23 +460,24 @@ def mansion_scene():
     return sc
 
 
-bpy.context.preferences.filepaths.save_version = 0
-for o in list(bpy.data.objects):
-    bpy.data.objects.remove(o)
-first = bpy.context.scene
-scenes = [seal_scene(), mansion_scene()]
-bpy.data.scenes.remove(first)
-bpy.ops.file.pack_all()
-out = os.path.join(ROOT, "blender models", "FMV", "Intro.blend")
-bpy.ops.wm.save_as_mainfile(filepath=out)
-print("@@ saved", out)
+if __name__ == "__main__":
+    bpy.context.preferences.filepaths.save_version = 0
+    for o in list(bpy.data.objects):
+        bpy.data.objects.remove(o)
+    first = bpy.context.scene
+    scenes = [seal_scene(), mansion_scene()]
+    bpy.data.scenes.remove(first)
+    bpy.ops.file.pack_all()
+    out = os.path.join(ROOT, "blender models", "FMV", "Intro.blend")
+    bpy.ops.wm.save_as_mainfile(filepath=out)
+    print("@@ saved", out)
 
-if "--still" in args:
-    d = args[args.index("--out") + 1] if "--out" in args else RAW
-    for f in args[args.index("--still") + 1].split(","):
-        sc = next(s for s in scenes if s.frame_start <= int(f) <= s.frame_end)
-        bpy.context.window.scene = sc
-        sc.frame_set(int(f))
-        sc.render.filepath = os.path.join(d, "still_%04d.png" % int(f))
-        bpy.ops.render.render(write_still=True, scene=sc.name)
-        print("@@ still", f)
+    if "--still" in args:
+        d = args[args.index("--out") + 1] if "--out" in args else RAW
+        for f in args[args.index("--still") + 1].split(","):
+            sc = next(s for s in scenes if s.frame_start <= int(f) <= s.frame_end)
+            bpy.context.window.scene = sc
+            sc.frame_set(int(f))
+            sc.render.filepath = os.path.join(d, "still_%04d.png" % int(f))
+            bpy.ops.render.render(write_still=True, scene=sc.name)
+            print("@@ still", f)
